@@ -265,11 +265,11 @@ export default function Studio({ profile }: { profile: any }) {
 
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-zinc-950">
+      <div className="h-full flex items-center justify-center bg-[#050505]">
         <motion.div 
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-          className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
+          className="w-8 h-8 border-2 border-[#333333] border-t-[#0074D9] rounded-full"
         />
       </div>
     );
@@ -278,30 +278,30 @@ export default function Studio({ profile }: { profile: any }) {
   // Mission Control View (Launched Project)
   if (currentProject?.isLaunched) {
     return (
-      <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-zinc-950">
+      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-[#050505]">
         <Toaster position="top-right" theme="dark" />
         
         <header className="flex justify-between items-start mb-12">
           <div className="flex items-center gap-6">
             <button 
               onClick={() => setSearchParams({})}
-              className="w-10 h-10 bg-zinc-900 rounded-full flex items-center justify-center hover:bg-zinc-800 transition-colors"
+              className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] hover:border-[#333333] transition-colors"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={18} className="text-[#888888]" />
             </button>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-3xl font-mono uppercase tracking-tighter">{currentProject.name}</h1>
-                <span className="px-2 py-0.5 bg-green-950 text-green-500 text-[10px] font-mono uppercase tracking-widest rounded border border-green-900">Live</span>
+                <h1 className="text-3xl font-mono uppercase tracking-tighter text-white">{currentProject.name}</h1>
+                <span className="px-2 py-0.5 bg-[#001F3F] text-[#0074D9] text-[10px] font-mono uppercase tracking-widest rounded border border-[#0074D9]/30">Live</span>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
-              <p className="text-zinc-500 font-sans text-sm">Mission Control — Distribution & Growth Active</p>
+              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Mission Control — Distribution & Growth Active</p>
             </div>
           </div>
           <div className="flex gap-4">
             <Link 
               to={`/studio/think?project=${currentProject.id}`}
-              className="flex items-center gap-2 px-6 py-3 bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-800 transition-all"
+              className="tech-button-secondary"
             >
               Back to Workbench
             </Link>
@@ -310,46 +310,46 @@ export default function Studio({ profile }: { profile: any }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-12">
           <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                <TrendingUp size={80} />
+            <div className="tech-panel p-8 relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <TrendingUp size={80} className="text-white" />
               </div>
-              <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-2">Velocity</p>
-              <p className="text-4xl font-mono text-zinc-100 mb-1">{activeVisitors}</p>
+              <p className="tech-label mb-2">Velocity</p>
+              <p className="text-4xl font-mono text-white mb-1">{activeVisitors}</p>
               <p className="text-[10px] font-mono text-green-500 uppercase tracking-widest flex items-center gap-1">
                 <Activity size={10} /> Active Visitors
               </p>
             </div>
-            <div className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                <MessageSquare size={80} />
+            <div className="tech-panel p-8 relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <MessageSquare size={80} className="text-white" />
               </div>
-              <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-2">Resonance</p>
-              <p className="text-4xl font-mono text-zinc-100 mb-1">48</p>
-              <p className="text-[10px] font-mono text-blue-500 uppercase tracking-widest">Social Mentions</p>
+              <p className="tech-label mb-2">Resonance</p>
+              <p className="text-4xl font-mono text-white mb-1">48</p>
+              <p className="text-[10px] font-mono text-[#0074D9] uppercase tracking-widest">Social Mentions</p>
             </div>
-            <div className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                <Users size={80} />
+            <div className="tech-panel p-8 relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <Users size={80} className="text-white" />
               </div>
-              <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-2">Conversion</p>
-              <p className="text-4xl font-mono text-zinc-100 mb-1">3 <span className="text-lg text-zinc-600">/ 50</span></p>
+              <p className="tech-label mb-2">Conversion</p>
+              <p className="text-4xl font-mono text-white mb-1">3 <span className="text-lg text-[#555555]">/ 50</span></p>
               <p className="text-[10px] font-mono text-purple-500 uppercase tracking-widest">Early Adopters</p>
             </div>
           </div>
           
-          <div className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl flex flex-col justify-between">
+          <div className="tech-panel p-8 flex flex-col justify-between">
             <div>
-              <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-100 mb-4 flex items-center gap-2">
+              <h3 className="tech-label text-white mb-4 flex items-center gap-2">
                 <Zap size={14} className="text-yellow-500" /> Autopilot Status
               </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed mb-6">
+              <p className="text-xs text-[#888888] leading-relaxed mb-6 font-sans">
                 The Autopilot is currently promoting your launch on X and LinkedIn. 10 high-potential leads have been contacted.
               </p>
             </div>
             <Link 
               to={`/studio/repeat?project=${currentProject.id}`}
-              className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-zinc-100 transition-colors flex items-center gap-2"
+              className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white transition-colors flex items-center gap-2"
             >
               Manage Automation <ChevronRight size={12} />
             </Link>
@@ -358,7 +358,7 @@ export default function Studio({ profile }: { profile: any }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <section>
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6">Live Distribution Log</h2>
+            <h2 className="tech-label mb-6">Live Distribution Log</h2>
             <div className="space-y-4">
               {[
                 { time: 'Just now', event: 'Launch Alert sent to Slack/Discord', platform: 'Ecosystem' },
@@ -367,34 +367,34 @@ export default function Studio({ profile }: { profile: any }) {
                 { time: '1h ago', event: 'Project submitted to IndieHackers', platform: 'IndieHackers' },
                 { time: '2h ago', event: 'Acoustics sensors initialized', platform: 'System' },
               ].map((log, i) => (
-                <div key={i} className="p-4 bg-zinc-900/30 border border-zinc-800 rounded-xl flex justify-between items-center">
+                <div key={i} className="p-4 bg-[#0A0A0A] border border-[#222222] rounded-xl flex justify-between items-center">
                   <div className="flex items-center gap-4">
-                    <div className="w-8 h-8 bg-zinc-800 rounded-lg flex items-center justify-center text-[10px] font-mono text-zinc-500">
+                    <div className="w-8 h-8 bg-[#111111] border border-[#333333] rounded-lg flex items-center justify-center text-[10px] font-mono text-[#888888]">
                       {log.platform[0]}
                     </div>
                     <div>
-                      <p className="text-sm text-zinc-200">{log.event}</p>
-                      <p className="text-[10px] font-mono text-zinc-600 uppercase">{log.platform}</p>
+                      <p className="text-sm text-white font-sans">{log.event}</p>
+                      <p className="text-[10px] font-mono text-[#555555] uppercase">{log.platform}</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-600">{log.time}</span>
+                  <span className="text-[10px] font-mono text-[#555555]">{log.time}</span>
                 </div>
               ))}
             </div>
           </section>
 
           <section>
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6">Revenue & Upgrades</h2>
-            <div className={`bg-zinc-900/50 border p-8 rounded-3xl ${profile?.isPro ? 'border-blue-500/50 bg-blue-500/5' : 'border-zinc-800 border-dashed'}`}>
+            <h2 className="tech-label mb-6">Revenue & Upgrades</h2>
+            <div className={`tech-panel p-8 ${profile?.isPro ? 'border-[#0074D9]/50 bg-[#001F3F]/20' : 'border-[#333333] border-dashed'}`}>
               <div className="flex items-center gap-4 mb-6">
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${profile?.isPro ? 'bg-blue-600 text-white' : 'bg-blue-600/20 text-blue-500'}`}>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${profile?.isPro ? 'bg-[#001F3F] text-[#0074D9] border-[#0074D9]/30' : 'bg-[#111111] text-[#888888] border-[#333333]'}`}>
                   {profile?.isPro ? <Anchor size={24} /> : <ShieldCheck size={24} />}
                 </div>
                 <div>
-                  <h3 className="text-lg font-sans font-medium text-zinc-100">
+                  <h3 className="text-lg font-mono tracking-tighter uppercase text-white">
                     {profile?.isPro ? 'Founder Status Active' : 'Pro Distribution'}
                   </h3>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-[#888888] font-sans">
                     {profile?.isPro ? 'You have unlimited launch capacity and priority support.' : 'Unlock real-time tracking for your first 50 users.'}
                   </p>
                 </div>
@@ -437,23 +437,23 @@ export default function Studio({ profile }: { profile: any }) {
   // Workbench View (Project Selected but not Launched)
   if (currentProject) {
     return (
-      <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-zinc-950">
+      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-[#050505]">
         <Toaster position="top-right" theme="dark" />
         
         <header className="flex justify-between items-start mb-12">
           <div className="flex items-center gap-6">
             <button 
               onClick={() => setSearchParams({})}
-              className="w-10 h-10 bg-zinc-900 rounded-full flex items-center justify-center hover:bg-zinc-800 transition-colors"
+              className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] hover:border-[#333333] transition-colors"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={18} className="text-[#888888]" />
             </button>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-3xl font-mono uppercase tracking-tighter">{currentProject.name}</h1>
+                <h1 className="text-3xl font-mono uppercase tracking-tighter text-white">{currentProject.name}</h1>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
-              <p className="text-zinc-500 font-sans text-sm">Workbench — Build & Refine</p>
+              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Workbench — Build & Refine</p>
             </div>
           </div>
           <div className="flex gap-4">
@@ -473,16 +473,16 @@ export default function Studio({ profile }: { profile: any }) {
                 }
               }}
               disabled={isLaunching}
-              className={`flex items-center gap-2 px-8 py-4 rounded-xl font-mono uppercase text-sm tracking-widest transition-all shadow-lg ${
+              className={`flex items-center gap-2 px-8 py-4 rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest transition-all ${
                 profile?.isPro 
-                  ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-900/20' 
-                  : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                  ? 'bg-[#0074D9] text-white hover:bg-[#0056b3]' 
+                  : 'bg-[#111111] border border-[#222222] text-[#555555] cursor-not-allowed'
               }`}
             >
               {isLaunching ? (
-                <Loader2 className="animate-spin" size={20} />
+                <Loader2 className="animate-spin" size={16} />
               ) : (
-                <Rocket size={20} />
+                <Rocket size={16} />
               )}
               {profile?.isPro ? 'Launch' : 'Locked'}
             </button>
@@ -495,7 +495,7 @@ export default function Studio({ profile }: { profile: any }) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="fixed inset-0 z-[100] bg-zinc-950 flex flex-col items-center justify-center p-12 text-center"
+              className="fixed inset-0 z-[100] bg-[#050505] flex flex-col items-center justify-center p-12 text-center"
             >
               <motion.div
                 animate={{ 
@@ -503,21 +503,21 @@ export default function Studio({ profile }: { profile: any }) {
                   scale: [1, 1.1, 1]
                 }}
                 transition={{ duration: 2, repeat: Infinity }}
-                className="w-32 h-32 bg-blue-600 rounded-full flex items-center justify-center mb-12 shadow-[0_0_100px_rgba(37,99,235,0.4)]"
+                className="w-32 h-32 bg-[#001F3F] border border-[#0074D9]/30 rounded-full flex items-center justify-center mb-12 shadow-[0_0_100px_rgba(0,116,217,0.2)]"
               >
-                <Rocket size={64} className="text-white" />
+                <Rocket size={48} className="text-[#0074D9]" />
               </motion.div>
               
-              <h2 className="text-4xl font-mono uppercase tracking-tighter mb-4">Ignition Sequence</h2>
-              <div className="w-64 h-1 bg-zinc-900 rounded-full mb-8 overflow-hidden">
+              <h2 className="text-4xl font-mono uppercase tracking-tighter mb-4 text-white">Ignition Sequence</h2>
+              <div className="w-64 h-1 bg-[#222222] rounded-full mb-8 overflow-hidden">
                 <motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: `${(launchStep / 6) * 100}%` }}
-                  className="h-full bg-blue-500"
+                  className="h-full bg-[#0074D9]"
                 />
               </div>
               
-              <p className="text-xl font-mono text-zinc-400 h-8">
+              <p className="text-sm font-mono text-[#888888] uppercase tracking-widest h-8">
                 {launchStep === 1 && "Igniting Distribution Megaphone..."}
                 {launchStep === 2 && "Blasting to X & LinkedIn..."}
                 {launchStep === 3 && "Submitting to Product Hunt..."}
@@ -541,13 +541,13 @@ export default function Studio({ profile }: { profile: any }) {
                 <Link 
                   key={lab.label}
                   to={`${lab.path}?project=${currentProject.id}`}
-                  className="p-6 bg-zinc-900/30 border border-zinc-800 rounded-2xl hover:border-zinc-700 transition-all group"
+                  className="tech-panel p-6 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all group"
                 >
                   <div className="flex items-center gap-4 mb-4">
-                    <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center group-hover:bg-zinc-700 transition-colors">
-                      <lab.icon size={20} className="text-zinc-400" />
+                    <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center group-hover:border-[#333333] transition-colors">
+                      <lab.icon size={18} className="text-[#888888] group-hover:text-white transition-colors" />
                     </div>
-                    <h3 className="text-lg font-sans font-medium text-zinc-100">{lab.label}</h3>
+                    <h3 className="text-lg font-mono uppercase tracking-tighter text-white">{lab.label}</h3>
                   </div>
                   <p className="text-xs text-zinc-500">{lab.desc}</p>
                 </Link>

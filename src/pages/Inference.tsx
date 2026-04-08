@@ -35,14 +35,14 @@ const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) =
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Enter your product idea to accelerate..."
-          className="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-3.5 pl-6 pr-16 text-zinc-100 focus:outline-none focus:border-zinc-700 transition-colors"
+          className="tech-input pl-6 pr-16 py-4"
         />
         <button 
           type="submit"
           disabled={!input.trim() || isTyping}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-zinc-100 text-zinc-950 rounded-lg flex items-center justify-center hover:bg-zinc-300 disabled:opacity-50 transition-all"
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-white text-black rounded flex items-center justify-center hover:bg-[#E0E0E0] disabled:opacity-50 transition-all"
         >
-          <Send size={18} />
+          <Send size={16} />
         </button>
       </div>
     </form>
@@ -247,24 +247,24 @@ export default function Inference({ profile }: { profile: any }) {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
+    <div className="h-screen flex flex-col bg-[#050505]">
       <Toaster position="top-right" theme="dark" />
       {/* Module Header */}
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between">
+      <header className="tech-header">
         <div className="flex items-center gap-6">
           <Link 
             to="/studio"
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-              <Sparkles className="text-zinc-100" size={20} />
+            <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center">
+              <Sparkles className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Accelerator Lab</h1>
-              <p className="text-[10px] text-zinc-500 font-sans">Strategic Planning & GTM Intelligence</p>
+              <h1 className="tech-label text-white">Accelerator Lab</h1>
+              <p className="text-[10px] text-[#888888] font-sans">Strategic Planning & GTM Intelligence</p>
             </div>
           </div>
         </div>
@@ -272,7 +272,7 @@ export default function Inference({ profile }: { profile: any }) {
         {messages.length > 0 && (
           <button 
             onClick={handleClearChat}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-red-500 hover:border-red-900/50 transition-all"
+            className="tech-button-secondary text-[#FF4444] hover:text-[#FF4444] hover:border-[#FF4444]/50"
           >
             <Plus size={14} className="rotate-45" />
             Clear History
@@ -286,27 +286,27 @@ export default function Inference({ profile }: { profile: any }) {
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 md:p-12 space-y-12 scroll-smooth no-scrollbar">
             {messages.length === 0 && !isAccelerating && (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-8 max-w-md mx-auto">
-                <div className="w-20 h-20 bg-zinc-900 rounded-[32px] flex items-center justify-center shadow-2xl border border-zinc-800">
-                  <Sparkles className="text-zinc-100" size={40} />
+                <div className="w-20 h-20 bg-[#001F3F] border border-[#0074D9]/30 rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(0,116,217,0.2)]">
+                  <Sparkles className="text-[#0074D9]" size={32} />
                 </div>
                 <div className="space-y-4">
-                  <h2 className="text-2xl font-sans font-bold text-zinc-100 tracking-tight">Ready to ship?</h2>
-                  <p className="text-sm text-zinc-500 leading-relaxed">Enter your product idea below and I'll generate a complete Launch Package including landing copy, social strategy, and a technical roadmap.</p>
+                  <h2 className="text-2xl font-mono uppercase tracking-tighter text-white">Ready to ship?</h2>
+                  <p className="text-sm text-[#888888] leading-relaxed font-sans">Enter your product idea below and I'll generate a complete Launch Package including landing copy, social strategy, and a technical roadmap.</p>
                 </div>
                 <div className="w-full space-y-3">
                   <button 
                     onClick={() => handleGenerateLaunchPackage("A high-performance SaaS for builders")}
                     disabled={!profile?.isPro && cooldown}
-                    className="w-full py-4 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-xs tracking-widest font-bold hover:bg-white transition-all shadow-xl disabled:opacity-50"
+                    className="tech-button w-full py-4"
                   >
                     {!profile?.isPro && cooldown ? `Cooldown: ${timeLeft}s` : 'Generate Launch Package'}
                   </button>
                   {!profile?.isPro && (
-                    <p className="text-[10px] text-zinc-600 font-mono uppercase tracking-widest">
-                      Free Tier: 60s cooldown between generations. <Link to="/studio?upgrade=true" className="text-blue-500 hover:underline">Upgrade</Link>
+                    <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">
+                      Free Tier: 60s cooldown between generations. <Link to="/studio?upgrade=true" className="text-[#0074D9] hover:underline">Upgrade</Link>
                     </p>
                   )}
-                  <p className="text-[10px] text-zinc-600 font-mono uppercase tracking-widest">Or start a custom conversation below</p>
+                  <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">Or start a custom conversation below</p>
                 </div>
               </div>
             )}
@@ -319,14 +319,14 @@ export default function Inference({ profile }: { profile: any }) {
               >
                 <div className={`max-w-[85%] md:max-w-[75%] space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                   <div className="flex items-center gap-2 px-1">
-                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-600">
+                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555]">
                       {msg.role === 'user' ? 'You' : 'Accelerator Engine'}
                     </span>
                   </div>
-                  <div className={`p-6 md:p-8 rounded-[32px] relative group/msg ${
+                  <div className={`p-6 md:p-8 rounded-xl relative group/msg ${
                     msg.role === 'user' 
-                      ? 'bg-zinc-100 text-zinc-950 shadow-xl' 
-                      : 'bg-zinc-900/50 text-zinc-300 border border-zinc-900'
+                      ? 'bg-white text-black shadow-xl' 
+                      : 'bg-[#111111] text-[#CCCCCC] border border-[#222222]'
                   }`}>
                     {msg.role === 'model' && (
                       <button 
@@ -334,13 +334,13 @@ export default function Inference({ profile }: { profile: any }) {
                           navigator.clipboard.writeText(msg.content);
                           toast.success("Copied to clipboard");
                         }}
-                        className="absolute top-4 right-4 p-2 bg-zinc-950/50 hover:bg-zinc-950 rounded-lg opacity-0 group-hover/msg:opacity-100 transition-all text-zinc-400 hover:text-zinc-100 border border-zinc-800"
+                        className="absolute top-4 right-4 p-2 bg-[#050505] hover:bg-[#1A1A1A] rounded opacity-0 group-hover/msg:opacity-100 transition-all text-[#888888] hover:text-white border border-[#333333]"
                         title="Copy output"
                       >
                         <Copy size={14} />
                       </button>
                     )}
-                    <div className="prose prose-sm prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-zinc-950 prose-pre:border prose-pre:border-zinc-800 prose-pre:p-4 prose-pre:rounded-xl overflow-x-auto">
+                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-[#050505] prose-pre:border prose-pre:border-[#222222] prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto">
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
                   </div>
@@ -349,23 +349,23 @@ export default function Inference({ profile }: { profile: any }) {
             ))}
             {(isTyping || isAccelerating) && (
               <div className="flex justify-start">
-                <div className="bg-zinc-900/50 p-6 rounded-[32px] border border-zinc-900 flex flex-col gap-3">
+                <div className="bg-[#111111] p-6 rounded-xl border border-[#222222] flex flex-col gap-3">
                   <div className="flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin text-zinc-500 mr-2" />
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Accelerating...</span>
+                    <Loader2 size={16} className="animate-spin text-[#888888] mr-2" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">Accelerating...</span>
                   </div>
                   <div className="flex items-center gap-2 px-1">
-                    <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse" />
-                    <span className="text-[10px] font-mono text-zinc-600">Elapsed: {generationTime}s</span>
+                    <div className="w-1.5 h-1.5 bg-[#0074D9] rounded-full animate-pulse" />
+                    <span className="text-[10px] font-mono text-[#555555]">Elapsed: {generationTime}s</span>
                   </div>
                 </div>
               </div>
             )}
           </div>
-          <div className="p-6 md:p-12 pt-0">
-            <div className="max-w-4xl mx-auto w-full">
+          <div className="p-6 md:p-12 pt-0 border-t border-[#222222] bg-[#050505]">
+            <div className="max-w-4xl mx-auto w-full mt-6">
               <ChatInput onSendMessage={handleGenerateLaunchPackage} isTyping={isTyping || isAccelerating} />
-              <p className="mt-4 text-[9px] text-zinc-600 text-center font-mono uppercase tracking-widest">
+              <p className="mt-4 text-[9px] text-[#555555] text-center font-mono uppercase tracking-widest">
                 Accelerator Engine generates high-value GTM assets. Verify critical architecture.
               </p>
             </div>

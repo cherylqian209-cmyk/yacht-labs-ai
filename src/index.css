@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -6,14 +6,79 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif: "Cormorant Garamond", serif;
 
+  --color-bg: #050505;
+  --color-surface: #111111;
+  --color-surface-hover: #1A1A1A;
+  --color-border: #222222;
+  --color-border-hover: #333333;
+  
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #888888;
+  --color-text-muted: #555555;
+
+  --color-accent: #0074D9;
+  --color-accent-glow: rgba(0, 116, 217, 0.2);
+  --color-accent-dark: #001F3F;
+
   --color-lab-blue: #0074D9;
   --color-navy: #001F3F;
 }
 
 @layer base {
   body {
-    @apply bg-zinc-950 text-zinc-100;
+    @apply bg-[#050505] text-white antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+}
+
+/* Hardware / Technical UI Components */
+.tech-panel {
+  @apply bg-[#111111] border border-[#222222] rounded-xl overflow-hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.tech-header {
+  @apply px-6 py-4 border-b border-[#222222] flex items-center justify-between bg-[#0A0A0A];
+}
+
+.tech-label {
+  @apply font-mono text-[10px] uppercase tracking-[0.15em] text-[#888888] font-semibold;
+}
+
+.tech-value {
+  @apply font-mono text-sm tracking-tight text-white;
+}
+
+.tech-input {
+  @apply w-full bg-[#0A0A0A] border border-[#222222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-[#0074D9] transition-colors font-sans;
+}
+
+.tech-button {
+  @apply flex items-center justify-center gap-2 px-6 py-3 bg-white text-black rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-[#E0E0E0] active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.tech-button-secondary {
+  @apply flex items-center justify-center gap-2 px-6 py-3 bg-[#111111] border border-[#222222] text-white rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-[#1A1A1A] hover:border-[#333333] active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.tech-grid-row {
+  @apply grid grid-cols-12 gap-4 px-6 py-4 border-b border-[#222222] items-center hover:bg-[#0A0A0A] transition-colors;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+::-webkit-scrollbar-thumb {
+  background: #222222;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #333333;
 }
 
 /* The Yacht Labs Founder Badge */

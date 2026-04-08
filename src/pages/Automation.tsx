@@ -28,24 +28,24 @@ import { trackEvent } from '../lib/analytics';
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
 const IntegrationNode = ({ id, name, icon: Icon, status, onConnect, onDisconnect, isConnecting }: any) => (
-  <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 flex flex-col justify-between gap-6 group hover:border-zinc-700 transition-all">
+  <div className="tech-panel p-6 flex flex-col justify-between gap-6 group hover:border-[#333333] transition-all">
     <div className="flex items-center justify-between">
-      <div className="w-10 h-10 bg-zinc-800 rounded-xl flex items-center justify-center text-zinc-400 group-hover:text-zinc-100 transition-colors">
+      <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] group-hover:text-white transition-colors">
         <Icon size={20} />
       </div>
-      <div className={`w-2 h-2 rounded-full ${status === 'Connected' ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-zinc-800'}`} />
+      <div className={`w-2 h-2 rounded-full ${status === 'Connected' ? 'bg-[#2ECC40] shadow-[0_0_10px_rgba(46,204,64,0.5)]' : 'bg-[#222222]'}`} />
     </div>
     <div>
-      <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100">{name}</h3>
-      <p className="text-[10px] text-zinc-500 uppercase mt-1">{status}</p>
+      <h3 className="tech-label text-white">{name}</h3>
+      <p className="text-[10px] text-[#555555] uppercase mt-1">{status}</p>
     </div>
     <button 
       onClick={() => status === 'Connected' ? onDisconnect(id) : onConnect(id, 'https://google.com')}
       disabled={isConnecting}
-      className={`w-full py-2.5 rounded-xl text-[10px] font-mono uppercase tracking-widest font-bold transition-all ${
+      className={`w-full py-2.5 rounded text-[10px] font-mono uppercase tracking-widest font-bold transition-all ${
         status === 'Connected' 
-          ? 'bg-zinc-800 text-zinc-400 hover:bg-red-500/10 hover:text-red-500 border border-transparent hover:border-red-500/20' 
-          : 'bg-zinc-100 text-zinc-950 hover:bg-white'
+          ? 'bg-[#111111] text-[#888888] hover:bg-[#FF4444]/10 hover:text-[#FF4444] border border-transparent hover:border-[#FF4444]/20' 
+          : 'bg-[#0074D9] text-white hover:bg-[#0056b3]'
       }`}
     >
       {isConnecting ? <Loader2 className="animate-spin mx-auto" size={14} /> : (status === 'Connected' ? 'Disconnect' : 'Connect Node')}
@@ -192,7 +192,7 @@ export default function Automation({ profile }: { profile: any }) {
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest bg-zinc-950">
+      <div className="h-full flex items-center justify-center text-[#555555] font-mono uppercase text-xs tracking-widest bg-[#050505]">
         Select a project from the dashboard to begin automation.
       </div>
     );
@@ -208,34 +208,34 @@ export default function Automation({ profile }: { profile: any }) {
   ];
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
+    <div className="h-screen flex flex-col bg-[#050505]">
       <Toaster position="top-right" theme="dark" />
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between bg-zinc-950/50 backdrop-blur-md">
+      <header className="tech-header">
         <div className="flex items-center gap-6">
           <Link 
             to="/studio"
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={18} />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-              <Repeat className="text-zinc-100" size={20} />
+            <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center">
+              <Repeat className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Autopilot Engine</h1>
-              <p className="text-[10px] text-zinc-500 font-sans italic">Recursive growth loops and automated distribution.</p>
+              <h1 className="tech-label text-white">Autopilot Engine</h1>
+              <p className="text-[10px] text-[#888888] font-sans italic">Recursive growth loops and automated distribution.</p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-3 px-4 py-2 bg-zinc-900/50 border border-zinc-800 rounded-full">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-100">System Autopilot</span>
+          <div className="flex items-center gap-3 px-4 py-2 bg-[#111111] border border-[#222222] rounded-full">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-white">System Autopilot</span>
             <button 
               onClick={handleToggleAutopilot}
               disabled={isToggling}
-              className={`w-12 h-6 rounded-full relative transition-all duration-300 ${project?.autopilot ? 'bg-green-500' : 'bg-zinc-800'}`}
+              className={`w-12 h-6 rounded-full relative transition-all duration-300 ${project?.autopilot ? 'bg-[#2ECC40]' : 'bg-[#222222]'}`}
             >
               <motion.div 
                 animate={{ x: project?.autopilot ? 24 : 4 }}
@@ -277,39 +277,39 @@ export default function Automation({ profile }: { profile: any }) {
             </div>
           </section>
 
-          {/* Active Missions & Builder */}
-          <section className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-            <div className="lg:col-span-2 space-y-8">
-              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500">Active Missions</h2>
+          {/* Active Missions */}
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="md:col-span-2 space-y-8">
+              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-[#555555]">Active Missions</h2>
               <div className="space-y-4">
                 {missions.length === 0 ? (
-                  <div className="p-12 bg-zinc-900/20 border border-dashed border-zinc-800 rounded-3xl text-center">
-                    <Target size={32} className="text-zinc-700 mx-auto mb-4" />
-                    <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest">No Active Missions</p>
-                    <p className="text-[10px] text-zinc-600 mt-2 italic">Synthesize a new mission to begin automated distribution.</p>
+                  <div className="p-12 tech-panel border-dashed text-center">
+                    <Target size={32} className="text-[#555555] mx-auto mb-4" />
+                    <p className="text-xs text-[#888888] font-mono uppercase tracking-widest">No Active Missions</p>
+                    <p className="text-[10px] text-[#555555] mt-2 italic">Synthesize a new mission to begin automated distribution.</p>
                   </div>
                 ) : (
                   missions.map((mission, i) => (
-                    <div key={mission.id} className="bg-zinc-900/30 border border-zinc-800 rounded-2xl p-6 flex items-center justify-between group hover:bg-zinc-900/50 transition-all">
+                    <div key={mission.id} className="tech-panel p-6 flex items-center justify-between group hover:border-[#333333] transition-all">
                       <div className="flex items-center gap-6">
-                        <div className={`w-12 h-12 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 group-hover:text-zinc-100 transition-colors`}>
+                        <div className={`w-12 h-12 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] group-hover:text-white transition-colors`}>
                           <Target size={24} />
                         </div>
                         <div>
-                          <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100">{mission.title}</h3>
-                          <p className="text-[10px] text-zinc-500 uppercase mt-1">{mission.goal}</p>
+                          <h3 className="tech-label text-white">{mission.title}</h3>
+                          <p className="text-[10px] text-[#555555] uppercase mt-1">{mission.goal}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <p className={`text-[10px] font-mono uppercase tracking-widest ${mission.status === 'Active' ? 'text-green-500' : 'text-zinc-600'}`}>{mission.status}</p>
-                          <p className="text-[8px] text-zinc-700 uppercase mt-0.5">
+                          <p className={`text-[10px] font-mono uppercase tracking-widest ${mission.status === 'Active' ? 'text-[#2ECC40]' : 'text-[#888888]'}`}>{mission.status}</p>
+                          <p className="text-[8px] text-[#555555] uppercase mt-0.5">
                             Last run: {mission.lastRun ? new Date(mission.lastRun.toDate()).toLocaleTimeString() : 'Never'}
                           </p>
                         </div>
                         <button 
                           onClick={() => handleRunMission(mission)}
-                          className="p-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-100 transition-all"
+                          className="p-2 bg-[#111111] hover:bg-[#222222] border border-[#222222] rounded text-white transition-all"
                         >
                           <Play size={16} />
                         </button>
@@ -321,99 +321,91 @@ export default function Automation({ profile }: { profile: any }) {
             </div>
 
             <div className="space-y-8">
-              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500">Mission Builder</h2>
-              <div className="bg-zinc-900/30 border border-zinc-800 rounded-[32px] p-8 space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-[#555555]">Agentic Missions</h2>
+                <div className="flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
+                  <Cpu size={10} className="text-[#0074D9]" />
+                  <span className="text-[8px] font-mono text-[#0074D9] uppercase tracking-widest">AI Autopilot</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="tech-panel p-8 space-y-6 group hover:border-[#0074D9]/30 transition-all">
+                  <div className="w-12 h-12 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center text-[#0074D9]">
+                    <Target size={24} />
+                  </div>
+                  <div>
+                    <h3 className="tech-label text-white mb-2">Lead Extraction Agent</h3>
+                    <p className="text-xs text-[#888888] leading-relaxed">
+                      Scans social signals and identifies high-intent leads based on your product brief.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-4 border-t border-[#222222]">
+                    <span className="text-[10px] font-mono text-[#555555] uppercase">Status: Standby</span>
+                    <button className="text-[10px] font-mono uppercase text-[#0074D9] hover:text-[#0056b3]">Configure</button>
+                  </div>
+                </div>
+
+                <div className="tech-panel p-8 space-y-6 group hover:border-[#B10DC9]/30 transition-all">
+                  <div className="w-12 h-12 bg-[#B10DC9]/10 border border-[#B10DC9]/30 rounded-lg flex items-center justify-center text-[#B10DC9]">
+                    <MessageSquare size={24} />
+                  </div>
+                  <div>
+                    <h3 className="tech-label text-white mb-2">Outreach Autopilot</h3>
+                    <p className="text-xs text-[#888888] leading-relaxed">
+                      Automatically drafts and sends personalized DMs to identified leads.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-4 border-t border-[#222222]">
+                    <span className="text-[10px] font-mono text-[#555555] uppercase">Status: Standby</span>
+                    <button className="text-[10px] font-mono uppercase text-[#B10DC9] hover:text-[#85144b]">Configure</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-8">
+              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-[#555555]">Mission Builder</h2>
+              <div className="tech-panel p-8 space-y-6">
                 <form onSubmit={handleCreateMission} className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-600">Mission Title</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Mission Title</label>
                     <input 
                       type="text"
                       value={newMission.title}
                       onChange={(e) => setNewMission({ ...newMission, title: e.target.value })}
                       placeholder="e.g. Daily X Post"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-600">Goal</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Goal</label>
                     <input 
                       type="text"
                       value={newMission.goal}
                       onChange={(e) => setNewMission({ ...newMission, goal: e.target.value })}
                       placeholder="e.g. Acquire 50 early adopters"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-600">Target Webhook URL</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Target Webhook URL</label>
                     <input 
                       type="url"
                       value={newMission.targetUrl}
                       onChange={(e) => setNewMission({ ...newMission, targetUrl: e.target.value })}
                       placeholder="https://hooks.zapier.com/..."
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      className="tech-input w-full"
                     />
                   </div>
                   <button 
                     type="submit"
                     disabled={isCreating || !newMission.title}
-                    className="w-full py-4 bg-zinc-100 text-zinc-950 rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="tech-button w-full py-4 flex items-center justify-center gap-2"
                   >
                     {isCreating ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />}
                     Synthesize Mission
                   </button>
                 </form>
-              </div>
-            </div>
-          </section>
-
-          {/* Agentic Missions */}
-          <section className="space-y-8">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500">Agentic Missions</h2>
-              <div className="flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full">
-                <Cpu size={10} className="text-blue-500" />
-                <span className="text-[8px] font-mono text-blue-400 uppercase tracking-widest">AI Autopilot</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              <div className="bg-zinc-900/30 border border-zinc-800 p-8 rounded-[32px] space-y-6 group hover:border-blue-500/30 transition-all">
-                <div className="w-12 h-12 bg-blue-600/10 rounded-2xl flex items-center justify-center text-blue-500">
-                  <Target size={24} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100 mb-2">Lead Extraction Agent</h3>
-                  <p className="text-xs text-zinc-500 leading-relaxed">
-                    Scans social signals and identifies high-intent leads based on your product brief.
-                  </p>
-                </div>
-                <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
-                  <span className="text-[10px] font-mono text-zinc-600 uppercase">Status: Standby</span>
-                  <button className="text-[10px] font-mono uppercase text-blue-500 hover:text-blue-400">Configure</button>
-                </div>
-              </div>
-
-              <div className="bg-zinc-900/30 border border-zinc-800 p-8 rounded-[32px] space-y-6 group hover:border-purple-500/30 transition-all">
-                <div className="w-12 h-12 bg-purple-600/10 rounded-2xl flex items-center justify-center text-purple-500">
-                  <MessageSquare size={24} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100 mb-2">Outreach Autopilot</h3>
-                  <p className="text-xs text-zinc-500 leading-relaxed">
-                    Automatically drafts and sends personalized DMs to identified leads.
-                  </p>
-                </div>
-                <div className="flex items-center justify-between pt-4 border-t border-zinc-800">
-                  <span className="text-[10px] font-mono text-zinc-600 uppercase">Status: Standby</span>
-                  <button className="text-[10px] font-mono uppercase text-purple-500 hover:text-purple-400">Configure</button>
-                </div>
-              </div>
-
-              <div className="bg-zinc-900/30 border border-zinc-800 p-8 rounded-[32px] flex flex-col items-center justify-center text-center space-y-4 border-dashed opacity-50">
-                <div className="w-12 h-12 bg-zinc-800 rounded-2xl flex items-center justify-center text-zinc-500">
-                  <Plus size={24} />
-                </div>
-                <p className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">New Agent Node</p>
               </div>
             </div>
           </section>

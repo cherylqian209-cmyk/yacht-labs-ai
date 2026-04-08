@@ -1,0 +1,144 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { db } from '../firebase';
+import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+export default function Gallery() {
+  const [deployments, setDeployments] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDeployments = async () => {
+      try {
+        const q = query(
+          collection(db, 'deployments'),
+          orderBy('deployedAt', 'desc'),
+          limit(50)
+        );
+        const snapshot = await getDocs(q);
+        const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setDeployments(deps);
+      } catch (error) {
+        console.error('Error fetching gallery deployments:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchDeployments();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-black text-zinc-100 font-sans selection:bg-zinc-800 selection:text-white flex flex-col">
+      {/* Navigation */}
+      <nav className="sticky top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/80 backdrop-blur-md border-b border-zinc-900">
+        <div className="flex items-center gap-4">
+          <Link to="/" className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors">
+            <ArrowLeft size={16} />
+            <span className="text-xs font-mono uppercase tracking-widest">Back</span>
+          </Link>
+          <div className="w-px h-4 bg-zinc-800 mx-2" />
+          <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
+            {[...Array(9)].map((_, i) => (
+              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
+            ))}
+          </div>
+          <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
+        </div>
+      </nav>
+
+      {/* Header */}
+      <header className="px-8 py-24 border-b border-zinc-900 bg-zinc-950/50">
+        <div className="max-w-6xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="flex items-center gap-3 mb-6">
+              <Sparkles className="text-zinc-500" size={24} />
+              <h1 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500">Ship Gallery</h1>
+            </div>
+            <h2 className="text-5xl md:text-7xl font-mono uppercase tracking-tighter mb-6">
+              Published Builds
+            </h2>
+            <p className="text-xl text-zinc-400 font-light max-w-2xl leading-relaxed">
+              Explore the latest synthesized applications and components deployed by the Yacht Labs community.
+            </p>
+          </motion.div>
+        </div>
+      </header>
+
+      {/* Gallery Grid */}
+      <main className="flex-1 px-8 py-24">
+        <div className="max-w-6xl mx-auto">
+          {isLoading ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
+            </div>
+          ) : deployments.length === 0 ? (
+            <div className="text-center py-32 border border-dashed border-zinc-800 rounded-3xl">
+              <Layers className="mx-auto text-zinc-600 mb-4" size={48} />
+              <h3 className="text-xl font-mono uppercase tracking-tight text-zinc-400 mb-2">No Builds Found</h3>
+              <p className="text-zinc-600 font-light">There are currently no published builds to display.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {deployments.map((deployment, index) => (
+                <motion.div
+                  key={deployment.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: index * 0.05 }}
+                  className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
+                >
+                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden flex items-center justify-center">
+                    {/* We could use an iframe here, but it might be heavy. Let's just show a stylized placeholder or the iframe if we want. */}
+                    <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
+                      <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+                    </div>
+                    <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
+                    
+                    {/* Optional: Iframe preview (can be slow if many) */}
+                    {/* <iframe src={`/pub/${deployment.id}`} className="absolute inset-0 w-full h-full opacity-50 pointer-events-none" /> */}
+                  </div>
+                  
+                  <div className="p-6 flex-1 flex flex-col">
+                    <div className="flex items-start justify-between mb-4">
+                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4">
+                        {deployment.title || 'Untitled Build'}
+                      </h3>
+                      <a 
+                        href={`/pub/${deployment.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                      >
+                        <ExternalLink size={18} />
+                      </a>
+                    </div>
+                    
+                    <p className="text-sm text-zinc-500 font-light line-clamp-2 mb-6 flex-1">
+                      {deployment.description || 'No description provided for this build.'}
+                    </p>
+                    
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                        {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
+                        {deployment.status || 'Live'}
+                      </span>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

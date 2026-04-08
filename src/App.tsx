@@ -23,6 +23,7 @@ import Settings from './pages/Settings';
 import PublicView from './pages/PublicView';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
+import Gallery from './pages/Gallery';
 import { Documentation } from './pages/Documentation';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
@@ -61,25 +62,25 @@ const Sidebar = ({ user }: { user: any }) => {
   return (
     <div 
       id="sidebar-nav"
-      className={`h-screen bg-zinc-950 border-r border-zinc-800 flex flex-col transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'}`}
+      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'}`}
     >
-      <div className="p-6 flex items-center justify-between">
+      <div className="p-6 flex items-center justify-between border-b border-[#222222]">
         {isOpen && (
           <div className="flex items-center gap-3">
             <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
               {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
+                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
               ))}
             </div>
-            <span className="font-mono text-xl tracking-tighter uppercase text-zinc-100">Yacht Labs</span>
+            <span className="font-mono text-xl tracking-tighter uppercase text-white">Yacht Labs</span>
           </div>
         )}
-        <button onClick={() => setIsOpen(!isOpen)} className="text-zinc-400 hover:text-zinc-100">
+        <button onClick={() => setIsOpen(!isOpen)} className="text-[#888888] hover:text-white transition-colors">
           {isOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
 
-      <nav className="flex-1 px-4 space-y-2 mt-8">
+      <nav className="flex-1 px-4 space-y-1 mt-6">
         {navItems.map((item) => {
           const isActive = location.pathname === item.path;
           const projectId = new URLSearchParams(location.search).get('project');
@@ -90,32 +91,32 @@ const Sidebar = ({ user }: { user: any }) => {
               key={item.path}
               to={pathWithProject}
               className={`flex items-center p-3 rounded-lg transition-colors ${
-                isActive ? 'bg-zinc-900 text-zinc-100' : 'text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300'
+                isActive ? 'bg-[#111111] text-white border border-[#333333]' : 'text-[#888888] hover:bg-[#111111] hover:text-white border border-transparent'
               }`}
             >
-              <item.icon size={20} />
-              {isOpen && <span className="ml-4 font-sans text-sm font-medium">{item.name}</span>}
+              <item.icon size={18} className={isActive ? 'text-[#0074D9]' : ''} />
+              {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">{item.name}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-zinc-800">
-        <div className="flex items-center mb-4">
-          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full bg-zinc-800" />
+      <div className="p-4 border-t border-[#222222] bg-[#0A0A0A]">
+        <div className="flex items-center mb-4 px-2">
+          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full border border-[#333333]" />
           {isOpen && (
             <div className="ml-3 overflow-hidden">
-              <p className="text-xs font-medium text-zinc-100 truncate">{user?.displayName}</p>
-              <p className="text-[10px] text-zinc-500 truncate">{user?.email}</p>
+              <p className="font-mono text-xs text-white truncate">{user?.displayName}</p>
+              <p className="font-mono text-[10px] text-[#888888] truncate">{user?.email}</p>
             </div>
           )}
         </div>
         <button 
           onClick={() => signOut(auth)}
-          className="w-full flex items-center p-3 text-zinc-500 hover:text-red-400 hover:bg-red-950/20 rounded-lg transition-colors"
+          className="w-full flex items-center p-3 text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded-lg transition-colors border border-transparent hover:border-[#FF4444]/20"
         >
-          <LogOut size={20} />
-          {isOpen && <span className="ml-4 font-sans text-sm font-medium">Sign Out</span>}
+          <LogOut size={18} />
+          {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">Sign Out</span>}
         </button>
       </div>
     </div>
@@ -244,6 +245,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/gallery" element={<Gallery />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
@@ -252,9 +254,9 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
           element={
             user ? (
               profile?.onboarded ? (
-                <div className="flex bg-zinc-950 min-h-screen">
+                <div className="flex bg-[#050505] min-h-screen">
                   <Sidebar user={user} />
-                  <main id="main-canvas" className="flex-1 overflow-auto relative">
+                  <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">
                     <UITour />
                     <Routes>
                       <Route index element={<Studio profile={profile} />} />

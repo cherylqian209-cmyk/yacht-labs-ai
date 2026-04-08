@@ -326,42 +326,42 @@ export default function Acoustics({ profile }: { profile: any }) {
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest bg-zinc-950">
+      <div className="h-full flex items-center justify-center text-[#555555] font-mono uppercase text-xs tracking-widest bg-[#050505]">
         Select a project from the dashboard to begin listening.
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
+    <div className="h-screen flex flex-col bg-[#050505]">
       <Toaster position="top-right" theme="dark" />
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between">
+      <header className="tech-header">
         <div className="flex items-center gap-6">
           <Link 
             to="/studio"
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-              <Waves className="text-zinc-100" size={20} />
+            <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center">
+              <Waves className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Signals: Vibe & Resonance</h1>
-              <p className="text-[10px] text-zinc-500 font-sans italic">Monitor market resonance and user sentiment.</p>
+              <h1 className="tech-label text-white">Signals: Vibe & Resonance</h1>
+              <p className="text-[10px] text-[#888888] font-sans italic">Monitor market resonance and user sentiment.</p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
           {presentationMode && (
-            <div className="flex items-center gap-3 px-4 py-2 bg-blue-600/10 border border-blue-500/20 rounded-xl">
-              <Clock size={14} className="text-blue-500 animate-pulse" />
-              <span className="text-[10px] font-mono text-blue-400 uppercase tracking-widest">Presentation: {formatTime(timeLeft)}</span>
+            <div className="flex items-center gap-3 px-4 py-2 bg-[#001F3F] border border-[#0074D9]/30 rounded">
+              <Clock size={14} className="text-[#0074D9] animate-pulse" />
+              <span className="text-[10px] font-mono text-[#0074D9] uppercase tracking-widest">Presentation: {formatTime(timeLeft)}</span>
               <button 
                 onClick={() => setPresentationMode(false)}
-                className="text-zinc-500 hover:text-zinc-100"
+                className="text-[#555555] hover:text-white"
               >
                 <X size={14} />
               </button>
@@ -372,16 +372,16 @@ export default function Acoustics({ profile }: { profile: any }) {
               setPresentationMode(true);
               setTimeLeft(600);
             }}
-            className="px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-zinc-100 transition-all"
+            className="tech-button-secondary px-4 py-2"
           >
             Presentation Mode
           </button>
-          <div className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Build:</span>
+          <div className="flex items-center gap-2 px-4 py-2 bg-[#111111] border border-[#222222] rounded">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Build:</span>
             <select 
               value={selectedBuildId}
               onChange={(e) => setSelectedBuildId(e.target.value)}
-              className="bg-transparent text-[10px] font-mono uppercase tracking-widest text-zinc-100 focus:outline-none"
+              className="bg-transparent text-[10px] font-mono uppercase tracking-widest text-white focus:outline-none"
             >
               <option value="all">All Builds</option>
               {builds.map(b => (
@@ -400,25 +400,25 @@ export default function Acoustics({ profile }: { profile: any }) {
           />
         )}
         {/* Listening Controls */}
-        <div className="w-80 border-r border-zinc-900 p-6 flex flex-col gap-8 overflow-y-auto bg-zinc-950/50">
+        <div className="w-96 border-r border-[#222222] p-6 flex flex-col gap-8 overflow-y-auto bg-[#050505]">
           <section>
-            <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4 flex items-center gap-2">
-              <Activity size={12} className="text-blue-500" /> Market Signal Input
+            <h3 className="tech-label text-[#555555] mb-4 flex items-center gap-2">
+              <Activity size={12} className="text-[#0074D9]" /> Market Signal Input
             </h3>
             <form onSubmit={handleAnalyzeSignal} className="space-y-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-mono uppercase text-zinc-600">Source URL or Text</label>
+                <label className="text-[10px] font-mono uppercase text-[#555555]">Source URL or Text</label>
                 <textarea 
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="Paste a Product Hunt URL, Reddit thread, or customer feedback..."
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-xs text-zinc-100 focus:outline-none focus:border-zinc-600 min-h-[120px] resize-none"
+                  className="tech-input w-full min-h-[120px] resize-none"
                 />
               </div>
               <button 
                 type="submit"
                 disabled={isAnalyzing || !url}
-                className="w-full py-3 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="tech-button w-full py-3 flex items-center justify-center gap-2"
               >
                 {isAnalyzing ? <Loader2 className="animate-spin" size={14} /> : <Zap size={14} />}
                 Analyze Resonance
@@ -431,22 +431,22 @@ export default function Acoustics({ profile }: { profile: any }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4 flex items-center gap-2">
-                <TrendingUp size={12} className="text-blue-500" /> Resonance Analysis
+              <h3 className="tech-label text-[#555555] mb-4 flex items-center gap-2">
+                <TrendingUp size={12} className="text-[#0074D9]" /> Resonance Analysis
               </h3>
               <div className="space-y-4">
-                <div className="p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                  <p className="text-[10px] font-mono text-zinc-500 uppercase mb-2">Market Sentiment</p>
-                  <p className="text-lg font-mono text-zinc-100 uppercase tracking-tighter">{resonanceReport.sentiment}</p>
+                <div className="tech-panel p-4">
+                  <p className="text-[10px] font-mono text-[#555555] uppercase mb-2">Market Sentiment</p>
+                  <p className="text-lg font-mono text-white uppercase tracking-tighter">{resonanceReport.sentiment}</p>
                 </div>
                 
-                <div className="p-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                  <p className="text-[10px] font-mono text-zinc-500 uppercase mb-3">Top Pain Points</p>
+                <div className="tech-panel p-4">
+                  <p className="text-[10px] font-mono text-[#555555] uppercase mb-3">Top Pain Points</p>
                   <div className="space-y-2">
                     {resonanceReport.painPoints.map((point: string, i: number) => (
                       <div key={i} className="flex items-start gap-2">
-                        <div className="w-1 h-1 bg-red-500 rounded-full mt-1.5" />
-                        <p className="text-[10px] text-zinc-400 leading-tight">{point}</p>
+                        <div className="w-1 h-1 bg-[#FF4444] rounded-full mt-1.5" />
+                        <p className="text-[10px] text-[#CCCCCC] leading-tight">{point}</p>
                       </div>
                     ))}
                   </div>
@@ -456,24 +456,24 @@ export default function Acoustics({ profile }: { profile: any }) {
           )}
 
           <section>
-            <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4 flex items-center gap-2">
-              <Activity size={12} className="text-green-500" /> System Status
+            <h3 className="tech-label text-[#555555] mb-4 flex items-center gap-2">
+              <Activity size={12} className="text-[#2ECC40]" /> System Status
             </h3>
-            <div className="p-4 bg-zinc-900/30 border border-zinc-800 rounded-2xl">
+            <div className="tech-panel p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-mono text-zinc-500 uppercase">Radar Health</span>
-                <span className="text-[10px] font-mono text-green-500 uppercase">Optimal</span>
+                <span className="text-[10px] font-mono text-[#555555] uppercase">Radar Health</span>
+                <span className="text-[10px] font-mono text-[#2ECC40] uppercase">Optimal</span>
               </div>
-              <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
-                <div className="h-full bg-green-500 w-[94%]" />
+              <div className="h-1 w-full bg-[#111111] rounded-full overflow-hidden">
+                <div className="h-full bg-[#2ECC40] w-[94%]" />
               </div>
             </div>
           </section>
         </div>
 
         {/* Vibe Dashboard */}
-        <div className="flex-1 p-8 md:p-12 overflow-y-auto bg-zinc-950">
-          <div className="max-w-5xl mx-auto space-y-12">
+        <div className="flex-1 p-12 overflow-y-auto">
+          <div className="max-w-6xl mx-auto space-y-12">
             <UserInteractionPanel 
               logs={filteredLogs}
               vibeScore={vibeScore}

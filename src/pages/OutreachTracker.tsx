@@ -365,30 +365,30 @@ export default function OutreachTracker({ profile }: { profile: any }) {
 
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-zinc-950">
+      <div className="h-screen flex items-center justify-center bg-[#050505]">
         <motion.div 
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-          className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
+          className="w-8 h-8 border-2 border-[#222222] border-t-white rounded-full"
         />
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#050505] text-white overflow-hidden">
       {/* Header */}
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between bg-zinc-950/50 backdrop-blur-md z-10">
+      <header className="tech-header z-10">
         <div className="flex items-center gap-4">
           <Link 
             to={`/studio/listen?project=${projectId}`}
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center hover:bg-zinc-800 transition-colors"
+            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] transition-colors"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </Link>
           <div>
-            <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Outreach Tracker</h1>
-            <p className="text-[10px] text-zinc-500 font-sans italic">Managing {leads.length} leads across the global edge.</p>
+            <h1 className="tech-label text-white">Outreach Tracker</h1>
+            <p className="text-[10px] text-[#888888] font-sans italic">Managing {leads.length} leads across the global edge.</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -399,13 +399,13 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                 navigate(`/studio/inference?project=${projectId}&action=generate_leads&industry=${encodeURIComponent(industry)}`);
               }
             }}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-800 transition-all"
+            className="flex items-center gap-2 px-4 py-2 bg-[#111111] border border-[#222222] text-white rounded font-mono uppercase text-xs tracking-widest hover:bg-[#1A1A1A] transition-all"
           >
-            <Sparkles size={16} className="text-blue-500" /> Generate via Think
+            <Sparkles size={16} className="text-[#0074D9]" /> Generate via Think
           </button>
           <button 
             onClick={() => setIsAddingLead(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-100 text-zinc-950 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all"
+            className="tech-button px-4 py-2 flex items-center gap-2"
           >
             <UserPlus size={16} /> Add Lead
           </button>
@@ -414,16 +414,16 @@ export default function OutreachTracker({ profile }: { profile: any }) {
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel: Lead List */}
-        <div className="w-96 border-r border-zinc-900 flex flex-col bg-zinc-950/30">
-          <div className="p-4 border-b border-zinc-900 space-y-4">
+        <div className="w-96 border-r border-[#222222] flex flex-col bg-[#050505]">
+          <div className="p-4 border-b border-[#222222] space-y-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555555]" size={16} />
               <input 
                 type="text" 
                 placeholder="Search leads..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-4 py-2 text-xs focus:outline-none focus:border-zinc-700 transition-colors"
+                className="tech-input w-full pl-10"
               />
             </div>
             <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
@@ -431,10 +431,10 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                 <button
                   key={status}
                   onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-widest whitespace-nowrap transition-all ${
+                  className={`px-3 py-1 rounded text-[10px] font-mono uppercase tracking-widest whitespace-nowrap transition-all ${
                     statusFilter === status 
-                      ? 'bg-zinc-100 text-zinc-950' 
-                      : 'bg-zinc-900 text-zinc-500 border border-zinc-800 hover:border-zinc-700'
+                      ? 'bg-[#0074D9] text-white' 
+                      : 'bg-[#111111] text-[#555555] border border-[#222222] hover:border-[#333333]'
                   }`}
                 >
                   {status}
@@ -448,18 +448,18 @@ export default function OutreachTracker({ profile }: { profile: any }) {
               <div
                 key={lead.id}
                 onClick={() => setSelectedLeadId(lead.id)}
-                className={`w-full text-left p-4 rounded-2xl transition-all group relative flex items-start gap-3 cursor-pointer ${
+                className={`w-full text-left p-4 rounded transition-all group relative flex items-start gap-3 cursor-pointer ${
                   selectedLeadId === lead.id 
-                    ? 'bg-zinc-900 border border-zinc-800' 
-                    : 'hover:bg-zinc-900/50 border border-transparent'
+                    ? 'bg-[#111111] border border-[#222222]' 
+                    : 'hover:bg-[#111111]/50 border border-transparent'
                 }`}
               >
                 <div 
                   onClick={(e) => toggleSelectLead(lead.id, e)}
                   className={`mt-1 w-4 h-4 rounded border flex items-center justify-center transition-all shrink-0 ${
                     selectedLeadIds.has(lead.id) 
-                      ? 'bg-blue-600 border-blue-600' 
-                      : 'border-zinc-700 group-hover:border-zinc-500'
+                      ? 'bg-[#0074D9] border-[#0074D9]' 
+                      : 'border-[#333333] group-hover:border-[#555555]'
                   }`}
                 >
                   {selectedLeadIds.has(lead.id) && <CheckCircle2 size={10} className="text-white" />}
@@ -468,30 +468,30 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <div className={`w-6 h-6 rounded flex items-center justify-center ${
-                        lead.platform === 'X' ? 'bg-zinc-800 text-zinc-100' :
-                        lead.platform === 'Reddit' ? 'bg-orange-950/20 text-orange-500' :
-                        lead.platform === 'LinkedIn' ? 'bg-blue-950/20 text-blue-500' :
-                        'bg-zinc-800 text-zinc-400'
+                        lead.platform === 'X' ? 'bg-[#111111] text-white' :
+                        lead.platform === 'Reddit' ? 'bg-[#FF4136]/10 text-[#FF4136]' :
+                        lead.platform === 'LinkedIn' ? 'bg-[#0074D9]/10 text-[#0074D9]' :
+                        'bg-[#111111] text-[#888888]'
                       }`}>
                         {lead.platform === 'X' ? <Twitter size={12} /> :
                          lead.platform === 'Reddit' ? <Globe size={12} /> :
                          lead.platform === 'LinkedIn' ? <Linkedin size={12} /> :
                          <Mail size={12} />}
                       </div>
-                      <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">{lead.platform}</span>
+                      <span className="text-[10px] font-mono text-[#555555] uppercase tracking-widest">{lead.platform}</span>
                     </div>
                     <span className={`text-[8px] font-mono uppercase px-1.5 py-0.5 rounded border ${
-                      lead.status === 'New' ? 'border-blue-900 text-blue-500 bg-blue-950/20' :
-                      lead.status === 'Contacted' ? 'border-amber-900 text-amber-500 bg-amber-950/20' :
-                      lead.status === 'Responded' ? 'border-green-900 text-green-500 bg-green-950/20' :
-                      lead.status === 'Converted' ? 'border-emerald-900 text-emerald-500 bg-emerald-950/20' :
-                      'border-zinc-800 text-zinc-600 bg-zinc-900/50'
+                      lead.status === 'New' ? 'border-[#0074D9]/30 text-[#0074D9] bg-[#0074D9]/10' :
+                      lead.status === 'Contacted' ? 'border-[#FF851B]/30 text-[#FF851B] bg-[#FF851B]/10' :
+                      lead.status === 'Responded' ? 'border-[#2ECC40]/30 text-[#2ECC40] bg-[#2ECC40]/10' :
+                      lead.status === 'Converted' ? 'border-[#01FF70]/30 text-[#01FF70] bg-[#01FF70]/10' :
+                      'border-[#222222] text-[#888888] bg-[#111111]/50'
                     }`}>
                       {lead.status}
                     </span>
                   </div>
-                  <h3 className="text-sm font-medium text-zinc-100 mb-1 truncate">{lead.name}</h3>
-                  <p className="text-[10px] text-zinc-500 font-mono truncate">{lead.handle}</p>
+                  <h3 className="text-sm font-medium text-white mb-1 truncate">{lead.name}</h3>
+                  <p className="text-[10px] text-[#555555] font-mono truncate">{lead.handle}</p>
                 </div>
                 
                 <button 
@@ -499,7 +499,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                     e.stopPropagation();
                     handleDeleteLead(lead.id);
                   }}
-                  className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 p-1 hover:text-red-500 transition-all"
+                  className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 p-1 hover:text-[#FF4444] transition-all"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -507,32 +507,32 @@ export default function OutreachTracker({ profile }: { profile: any }) {
             ))}
             {filteredLeads.length === 0 && (
               <div className="p-8 text-center">
-                <p className="text-xs text-zinc-600 font-mono uppercase tracking-widest">No leads found.</p>
+                <p className="text-xs text-[#555555] font-mono uppercase tracking-widest">No leads found.</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Right Panel: Lead Details */}
-        <div className="flex-1 overflow-y-auto bg-zinc-950/50">
+        <div className="flex-1 overflow-y-auto bg-[#050505]">
           {selectedLead ? (
             <div className="max-w-4xl mx-auto p-12">
               <div className="flex items-start justify-between mb-12">
                 <div className="flex items-center gap-6">
-                  <div className="w-20 h-20 bg-zinc-900 border border-zinc-800 rounded-[32px] flex items-center justify-center text-3xl font-mono text-zinc-500">
+                  <div className="w-20 h-20 bg-[#111111] border border-[#222222] rounded flex items-center justify-center text-3xl font-mono text-[#555555]">
                     {selectedLead.name?.[0] || '?'}
                   </div>
                   <div>
                     <div className="flex items-center gap-3 mb-2">
-                      <h2 className="text-3xl font-mono uppercase tracking-tighter">{selectedLead.name}</h2>
+                      <h2 className="text-3xl font-mono uppercase tracking-tighter text-white">{selectedLead.name}</h2>
                       <button 
                         onClick={() => setIsEditingLead(!isEditingLead)}
-                        className="p-2 hover:bg-zinc-900 rounded-lg transition-colors text-zinc-500 hover:text-zinc-100"
+                        className="p-2 hover:bg-[#111111] rounded transition-colors text-[#555555] hover:text-white"
                       >
                         <Edit2 size={16} />
                       </button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-500">
+                    <div className="flex flex-wrap items-center gap-4 text-sm text-[#888888]">
                       <span className="flex items-center gap-1.5"><Globe size={14} /> {selectedLead.platform}</span>
                       <span className="flex items-center gap-1.5"><MessageSquare size={14} /> {selectedLead.handle}</span>
                       {selectedLead.role && <span className="flex items-center gap-1.5"><Users size={14} /> {selectedLead.role}</span>}
@@ -542,22 +542,22 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                     
                     <div className="flex items-center gap-3 mt-4">
                       {selectedLead.socialLinks?.x && (
-                        <a href={selectedLead.socialLinks.x} target="_blank" rel="noopener noreferrer" className="p-2 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-100 transition-all">
+                        <a href={selectedLead.socialLinks.x} target="_blank" rel="noopener noreferrer" className="p-2 bg-[#111111] border border-[#222222] rounded text-[#555555] hover:text-white transition-all">
                           <Twitter size={14} />
                         </a>
                       )}
                       {selectedLead.socialLinks?.linkedin && (
-                        <a href={selectedLead.socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-100 transition-all">
+                        <a href={selectedLead.socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 bg-[#111111] border border-[#222222] rounded text-[#555555] hover:text-white transition-all">
                           <Linkedin size={14} />
                         </a>
                       )}
                       {selectedLead.socialLinks?.reddit && (
-                        <a href={selectedLead.socialLinks.reddit} target="_blank" rel="noopener noreferrer" className="p-2 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-100 transition-all">
+                        <a href={selectedLead.socialLinks.reddit} target="_blank" rel="noopener noreferrer" className="p-2 bg-[#111111] border border-[#222222] rounded text-[#555555] hover:text-white transition-all">
                           <Globe size={14} />
                         </a>
                       )}
                       {selectedLead.socialLinks?.website && (
-                        <a href={selectedLead.socialLinks.website} target="_blank" rel="noopener noreferrer" className="p-2 bg-zinc-900 border border-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-100 transition-all">
+                        <a href={selectedLead.socialLinks.website} target="_blank" rel="noopener noreferrer" className="p-2 bg-[#111111] border border-[#222222] rounded text-[#555555] hover:text-white transition-all">
                           <Globe size={14} />
                         </a>
                       )}
@@ -568,7 +568,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                   <select 
                     value={selectedLead.status}
                     onChange={(e) => handleUpdateLead({ status: e.target.value as any })}
-                    className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2 text-xs font-mono uppercase tracking-widest focus:outline-none focus:border-zinc-700"
+                    className="tech-input"
                   >
                     {['New', 'Contacted', 'Responded', 'Converted', 'Lost'].map(s => (
                       <option key={s} value={s}>{s}</option>
@@ -580,15 +580,15 @@ export default function OutreachTracker({ profile }: { profile: any }) {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
                   {/* Message Section */}
-                  <section className="bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden">
-                    <div className="p-6 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50">
-                      <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-100 flex items-center gap-2">
-                        <Sparkles size={14} className="text-blue-500" /> Personalized Message
+                  <section className="tech-panel overflow-hidden">
+                    <div className="p-6 border-b border-[#222222] flex items-center justify-between bg-[#111111]/50">
+                      <h3 className="text-xs font-mono uppercase tracking-widest text-white flex items-center gap-2">
+                        <Sparkles size={14} className="text-[#0074D9]" /> Personalized Message
                       </h3>
                       <button 
                         onClick={generatePersonalizedMessage}
                         disabled={isGenerating}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[10px] font-mono uppercase tracking-widest hover:bg-blue-700 transition-all disabled:opacity-50"
+                        className="flex items-center gap-2 px-3 py-1.5 bg-[#0074D9] text-white rounded text-[10px] font-mono uppercase tracking-widest hover:bg-[#0056b3] transition-all disabled:opacity-50"
                       >
                         {isGenerating ? <Loader2 className="animate-spin" size={12} /> : <Sparkles size={12} />}
                         {selectedLead.personalizedMessage ? 'Regenerate' : 'Generate'}
@@ -597,7 +597,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                     <div className="p-8">
                       {selectedLead.personalizedMessage ? (
                         <div className="space-y-6">
-                          <div className="p-6 bg-zinc-950 border border-zinc-800 rounded-2xl italic text-zinc-300 leading-relaxed">
+                          <div className="p-6 bg-[#050505] border border-[#222222] rounded italic text-[#888888] leading-relaxed">
                             "{selectedLead.personalizedMessage}"
                           </div>
                           <div className="flex justify-end gap-4">
@@ -606,7 +606,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                                 navigator.clipboard.writeText(selectedLead.personalizedMessage || '');
                                 toast.success('Copied to clipboard.');
                               }}
-                              className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-zinc-100 transition-colors"
+                              className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white transition-colors"
                             >
                               Copy Text
                             </button>
@@ -655,7 +655,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                                   }
                                 );
                               }}
-                              className="flex items-center gap-2 px-6 py-3 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all disabled:opacity-50"
+                              className="tech-button flex items-center gap-2 px-6 py-3"
                             >
                               {isSending ? <LucideLoader2 className="animate-spin" size={14} /> : <Send size={14} />} 
                               {isSending ? 'Sending Agentically...' : `Send via ${selectedLead.platform}`}
@@ -664,8 +664,8 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                         </div>
                       ) : (
                         <div className="text-center py-12">
-                          <Sparkles size={32} className="text-zinc-800 mx-auto mb-4" />
-                          <p className="text-xs text-zinc-600 font-mono uppercase tracking-widest">No message generated yet.</p>
+                          <Sparkles size={32} className="text-[#333333] mx-auto mb-4" />
+                          <p className="text-xs text-[#555555] font-mono uppercase tracking-widest">No message generated yet.</p>
                         </div>
                       )}
                     </div>
@@ -673,17 +673,17 @@ export default function OutreachTracker({ profile }: { profile: any }) {
 
                   {/* Details Section */}
                   <section className="space-y-4">
-                    <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-500">Lead Context</h3>
-                    <div className="p-6 bg-zinc-900/30 border border-zinc-800 rounded-2xl space-y-4">
+                    <h3 className="text-xs font-mono uppercase tracking-widest text-[#555555]">Lead Context</h3>
+                    <div className="tech-panel p-6 space-y-4">
                       {selectedLead.context && (
-                        <div className="pb-4 border-b border-zinc-800/50">
-                          <p className="text-[10px] font-mono uppercase text-zinc-500 mb-1">Context</p>
-                          <p className="text-sm text-zinc-300 leading-relaxed italic">{selectedLead.context}</p>
+                        <div className="pb-4 border-b border-[#222222]">
+                          <p className="text-[10px] font-mono uppercase text-[#555555] mb-1">Context</p>
+                          <p className="text-sm text-[#888888] leading-relaxed italic">{selectedLead.context}</p>
                         </div>
                       )}
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-zinc-500 mb-1">Details</p>
-                        <p className="text-sm text-zinc-300 leading-relaxed italic">
+                        <p className="text-[10px] font-mono uppercase text-[#555555] mb-1">Details</p>
+                        <p className="text-sm text-[#888888] leading-relaxed italic">
                           {selectedLead.details || 'No details provided.'}
                         </p>
                       </div>
@@ -693,31 +693,31 @@ export default function OutreachTracker({ profile }: { profile: any }) {
 
                 <div className="space-y-8">
                   {/* Notes Section */}
-                  <section className="bg-zinc-900/30 border border-zinc-800 p-6 rounded-3xl">
-                    <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-100 mb-4 flex items-center gap-2">
-                      <Edit2 size={14} className="text-zinc-500" /> Internal Notes
+                  <section className="tech-panel p-6">
+                    <h3 className="text-xs font-mono uppercase tracking-widest text-white mb-4 flex items-center gap-2">
+                      <Edit2 size={14} className="text-[#555555]" /> Internal Notes
                     </h3>
                     <textarea 
                       value={selectedLead.notes}
                       onChange={(e) => handleUpdateLead({ notes: e.target.value })}
                       placeholder="Add notes about this lead..."
-                      className="w-full h-40 bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition-colors resize-none mb-4"
+                      className="tech-input w-full h-40 resize-none mb-4"
                     />
                     <div className="flex items-center justify-between">
-                      <span className="text-[8px] font-mono text-zinc-600 uppercase">Auto-saving...</span>
-                      <button className="text-[10px] font-mono uppercase text-zinc-500 hover:text-zinc-100 transition-colors">
+                      <span className="text-[8px] font-mono text-[#555555] uppercase">Auto-saving...</span>
+                      <button className="text-[10px] font-mono uppercase text-[#555555] hover:text-white transition-colors">
                         Clear Notes
                       </button>
                     </div>
                   </section>
 
                   {/* Contact Info */}
-                  <section className="bg-zinc-900/30 border border-zinc-800 p-6 rounded-3xl">
-                    <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-100 mb-4 flex items-center gap-2">
-                      <AlertCircle size={14} className="text-zinc-500" /> Contact Info
+                  <section className="tech-panel p-6">
+                    <h3 className="text-xs font-mono uppercase tracking-widest text-white mb-4 flex items-center gap-2">
+                      <AlertCircle size={14} className="text-[#555555]" /> Contact Info
                     </h3>
-                    <div className="p-4 bg-zinc-950 border border-zinc-800 rounded-xl">
-                      <p className="text-xs font-mono text-zinc-400 break-all">
+                    <div className="p-4 bg-[#050505] border border-[#222222] rounded">
+                      <p className="text-xs font-mono text-[#888888] break-all">
                         {selectedLead.contactInfo || 'Not specified'}
                       </p>
                     </div>
@@ -727,9 +727,9 @@ export default function OutreachTracker({ profile }: { profile: any }) {
             </div>
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center p-12">
-              <Users size={48} className="text-zinc-800 mb-6" />
-              <h2 className="text-xl font-mono uppercase tracking-tighter text-zinc-500 mb-2">No Lead Selected</h2>
-              <p className="text-xs text-zinc-600 font-mono uppercase tracking-widest">Select a lead from the sidebar to view details.</p>
+              <Users size={48} className="text-[#333333] mb-6" />
+              <h2 className="text-xl font-mono uppercase tracking-tighter text-[#555555] mb-2">No Lead Selected</h2>
+              <p className="text-xs text-[#555555] font-mono uppercase tracking-widest">Select a lead from the sidebar to view details.</p>
             </div>
           )}
         </div>
@@ -741,28 +741,28 @@ export default function OutreachTracker({ profile }: { profile: any }) {
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 100, opacity: 0 }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[150] bg-zinc-900 border border-zinc-800 rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-6"
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[150] bg-[#111111] border border-[#222222] rounded px-6 py-4 shadow-2xl flex items-center gap-6"
           >
-            <div className="flex items-center gap-3 pr-6 border-r border-zinc-800">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-mono text-xs font-bold">
+            <div className="flex items-center gap-3 pr-6 border-r border-[#222222]">
+              <div className="w-8 h-8 bg-[#0074D9] rounded flex items-center justify-center text-white font-mono text-xs font-bold">
                 {selectedLeadIds.size}
               </div>
-              <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Leads Selected</span>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">Leads Selected</span>
             </div>
             
             <div className="flex items-center gap-2">
               <div className="relative group">
                 <button 
-                  className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all"
+                  className="flex items-center gap-2 px-4 py-2 bg-[#222222] hover:bg-[#333333] text-white rounded text-[10px] font-mono uppercase tracking-widest transition-all"
                 >
                   Update Status
                 </button>
-                <div className="absolute bottom-full left-0 mb-2 w-48 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-2 space-y-1 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-all">
+                <div className="absolute bottom-full left-0 mb-2 w-48 bg-[#111111] border border-[#222222] rounded shadow-2xl p-2 space-y-1 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-all">
                   {['New', 'Contacted', 'Responded', 'Converted', 'Lost'].map(s => (
                     <button 
                       key={s}
                       onClick={() => handleBulkUpdateStatus(s as any)}
-                      className="w-full text-left px-3 py-2 text-[10px] font-mono uppercase text-zinc-300 hover:bg-zinc-800 rounded-lg transition-colors"
+                      className="w-full text-left px-3 py-2 text-[10px] font-mono uppercase text-[#888888] hover:bg-[#222222] hover:text-white rounded transition-colors"
                     >
                       {s}
                     </button>
@@ -772,14 +772,14 @@ export default function OutreachTracker({ profile }: { profile: any }) {
               
               <button 
                 onClick={handleBulkDeleteLeads}
-                className="flex items-center gap-2 px-4 py-2 bg-red-950/20 hover:bg-red-950/40 text-red-500 rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all border border-red-900/20"
+                className="flex items-center gap-2 px-4 py-2 bg-[#FF4444]/10 hover:bg-[#FF4444]/20 text-[#FF4444] rounded text-[10px] font-mono uppercase tracking-widest transition-all border border-[#FF4444]/20"
               >
                 <Trash2 size={14} /> Delete
               </button>
               
               <button 
                 onClick={() => setSelectedLeadIds(new Set())}
-                className="p-2 text-zinc-500 hover:text-zinc-100 transition-colors"
+                className="p-2 text-[#555555] hover:text-white transition-colors"
               >
                 <X size={20} />
               </button>
@@ -796,32 +796,32 @@ export default function OutreachTracker({ profile }: { profile: any }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-zinc-900 border border-zinc-800 p-8 rounded-[32px] w-full max-w-lg"
+              className="bg-[#050505] border border-[#222222] p-8 rounded w-full max-w-lg"
             >
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-xl font-mono uppercase tracking-tighter">Add New Lead</h2>
-                <button onClick={() => setIsAddingLead(false)} className="text-zinc-500 hover:text-zinc-100">
+                <h2 className="tech-label text-white text-xl">Add New Lead</h2>
+                <button onClick={() => setIsAddingLead(false)} className="text-[#555555] hover:text-white">
                   <X size={20} />
                 </button>
               </div>
               <form onSubmit={handleAddLead} className="space-y-6 max-h-[70vh] overflow-y-auto pr-2 no-scrollbar">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Name</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Name</label>
                     <input 
                       required
                       type="text" 
                       value={newLead.name}
                       onChange={(e) => setNewLead({...newLead, name: e.target.value})}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Platform</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Platform</label>
                     <select 
                       value={newLead.platform}
                       onChange={(e) => setNewLead({...newLead, platform: e.target.value as any})}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     >
                       <option value="X">X (Twitter)</option>
                       <option value="LinkedIn">LinkedIn</option>
@@ -832,71 +832,71 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Role</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Role</label>
                     <input 
                       type="text" 
                       value={newLead.role}
                       onChange={(e) => setNewLead({...newLead, role: e.target.value})}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                       placeholder="e.g. CTO"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Company</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Company</label>
                     <input 
                       type="text" 
                       value={newLead.company}
                       onChange={(e) => setNewLead({...newLead, company: e.target.value})}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                       placeholder="e.g. Acme Inc"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Handle / ID</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Handle / ID</label>
                   <input 
                     type="text" 
                     value={newLead.handle}
                     onChange={(e) => setNewLead({...newLead, handle: e.target.value})}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                    className="tech-input w-full"
                     placeholder="@username or u/username"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Social Links (JSON style or comma separated)</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Social Links (JSON style or comma separated)</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input 
                       type="text" 
                       placeholder="X URL"
                       value={newLead.socialLinks?.x}
                       onChange={(e) => setNewLead({...newLead, socialLinks: {...newLead.socialLinks, x: e.target.value}})}
-                      className="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-[10px] focus:outline-none focus:border-zinc-700"
+                      className="tech-input"
                     />
                     <input 
                       type="text" 
                       placeholder="LinkedIn URL"
                       value={newLead.socialLinks?.linkedin}
                       onChange={(e) => setNewLead({...newLead, socialLinks: {...newLead.socialLinks, linkedin: e.target.value}})}
-                      className="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-[10px] focus:outline-none focus:border-zinc-700"
+                      className="tech-input"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Context / Reason</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Context / Reason</label>
                   <input 
                     type="text" 
                     value={newLead.context}
                     onChange={(e) => setNewLead({...newLead, context: e.target.value})}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                    className="tech-input w-full"
                     placeholder="Why are they a lead?"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Details</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Details</label>
                   <textarea 
                     value={newLead.details}
                     onChange={(e) => setNewLead({...newLead, details: e.target.value})}
-                    className="w-full h-24 bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700 resize-none"
+                    className="tech-input w-full h-24 resize-none"
                     placeholder="Additional info..."
                   />
                 </div>
@@ -904,13 +904,13 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                   <button 
                     type="button"
                     onClick={() => setIsAddingLead(false)}
-                    className="flex-1 py-4 border border-zinc-800 rounded-2xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-800 transition-colors"
+                    className="tech-button-secondary flex-1 py-4"
                   >
                     Cancel
                   </button>
                   <button 
                     type="submit"
-                    className="flex-1 py-4 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-colors"
+                    className="tech-button flex-1 py-4"
                   >
                     Add Lead
                   </button>
@@ -929,31 +929,31 @@ export default function OutreachTracker({ profile }: { profile: any }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-zinc-900 border border-zinc-800 p-8 rounded-[32px] w-full max-w-lg"
+              className="bg-[#050505] border border-[#222222] p-8 rounded w-full max-w-lg"
             >
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-xl font-mono uppercase tracking-tighter">Edit Lead</h2>
-                <button onClick={() => setIsEditingLead(false)} className="text-zinc-500 hover:text-zinc-100">
+                <h2 className="tech-label text-white text-xl">Edit Lead</h2>
+                <button onClick={() => setIsEditingLead(false)} className="text-[#555555] hover:text-white">
                   <X size={20} />
                 </button>
               </div>
               <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2 no-scrollbar">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Name</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Name</label>
                     <input 
                       type="text" 
                       defaultValue={selectedLead.name}
                       onBlur={(e) => handleUpdateLead({ name: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Platform</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Platform</label>
                     <select 
                       defaultValue={selectedLead.platform}
                       onChange={(e) => handleUpdateLead({ platform: e.target.value as any })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     >
                       <option value="X">X (Twitter)</option>
                       <option value="LinkedIn">LinkedIn</option>
@@ -964,53 +964,53 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Role</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Role</label>
                     <input 
                       type="text" 
                       defaultValue={selectedLead.role}
                       onBlur={(e) => handleUpdateLead({ role: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase text-zinc-500">Company</label>
+                    <label className="text-[10px] font-mono uppercase text-[#555555]">Company</label>
                     <input 
                       type="text" 
                       defaultValue={selectedLead.company}
                       onBlur={(e) => handleUpdateLead({ company: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                      className="tech-input w-full"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Handle / ID</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Handle / ID</label>
                   <input 
                     type="text" 
                     defaultValue={selectedLead.handle}
                     onBlur={(e) => handleUpdateLead({ handle: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                    className="tech-input w-full"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Context</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Context</label>
                   <input 
                     type="text" 
                     defaultValue={selectedLead.context}
                     onBlur={(e) => handleUpdateLead({ context: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700"
+                    className="tech-input w-full"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-mono uppercase text-zinc-500">Details</label>
+                  <label className="text-[10px] font-mono uppercase text-[#555555]">Details</label>
                   <textarea 
                     defaultValue={selectedLead.details}
                     onBlur={(e) => handleUpdateLead({ details: e.target.value })}
-                    className="w-full h-24 bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:border-zinc-700 resize-none"
+                    className="tech-input w-full h-24 resize-none"
                   />
                 </div>
                 <button 
                   onClick={() => setIsEditingLead(false)}
-                  className="w-full py-4 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-colors"
+                  className="tech-button w-full py-4"
                 >
                   Done
                 </button>

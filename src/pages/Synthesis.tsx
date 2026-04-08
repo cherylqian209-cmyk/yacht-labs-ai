@@ -498,19 +498,19 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 initial={{ x: -400 }}
                 animate={{ x: 0 }}
                 exit={{ x: -400 }}
-                className="absolute inset-0 bg-zinc-950 z-50 border-r border-zinc-900 flex flex-col"
+                className="absolute inset-0 bg-[#050505] z-50 border-r border-[#222222] flex flex-col"
               >
-                <div className="p-6 border-b border-zinc-900 flex items-center justify-between">
-                  <h2 className="text-xs font-mono uppercase tracking-widest text-zinc-100">Build History</h2>
-                  <button onClick={() => setShowHistory(false)} className="text-zinc-500 hover:text-zinc-100">
+                <div className="p-6 border-b border-[#222222] flex items-center justify-between">
+                  <h2 className="tech-label text-white">Build History</h2>
+                  <button onClick={() => setShowHistory(false)} className="text-[#888888] hover:text-white">
                     <X size={16} />
                   </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar">
                   {previousBuilds.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
-                      <GitBranch size={32} className="text-zinc-800" />
-                      <p className="text-[10px] text-zinc-600 font-mono uppercase tracking-widest">No builds found for this project.</p>
+                      <GitBranch size={32} className="text-[#333333]" />
+                      <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">No builds found for this project.</p>
                     </div>
                   ) : (
                     previousBuilds.map((build) => (
@@ -526,10 +526,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           setShowHistory(false);
                           setActiveFileIndex(0);
                         }}
-                        className={`w-full p-4 rounded-2xl border text-left transition-all group relative ${
+                        className={`w-full p-4 rounded-lg border text-left transition-all group relative ${
                           lastGeneratedDocId === build.id 
-                            ? 'bg-zinc-100 border-zinc-100 text-zinc-950' 
-                            : 'bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-900'
+                            ? 'bg-[#111111] border-[#0074D9] text-white' 
+                            : 'bg-[#0A0A0A] border-[#222222] text-[#888888] hover:border-[#333333] hover:bg-[#111111]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-4">
@@ -565,10 +565,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                 toast.error("Delete failed", { id: toastId });
                               }
                             }}
-                            className={`p-2 rounded-lg transition-all ${
+                            className={`p-2 rounded transition-all ${
                               lastGeneratedDocId === build.id
-                                ? 'text-zinc-400 hover:text-red-600 hover:bg-red-100'
-                                : 'text-zinc-600 hover:text-red-500 hover:bg-zinc-800'
+                                ? 'text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10'
+                                : 'text-[#555555] hover:text-[#FF4444] hover:bg-[#111111]'
                             }`}
                           >
                             <X size={14} />
@@ -583,13 +583,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           </AnimatePresence>
           <div className="p-6 space-y-8">
             <div className="space-y-2">
-              <h2 className="text-lg font-mono uppercase tracking-[0.2em] text-zinc-100">New Synthesis</h2>
-              <p className="text-[10px] text-zinc-500 uppercase tracking-widest leading-relaxed">Your synthesized briefs are automatically saved to the project editor.</p>
+              <h2 className="tech-label text-white">New Synthesis</h2>
+              <p className="text-[10px] text-[#888888] font-sans leading-relaxed">Your synthesized briefs are automatically saved to the project editor.</p>
             </div>
 
             <div className="space-y-8">
               <section>
-                <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4">Target Output</h3>
+                <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: 'deck', label: 'Investor Deck', icon: FileText },
@@ -614,15 +614,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         }
                         setTargetOutput(opt.id as any);
                       }}
-                      className={`flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all relative ${
+                      className={`flex flex-col items-center justify-center gap-3 p-4 rounded-lg border transition-all relative ${
                         targetOutput === opt.id 
-                          ? 'bg-zinc-100 border-zinc-100 text-zinc-950' 
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                          ? 'bg-[#111111] border-[#0074D9] text-white' 
+                          : 'bg-[#050505] border-[#222222] text-[#555555] hover:text-[#888888] hover:border-[#333333]'
                       }`}
                     >
                       {opt.pro && !profile?.isPro && (
                         <div className="absolute top-2 right-2">
-                          <Zap size={10} className="text-blue-500 fill-blue-500" />
+                          <Zap size={10} className="text-[#0074D9] fill-[#0074D9]" />
                         </div>
                       )}
                       <opt.icon size={20} />
@@ -633,20 +633,20 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section>
-                <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4">Template Library</h3>
+                <h3 className="tech-label text-[#555555] mb-4">Template Library</h3>
                 <div className="space-y-3">
                   {TEMPLATES.map((template) => (
                     <button
                       key={template.id}
                       onClick={() => setPrompt(template.prompt)}
-                      className="w-full flex items-start gap-4 p-4 bg-zinc-900/30 border border-zinc-800 rounded-2xl hover:border-zinc-700 hover:bg-zinc-900/50 transition-all text-left group"
+                      className="tech-panel w-full flex items-start gap-4 p-4 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all text-left group"
                     >
-                      <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-center text-zinc-500 group-hover:text-blue-500 transition-colors shrink-0">
+                      <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#555555] group-hover:text-[#0074D9] transition-colors shrink-0">
                         <template.icon size={18} />
                       </div>
                       <div>
-                        <h4 className="text-[11px] font-mono uppercase tracking-widest text-zinc-100 mb-1">{template.title}</h4>
-                        <p className="text-[9px] text-zinc-500 font-sans leading-relaxed line-clamp-2">{template.description}</p>
+                        <h4 className="text-[11px] font-mono uppercase tracking-widest text-white mb-1">{template.title}</h4>
+                        <p className="text-[9px] text-[#888888] font-sans leading-relaxed line-clamp-2">{template.description}</p>
                       </div>
                     </button>
                   ))}
@@ -654,23 +654,23 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section className="space-y-4">
-                <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Raw Input & Research</h3>
+                <h3 className="tech-label text-[#555555]">Raw Input & Research</h3>
                 <textarea 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Paste raw notes, data points, or project goals here..."
-                  className="w-full h-48 bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 resize-none"
+                  className="tech-input h-48 p-6 resize-none"
                 />
               </section>
 
               {!hasApiKey ? (
-                <div className="p-4 bg-amber-950/20 border border-amber-900/50 rounded-2xl space-y-3">
-                  <p className="text-[9px] text-amber-500 font-mono uppercase tracking-widest text-center">
+                <div className="p-4 bg-[#FF851B]/10 border border-[#FF851B]/30 rounded-lg space-y-3">
+                  <p className="text-[9px] text-[#FF851B] font-mono uppercase tracking-widest text-center">
                     Gemini API Key Required
                   </p>
                   <button 
                     onClick={handleSelectKey}
-                    className="w-full py-3 bg-amber-500 text-black rounded-xl font-mono uppercase text-[10px] font-bold tracking-widest hover:bg-amber-400 transition-all"
+                    className="w-full py-3 bg-[#FF851B] text-black rounded font-mono uppercase text-[10px] font-bold tracking-widest hover:bg-[#FF851B]/90 transition-all"
                   >
                     Select API Key
                   </button>
@@ -679,7 +679,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 <button 
                   onClick={handleGenerate}
                   disabled={isGenerating || !prompt.trim()}
-                  className="w-full py-5 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-zinc-300 disabled:opacity-50 transition-all flex items-center justify-center gap-3"
+                  className="tech-button w-full py-5 flex items-center justify-center gap-3"
                 >
                   {isGenerating ? (
                     <>
@@ -704,55 +704,55 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         </div>
 
         {/* Right Panel: Output */}
-        <div className="flex-1 bg-zinc-950 relative overflow-hidden flex flex-col">
+        <div className="flex-1 bg-[#050505] relative overflow-hidden flex flex-col">
           {isGenerating ? (
             <div className="h-full flex flex-col items-center justify-center p-12 space-y-12">
               <div className="relative">
-                <div className="w-32 h-32 border-4 border-zinc-900 rounded-full" />
+                <div className="w-32 h-32 border-4 border-[#222222] rounded-full" />
                 <motion.div 
-                  className="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent"
+                  className="absolute inset-0 border-4 border-[#0074D9] rounded-full border-t-transparent"
                   animate={{ rotate: 360 }}
                   transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
                 />
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <Zap className="text-blue-500 animate-pulse" size={32} />
+                  <Zap className="text-[#0074D9] animate-pulse" size={32} />
                 </div>
               </div>
               
               <div className="w-full max-w-md space-y-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Build Progress</h3>
+                  <h3 className="tech-label text-[#555555]">Build Progress</h3>
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-mono text-zinc-600">Elapsed: {generationTime}s</span>
-                    <span className="text-[10px] font-mono text-zinc-100">{Math.round(generationProgress)}%</span>
+                    <span className="text-[10px] font-mono text-[#888888]">Elapsed: {generationTime}s</span>
+                    <span className="text-[10px] font-mono text-white">{Math.round(generationProgress)}%</span>
                   </div>
                 </div>
-                <div className="w-full bg-zinc-900 rounded-full h-2 overflow-hidden border border-zinc-800">
+                <div className="w-full bg-[#111111] rounded-full h-2 overflow-hidden border border-[#222222]">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: `${generationProgress}%` }}
-                    className="bg-blue-600 h-full shadow-[0_0_15px_rgba(37,99,235,0.5)]"
+                    className="bg-[#0074D9] h-full shadow-[0_0_15px_rgba(0,116,217,0.5)]"
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-4">
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 30 ? 'bg-blue-500' : 'bg-zinc-800'}`} />
-                    <span className="text-[8px] font-mono uppercase text-zinc-600">Architect</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 30 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
+                    <span className="text-[8px] font-mono uppercase text-[#555555]">Architect</span>
                   </div>
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 60 ? 'bg-blue-500' : 'bg-zinc-800'}`} />
-                    <span className="text-[8px] font-mono uppercase text-zinc-600">Synthesize</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 60 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
+                    <span className="text-[8px] font-mono uppercase text-[#555555]">Synthesize</span>
                   </div>
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 90 ? 'bg-blue-500' : 'bg-zinc-800'}`} />
-                    <span className="text-[8px] font-mono uppercase text-zinc-600">Validate</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 90 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
+                    <span className="text-[8px] font-mono uppercase text-[#555555]">Validate</span>
                   </div>
                 </div>
               </div>
 
               <button 
                 onClick={handleCancel}
-                className="px-8 py-3 border border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:bg-red-900/20 hover:text-red-500 hover:border-red-900/50 transition-all flex items-center gap-2"
+                className="tech-button-secondary text-[#555555] hover:bg-[#FF4444]/10 hover:text-[#FF4444] hover:border-[#FF4444]/50"
               >
                 <X size={14} /> Cancel Build
               </button>
@@ -764,50 +764,50 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               className="h-full flex flex-col overflow-hidden"
             >
               <div className="flex-1 overflow-y-auto no-scrollbar p-6 md:p-8">
-                <div className="bg-zinc-900/30 border border-zinc-900 rounded-[32px] flex flex-col h-full min-h-[800px]">
-                  <div className="p-8 border-b border-zinc-900 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="bg-[#0A0A0A] border border-[#222222] rounded-xl flex flex-col h-full min-h-[800px]">
+                  <div className="p-8 border-b border-[#222222] flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <Terminal size={14} className="text-blue-500" />
-                        <h2 className="text-xl font-mono uppercase tracking-[0.2em] text-zinc-100">Synthesis Workbench</h2>
+                        <Terminal size={14} className="text-[#0074D9]" />
+                        <h2 className="tech-label text-white">Synthesis Workbench</h2>
                       </div>
-                      <p className="text-[10px] text-zinc-500 uppercase tracking-widest">Multi-Dimensional Project Architecture for {targetOutput}</p>
+                      <p className="text-[10px] text-[#555555] uppercase tracking-widest">Multi-Dimensional Project Architecture for {targetOutput}</p>
                     </div>
                     
                     <div className="flex items-center gap-3">
-                      <div className="flex items-center bg-zinc-900 rounded-xl p-1 border border-zinc-800">
+                      <div className="flex items-center bg-[#111111] rounded-lg p-1 border border-[#222222]">
                         <button 
                           onClick={() => setViewMode('preview')}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${
-                            viewMode === 'preview' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
+                          className={`px-3 py-1.5 rounded text-[10px] font-mono uppercase tracking-widest transition-all ${
+                            viewMode === 'preview' ? 'bg-[#222222] text-white' : 'text-[#888888] hover:text-[#CCCCCC]'
                           }`}
                         >
                           Preview
                         </button>
                         <button 
                           onClick={() => setViewMode('code')}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${
-                            viewMode === 'code' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
+                          className={`px-3 py-1.5 rounded text-[10px] font-mono uppercase tracking-widest transition-all ${
+                            viewMode === 'code' ? 'bg-[#222222] text-white' : 'text-[#888888] hover:text-[#CCCCCC]'
                           }`}
                         >
                           Code
                         </button>
                       </div>
 
-                      <div className="h-8 w-px bg-zinc-800 mx-1" />
+                      <div className="h-8 w-px bg-[#222222] mx-1" />
 
                       <button 
                         onClick={handlePublish}
                         disabled={isPublishing}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(37,99,235,0.2)] disabled:opacity-50"
+                        className="tech-button flex items-center gap-2 px-4 py-2"
                       >
                         {isPublishing ? <RefreshCcw size={14} className="animate-spin" /> : <Rocket size={14} />}
                         Publish to Ship
                       </button>
-                      <div className="h-8 w-px bg-zinc-800 mx-1" />
+                      <div className="h-8 w-px bg-[#222222] mx-1" />
                       <button 
                         onClick={() => setLastBuild(null)}
-                        className="p-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-500 hover:text-zinc-100 rounded-xl transition-colors"
+                        className="p-2 bg-[#111111] hover:bg-[#1A1A1A] text-[#555555] hover:text-white rounded transition-colors"
                       >
                         <CloseIcon size={18} />
                       </button>
@@ -815,7 +815,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
 
                   {/* Asset Toggle (Tabs) */}
-                  <div className="px-8 flex items-center justify-between border-b border-zinc-900 bg-zinc-900/10">
+                  <div className="px-8 flex items-center justify-between border-b border-[#222222] bg-[#050505]">
                     <div className="flex items-center gap-2 overflow-x-auto py-4 no-scrollbar max-w-[70%]">
                       {generatedFiles.map((file: any, idx: number) => (
                         <button
@@ -823,10 +823,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           onClick={() => {
                             setActiveFileIndex(idx);
                           }}
-                          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap ${
+                          className={`flex items-center gap-2 px-4 py-2 rounded text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap ${
                             activeFileIndex === idx 
-                              ? 'bg-blue-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)]' 
-                              : 'bg-zinc-900 text-zinc-500 hover:text-zinc-300'
+                              ? 'bg-[#0074D9] text-white shadow-[0_0_20px_rgba(0,116,217,0.3)]' 
+                              : 'bg-[#111111] text-[#555555] hover:text-[#888888]'
                           }`}
                         >
                           <FileIcon size={12} />
@@ -839,7 +839,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                       <div className="relative py-4">
                         <button 
                           onClick={() => setShowDeviceMenu(!showDeviceMenu)}
-                          className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-zinc-100 transition-all"
+                          className="flex items-center gap-2 px-3 py-1.5 bg-[#111111] border border-[#222222] rounded text-[10px] font-mono uppercase tracking-widest text-[#888888] hover:text-white transition-all"
                         >
                           <selectedDevice.icon size={12} />
                           {selectedDevice.name}
@@ -852,10 +852,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: 10 }}
-                              className="absolute top-full right-0 mt-2 w-64 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl z-50 overflow-hidden"
+                              className="absolute top-full right-0 mt-2 w-64 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl z-50 overflow-hidden"
                             >
-                              <div className="p-3 border-b border-zinc-800">
-                                <span className="text-[8px] font-mono uppercase tracking-widest text-zinc-500">Device Presets</span>
+                              <div className="p-3 border-b border-[#222222]">
+                                <span className="text-[8px] font-mono uppercase tracking-widest text-[#555555]">Device Presets</span>
                               </div>
                               <div className="max-h-64 overflow-y-auto no-scrollbar">
                                 {DEVICE_PRESETS.map((device) => (
@@ -865,12 +865,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                       setSelectedDevice(device);
                                       setShowDeviceMenu(false);
                                     }}
-                                    className={`w-full flex items-center gap-3 p-3 hover:bg-zinc-800 transition-all text-left ${selectedDevice.id === device.id ? 'bg-zinc-800/50' : ''}`}
+                                    className={`w-full flex items-center gap-3 p-3 hover:bg-[#111111] transition-all text-left ${selectedDevice.id === device.id ? 'bg-[#111111]' : ''}`}
                                   >
-                                    <device.icon size={14} className={selectedDevice.id === device.id ? 'text-blue-500' : 'text-zinc-500'} />
+                                    <device.icon size={14} className={selectedDevice.id === device.id ? 'text-[#0074D9]' : 'text-[#555555]'} />
                                     <div>
-                                      <p className="text-[10px] font-mono uppercase text-zinc-100">{device.name}</p>
-                                      <p className="text-[8px] text-zinc-500">{device.width} x {device.height}</p>
+                                      <p className="text-[10px] font-mono uppercase text-white">{device.name}</p>
+                                      <p className="text-[8px] text-[#555555]">{device.width} x {device.height}</p>
                                     </div>
                                   </button>
                                 ))}
@@ -890,7 +890,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           navigator.clipboard.writeText(generatedFiles[activeFileIndex]?.content || '');
                           toast.success("Copied to clipboard");
                         }}
-                        className="p-3 bg-zinc-900/80 backdrop-blur-sm border border-zinc-800 text-zinc-100 rounded-xl hover:bg-zinc-800 transition-all shadow-xl"
+                        className="p-3 bg-[#111111]/80 backdrop-blur-sm border border-[#222222] text-white rounded hover:bg-[#1A1A1A] transition-all shadow-xl"
                         title="Copy asset content"
                       >
                         <Copy size={16} />
@@ -898,16 +898,16 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     </div>
 
                     <div 
-                      className={`synthesis-output h-full max-w-none bg-zinc-950 font-sans text-sm leading-relaxed transition-all duration-300 ${
+                      className={`synthesis-output h-full max-w-none bg-[#050505] font-sans text-sm leading-relaxed transition-all duration-300 ${
                         viewMode === 'code' ? 'p-8 overflow-y-auto' : ''
                       }`}
                     >
                       {viewMode === 'code' ? (
-                        <pre className="text-zinc-300 font-mono whitespace-pre-wrap text-xs leading-relaxed">
+                        <pre className="text-[#CCCCCC] font-mono whitespace-pre-wrap text-xs leading-relaxed">
                           {generatedFiles[activeFileIndex]?.content || ''}
                         </pre>
                       ) : (
-                        <div className="relative w-full h-full flex flex-col items-center bg-zinc-900/20 overflow-auto p-8 no-scrollbar">
+                        <div className="relative w-full h-full flex flex-col items-center bg-[#111111]/50 overflow-auto p-8 no-scrollbar">
                           <div 
                             style={{ 
                               width: selectedDevice.width === '100%' ? '100%' : `${selectedDevice.width}px`,
@@ -915,7 +915,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                               height: selectedDevice.height === '100%' ? 'auto' : `${selectedDevice.height}px`,
                               minHeight: selectedDevice.height === '100%' ? '600px' : 'auto'
                             }}
-                            className="bg-white transition-all duration-300 overflow-hidden shadow-2xl rounded-2xl shrink-0"
+                            className="bg-white transition-all duration-300 overflow-hidden shadow-2xl rounded shrink-0"
                           >
                             {isHtml(generatedFiles[activeFileIndex]?.name || '', generatedFiles[activeFileIndex]?.content || '') ? (
                               <iframe
@@ -925,7 +925,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                 sandbox="allow-scripts allow-forms allow-popups allow-modals"
                               />
                             ) : (
-                              <div className="p-8 md:p-12 bg-zinc-950 h-full overflow-y-auto prose prose-invert prose-zinc max-w-none no-scrollbar">
+                              <div className="p-8 md:p-12 bg-[#050505] h-full overflow-y-auto prose prose-invert prose-zinc max-w-none no-scrollbar">
                                 <Markdown remarkPlugins={[remarkGfm]}>
                                   {generatedFiles[activeFileIndex]?.content || ''}
                                 </Markdown>
@@ -938,19 +938,19 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
 
                   {/* Validation Status Footer */}
-                  <div className="p-6 bg-zinc-950 border-t border-zinc-900 flex items-center justify-between">
+                  <div className="p-6 bg-[#050505] border-t border-[#222222] flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-green-500/10 rounded-lg flex items-center justify-center">
-                        <ShieldCheck size={16} className="text-green-500" />
+                      <div className="w-8 h-8 bg-[#2ECC40]/10 rounded flex items-center justify-center">
+                        <ShieldCheck size={16} className="text-[#2ECC40]" />
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-zinc-100">Sanity Check Passed</p>
-                        <p className="text-[9px] text-zinc-500 font-sans">Build verified against original mission goals.</p>
+                        <p className="text-[10px] font-mono uppercase text-white">Sanity Check Passed</p>
+                        <p className="text-[9px] text-[#888888] font-sans">Build verified against original mission goals.</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                      <span className="text-[9px] font-mono uppercase text-zinc-500 tracking-widest">Robust Build v1.0</span>
+                      <span className="w-2 h-2 bg-[#2ECC40] rounded-full animate-pulse" />
+                      <span className="text-[9px] font-mono uppercase text-[#555555] tracking-widest">Robust Build v1.0</span>
                     </div>
                   </div>
                 </div>
@@ -958,12 +958,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             </motion.div>
           ) : (
             <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
-              <div className="w-20 h-20 bg-zinc-900 rounded-[32px] flex items-center justify-center text-zinc-800">
+              <div className="w-20 h-20 bg-[#111111] rounded-2xl flex items-center justify-center text-[#333333]">
                 <Box size={40} />
               </div>
               <div className="space-y-2">
-                <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-500">No Active Build</h3>
-                <p className="text-[10px] text-zinc-700 max-w-xs mx-auto uppercase tracking-widest leading-relaxed">
+                <h3 className="tech-label text-[#555555]">No Active Build</h3>
+                <p className="text-[10px] text-[#555555] max-w-xs mx-auto uppercase tracking-widest leading-relaxed">
                   Configure your project goals on the left to synthesize a new project architecture.
                 </p>
               </div>

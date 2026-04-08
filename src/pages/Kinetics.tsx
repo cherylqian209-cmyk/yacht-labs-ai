@@ -41,23 +41,23 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
   };
 
   return (
-    <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 space-y-4">
+    <div className="tech-panel p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-zinc-800 rounded-lg flex items-center justify-center text-zinc-400">
+          <div className="w-8 h-8 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888]">
             <Icon size={16} />
           </div>
-          <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-100">{title}</h3>
+          <h3 className="tech-label text-white">{title}</h3>
         </div>
         <button 
           onClick={handleCopy}
-          className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-500 hover:text-zinc-100 transition-all"
+          className="p-2 hover:bg-[#111111] rounded text-[#555555] hover:text-white transition-all"
         >
-          {copied ? <Check size={16} className="text-green-500" /> : <Copy size={16} />}
+          {copied ? <Check size={16} className="text-[#2ECC40]" /> : <Copy size={16} />}
         </button>
       </div>
-      <div className="bg-zinc-950 rounded-xl p-4 border border-zinc-900">
-        <p className="text-xs text-zinc-400 font-sans leading-relaxed whitespace-pre-wrap">{content}</p>
+      <div className="bg-[#050505] rounded p-4 border border-[#222222]">
+        <p className="text-xs text-[#CCCCCC] font-sans leading-relaxed whitespace-pre-wrap">{content}</p>
       </div>
     </div>
   );
@@ -257,30 +257,30 @@ export default function Kinetics({ profile }: { profile: any }) {
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest bg-zinc-950">
+      <div className="h-full flex items-center justify-center text-[#555555] font-mono uppercase text-xs tracking-widest bg-[#050505]">
         Select a project from the dashboard to begin shipping.
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
+    <div className="h-screen flex flex-col bg-[#050505]">
       <Toaster position="top-right" theme="dark" />
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between bg-zinc-950/50 backdrop-blur-md">
+      <header className="tech-header">
         <div className="flex items-center gap-6">
           <Link 
             to="/studio"
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-              <Rocket className="text-zinc-100" size={20} />
+            <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center">
+              <Rocket className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Ship: Distribution Engine</h1>
-              <p className="text-[10px] text-zinc-500 font-sans italic">Deploy technical builds and automate distribution.</p>
+              <h1 className="tech-label text-white">Ship: Distribution Engine</h1>
+              <p className="text-[10px] text-[#888888] font-sans italic">Deploy technical builds and automate distribution.</p>
             </div>
           </div>
         </div>
@@ -289,11 +289,11 @@ export default function Kinetics({ profile }: { profile: any }) {
           <div className="relative">
             <button 
               onClick={() => setShowDeployments(!showDeployments)}
-              className="flex items-center gap-3 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-widest text-zinc-100 hover:bg-zinc-800 transition-all"
+              className="flex items-center gap-3 px-4 py-2 bg-[#111111] border border-[#222222] rounded text-[10px] font-mono uppercase tracking-widest text-white hover:bg-[#1A1A1A] transition-all"
             >
-              <Folder size={14} className="text-zinc-500" />
+              <Folder size={14} className="text-[#555555]" />
               {selectedDeployment?.title || 'No Deployments'}
-              <ChevronDown size={14} className="text-zinc-500" />
+              <ChevronDown size={14} className="text-[#555555]" />
             </button>
 
             <AnimatePresence>
@@ -302,15 +302,15 @@ export default function Kinetics({ profile }: { profile: any }) {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
-                  className="absolute top-full right-0 mt-2 w-72 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl z-50 overflow-hidden"
+                  className="absolute top-full right-0 mt-2 w-72 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl z-50 overflow-hidden"
                 >
-                  <div className="p-4 border-b border-zinc-800">
-                    <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Ship Navigator</h3>
+                  <div className="p-4 border-b border-[#222222]">
+                    <h3 className="tech-label text-[#555555]">Ship Navigator</h3>
                   </div>
                   <div className="max-h-64 overflow-y-auto no-scrollbar">
                     {deployments.length === 0 ? (
                       <div className="p-8 text-center">
-                        <p className="text-[10px] font-mono uppercase text-zinc-600">No Builds Found</p>
+                        <p className="text-[10px] font-mono uppercase text-[#555555]">No Builds Found</p>
                       </div>
                     ) : (
                       deployments.map((d) => (
@@ -320,24 +320,24 @@ export default function Kinetics({ profile }: { profile: any }) {
                             setSelectedDeployment(d);
                             setShowDeployments(false);
                           }}
-                          className={`w-full flex items-center justify-between p-4 hover:bg-zinc-800 transition-all text-left ${selectedDeployment?.id === d.id ? 'bg-zinc-800/50' : ''}`}
+                          className={`w-full flex items-center justify-between p-4 hover:bg-[#111111] transition-all text-left ${selectedDeployment?.id === d.id ? 'bg-[#111111]' : ''}`}
                         >
                           <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${d.status === 'Live' ? 'bg-green-500' : 'bg-zinc-600'}`} />
+                            <div className={`w-2 h-2 rounded-full ${d.status === 'Live' ? 'bg-[#2ECC40]' : 'bg-[#555555]'}`} />
                             <div>
-                              <p className="text-xs font-medium text-zinc-100 truncate max-w-[160px]">{d.title}</p>
-                              <p className="text-[8px] font-mono uppercase text-zinc-600">{new Date(d.deployedAt?.toDate()).toLocaleDateString()}</p>
+                              <p className="text-xs font-mono text-white truncate max-w-[160px]">{d.title}</p>
+                              <p className="text-[8px] font-mono uppercase text-[#555555]">{new Date(d.deployedAt?.toDate()).toLocaleDateString()}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <button 
                               onClick={(e) => handleDeleteDeployment(e, d.id)}
-                              className="p-2 text-zinc-600 hover:text-red-500 hover:bg-red-950/20 rounded-lg transition-all"
+                              className="p-2 text-[#555555] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded transition-all"
                               title="Delete deployment"
                             >
                               <X size={14} />
                             </button>
-                            <ChevronRight size={14} className="text-zinc-700" />
+                            <ChevronRight size={14} className="text-[#555555]" />
                           </div>
                         </button>
                       ))
@@ -354,44 +354,38 @@ export default function Kinetics({ profile }: { profile: any }) {
         <div className="max-w-6xl mx-auto space-y-12">
           {selectedDeployment && (
             <section className="space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Live Deployment: {selectedDeployment.title}</h3>
-                  </div>
-                  <div className="flex items-center gap-4 overflow-x-auto pb-2 no-scrollbar">
-                    {(selectedDeployment.files || [{ name: 'index.html', content: selectedDeployment.content }]).map((file: any, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveFileIndex(idx)}
-                        className={`px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap border ${
-                          activeFileIndex === idx 
-                            ? 'bg-blue-600 border-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)]' 
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700'
-                        }`}
-                      >
-                        {file.name}
-                      </button>
-                    ))}
-                  </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4 overflow-x-auto pb-2 no-scrollbar max-w-[70%]">
+                  {(selectedDeployment.files || [{ name: 'index.html', content: selectedDeployment.content }]).map((file: any, idx: number) => (
+                    <button
+                      key={idx}
+                      onClick={() => setActiveFileIndex(idx)}
+                      className={`px-4 py-2 rounded text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap ${
+                        activeFileIndex === idx 
+                          ? 'bg-[#0074D9] text-white shadow-[0_0_20px_rgba(0,116,217,0.3)]' 
+                          : 'bg-[#111111] text-[#555555] hover:text-[#888888]'
+                      }`}
+                    >
+                      {file.name}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="flex items-center gap-2 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl">
-                    <Monitor size={12} className="text-zinc-500" />
-                    <span className="text-[10px] font-mono uppercase text-zinc-400">Desktop View</span>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-[#111111] border border-[#222222] rounded">
+                    <Monitor size={12} className="text-[#555555]" />
+                    <span className="text-[10px] font-mono uppercase text-[#888888]">Desktop View</span>
                   </div>
                   <a 
                     href={selectedDeployment.liveUrl || `/pub/${selectedDeployment.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600/10 border border-blue-500/20 text-blue-500 rounded-xl text-[10px] font-mono uppercase tracking-widest hover:bg-blue-600/20 transition-all"
+                    className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#0074D9] hover:text-[#7FDBFF] transition-colors"
                   >
                     Open Live <ExternalLink size={12} />
                   </a>
                 </div>
               </div>
-              <div className="w-full bg-white rounded-[32px] overflow-hidden shadow-2xl border border-zinc-900 min-h-[600px] relative z-0 group">
+              <div className="w-full bg-white rounded overflow-hidden shadow-2xl border border-[#222222] min-h-[600px] relative z-0 group">
                 {(() => {
                   const activeFile = (selectedDeployment.files || [{ name: 'index.html', content: selectedDeployment.content }])[activeFileIndex];
                   const isHtml = activeFile?.name?.toLowerCase().endsWith('.html') || activeFile?.content?.trim().toLowerCase().startsWith('<!doctype html>');
@@ -407,7 +401,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                     );
                   } else {
                     return (
-                      <div className="p-8 bg-zinc-950 h-[600px] overflow-y-auto font-mono text-xs text-zinc-300 relative z-0">
+                      <div className="p-8 bg-[#050505] h-[600px] overflow-y-auto font-mono text-xs text-[#CCCCCC] relative z-0">
                         <pre className="whitespace-pre-wrap">{activeFile.content}</pre>
                       </div>
                     );
@@ -420,20 +414,20 @@ export default function Kinetics({ profile }: { profile: any }) {
           {/* Hero Section */}
           <section className="flex flex-col md:flex-row items-center justify-between gap-12">
             <div className="space-y-6 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full">
-                <Sparkles size={12} className="text-blue-500" />
-                <span className="text-[10px] font-mono uppercase tracking-widest text-blue-400">Distribution Ready</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
+                <Sparkles size={12} className="text-[#0074D9]" />
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9]">Distribution Ready</span>
               </div>
-              <h2 className="text-4xl font-sans font-bold tracking-tight text-zinc-100 leading-tight">
+              <h2 className="text-4xl font-sans font-bold tracking-tight text-white leading-tight">
                 Your Launch Kit is one click away.
               </h2>
-              <p className="text-zinc-500 leading-relaxed">
+              <p className="text-[#888888] leading-relaxed">
                 We take your project architecture and synthesize high-converting distribution assets for Product Hunt, X, and LinkedIn.
               </p>
               <button 
                 onClick={handleGenerateLaunchKit}
                 disabled={!launchPackage || isGenerating}
-                className="flex items-center gap-3 px-8 py-4 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-sm tracking-widest font-bold hover:bg-white transition-all shadow-[0_0_30px_rgba(255,255,255,0.1)] disabled:opacity-50"
+                className="tech-button flex items-center gap-3 px-8 py-4"
               >
                 {isGenerating ? (
                   <div className="flex items-center gap-3">
@@ -449,28 +443,28 @@ export default function Kinetics({ profile }: { profile: any }) {
               </button>
             </div>
             
-            <div className="w-full md:w-80 bg-zinc-900/30 border border-zinc-800 rounded-[32px] p-8 space-y-6">
+            <div className="tech-panel w-full md:w-80 p-8 space-y-6">
               <div className="space-y-1">
-                <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Source Asset</h3>
-                <p className="text-sm font-medium text-zinc-100 truncate">{launchPackage?.title || 'No Launch Package Found'}</p>
+                <h3 className="tech-label text-[#555555]">Source Asset</h3>
+                <p className="text-sm font-medium text-white truncate">{launchPackage?.title || 'No Launch Package Found'}</p>
               </div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
-                  <span className="text-zinc-600">Readiness</span>
-                  <span className={launchPackage ? 'text-green-500' : 'text-red-500'}>{launchPackage ? '100%' : '0%'}</span>
+                  <span className="text-[#555555]">Readiness</span>
+                  <span className={launchPackage ? 'text-[#2ECC40]' : 'text-[#FF4444]'}>{launchPackage ? '100%' : '0%'}</span>
                 </div>
-                <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-[#111111] rounded-full overflow-hidden">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: launchPackage ? '100%' : '0%' }}
-                    className="h-full bg-green-500"
+                    className="h-full bg-[#2ECC40]"
                   />
                 </div>
               </div>
               {!launchPackage && (
                 <Link 
                   to={`/studio/think?project=${projectId}`}
-                  className="block text-center py-3 bg-zinc-800 text-zinc-400 rounded-xl text-[10px] font-mono uppercase tracking-widest hover:text-zinc-100 transition-colors"
+                  className="block text-center py-3 bg-[#111111] text-[#888888] rounded text-[10px] font-mono uppercase tracking-widest hover:text-white transition-colors"
                 >
                   Go to Accelerator →
                 </Link>
@@ -487,7 +481,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                 className="grid grid-cols-1 md:grid-cols-2 gap-6"
               >
                 <div className="md:col-span-2">
-                  <h3 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-600 mb-6">Generated Distribution Assets</h3>
+                  <h3 className="tech-label text-[#555555] mb-6">Generated Distribution Assets</h3>
                 </div>
                 <LaunchKitCard 
                   title="Product Hunt Submission" 
@@ -514,33 +508,33 @@ export default function Kinetics({ profile }: { profile: any }) {
           </AnimatePresence>
 
           {/* Webhook Section (Pro) */}
-          <section className="pt-12 border-t border-zinc-900">
-            <div className="bg-zinc-900/30 border border-zinc-800 rounded-[32px] p-8 md:p-12 flex flex-col md:flex-row gap-12">
+          <section className="pt-12 border-t border-[#222222]">
+            <div className="tech-panel p-8 md:p-12 flex flex-col md:flex-row gap-12">
               <div className="flex-1 space-y-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center text-blue-500">
+                  <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center text-[#0074D9]">
                     <Terminal size={20} />
                   </div>
-                  <h3 className="text-xl font-sans font-bold tracking-tight text-zinc-100">Webhook Relay</h3>
+                  <h3 className="text-xl font-sans font-bold tracking-tight text-white">Webhook Relay</h3>
                 </div>
-                <p className="text-sm text-zinc-500 leading-relaxed">
+                <p className="text-sm text-[#888888] leading-relaxed">
                   Automatically push your launch data to Zapier, Make, or your custom backend. Perfect for triggering automated outreach or updating your CRM.
                 </p>
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-zinc-600">
-                  <ShieldCheck size={12} className="text-green-500" />
+                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#555555]">
+                  <ShieldCheck size={12} className="text-[#2ECC40]" />
                   <span>Encrypted End-to-End</span>
                 </div>
               </div>
 
               <div className="w-full md:w-96 space-y-6 relative">
                 {!profile?.isPro && (
-                  <div className="absolute inset-0 z-10 bg-zinc-900/60 backdrop-blur-[2px] rounded-2xl flex items-center justify-center p-6 text-center border border-zinc-800">
+                  <div className="absolute inset-0 z-10 bg-[#050505]/80 backdrop-blur-[2px] rounded flex items-center justify-center p-6 text-center border border-[#222222]">
                     <div className="space-y-4">
-                      <Zap size={24} className="text-blue-500 mx-auto" />
-                      <p className="text-[10px] font-mono uppercase tracking-widest text-zinc-100">Founder Status Required</p>
+                      <Zap size={24} className="text-[#0074D9] mx-auto" />
+                      <p className="tech-label text-white">Founder Status Required</p>
                       <Link 
                         to="/studio/checkout"
-                        className="block px-6 py-2 bg-blue-600 text-white rounded-lg text-[10px] font-mono uppercase tracking-widest hover:bg-blue-700 transition-all"
+                        className="tech-button block px-6 py-2"
                       >
                         Upgrade Now
                       </Link>
@@ -549,27 +543,27 @@ export default function Kinetics({ profile }: { profile: any }) {
                 )}
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Webhook URL</label>
+                    <label className="tech-label text-[#555555]">Webhook URL</label>
                     <input 
                       type="url" 
                       value={webhookUrl}
                       onChange={(e) => setWebhookUrl(e.target.value)}
                       placeholder="https://hooks.zapier.com/..."
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition-all"
+                      className="tech-input w-full"
                     />
                   </div>
                   <div className="flex gap-3">
                     <button 
                       onClick={handleSaveWebhook}
                       disabled={isSavingWebhook || !profile?.isPro}
-                      className="flex-1 py-3 bg-zinc-100 text-zinc-950 rounded-xl text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-white transition-all disabled:opacity-50"
+                      className="tech-button flex-1 py-3"
                     >
                       {isSavingWebhook ? 'Saving...' : 'Save URL'}
                     </button>
                     <button 
                       onClick={handleTestWebhook}
                       disabled={isTestingWebhook || !webhookUrl || !profile?.isPro}
-                      className="px-4 py-3 border border-zinc-800 text-zinc-500 rounded-xl hover:text-zinc-100 hover:bg-zinc-800 transition-all disabled:opacity-50"
+                      className="px-4 py-3 border border-[#222222] text-[#555555] rounded hover:text-white hover:bg-[#111111] transition-all disabled:opacity-50"
                       title="Test Webhook"
                     >
                       {isTestingWebhook ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
@@ -586,7 +580,7 @@ export default function Kinetics({ profile }: { profile: any }) {
       <div className="fixed bottom-8 right-8 z-50">
         <button 
           onClick={() => setShowSupportChat(!showSupportChat)}
-          className="w-14 h-14 bg-blue-600 text-white rounded-full flex items-center justify-center shadow-2xl hover:bg-blue-700 transition-all group"
+          className="w-14 h-14 bg-[#0074D9] text-white rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(0,116,217,0.3)] hover:bg-[#0056b3] transition-all group"
         >
           <Sparkles className="group-hover:scale-110 transition-transform" size={24} />
         </button>
@@ -597,33 +591,33 @@ export default function Kinetics({ profile }: { profile: any }) {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="absolute bottom-20 right-0 w-80 bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+              className="absolute bottom-20 right-0 w-80 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl overflow-hidden flex flex-col"
             >
-              <div className="p-6 bg-zinc-800/50 border-b border-zinc-800">
+              <div className="p-6 bg-[#111111] border-b border-[#222222]">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-blue-600/10 rounded-xl flex items-center justify-center text-blue-500">
+                  <div className="w-8 h-8 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center text-[#0074D9]">
                     <Sparkles size={16} />
                   </div>
                   <div>
-                    <h3 className="text-xs font-mono uppercase tracking-widest text-zinc-100">Ship Assistant</h3>
-                    <p className="text-[8px] text-zinc-500 uppercase tracking-widest">Support & Feedback</p>
+                    <h3 className="tech-label text-white">Ship Assistant</h3>
+                    <p className="text-[8px] text-[#555555] uppercase tracking-widest">Support & Feedback</p>
                   </div>
                 </div>
               </div>
               <div className="p-6 space-y-4">
-                <p className="text-[10px] text-zinc-400 leading-relaxed">
+                <p className="text-[10px] text-[#888888] leading-relaxed">
                   Need help with your deployment or have a technical question? Send a message to our support team.
                 </p>
                 <textarea 
                   value={supportMessage}
                   onChange={(e) => setSupportMessage(e.target.value)}
                   placeholder="Describe your issue..."
-                  className="w-full h-32 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition-all resize-none"
+                  className="tech-input w-full h-32 resize-none"
                 />
                 <button 
                   onClick={handleSendSupport}
                   disabled={isSendingSupport || !supportMessage.trim()}
-                  className="w-full py-3 bg-blue-600 text-white rounded-xl text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-blue-700 transition-all disabled:opacity-50"
+                  className="tech-button w-full py-3"
                 >
                   {isSendingSupport ? 'Sending...' : 'Send Ticket'}
                 </button>
