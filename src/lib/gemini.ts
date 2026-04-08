@@ -4,7 +4,11 @@ const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY = 1000; // 1 second
 
 export const getGeminiKey = () => {
-  return (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || process.env.GEMINI_API_KEY;
+  const key = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || process.env.GEMINI_API_KEY;
+  if (!key) {
+    console.warn("Gemini API key is missing from environment variables.");
+  }
+  return key;
 };
 
 export async function callGeminiWithRetry(fn: () => Promise<any>, retries = MAX_RETRIES, delay = INITIAL_RETRY_DELAY): Promise<any> {
@@ -123,7 +127,7 @@ export const chatWithGemini = async (
 
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-flash-latest",
+      model: "gemini-3-flash-preview",
       contents,
       config: {
         systemInstruction: systemInstruction || `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
@@ -226,7 +230,7 @@ export const generateDesignPrompt = async (
 
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-flash-latest",
+      model: "gemini-3.1-pro-preview",
       contents: [{ parts }],
       config: {
         systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
@@ -258,7 +262,7 @@ export const validateSynthesis = async (originalGoal: string, generatedBuild: st
   
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-flash-latest",
+      model: "gemini-3-flash-preview",
       contents: [{ 
         parts: [{ 
           text: `SANITY CHECK: Does the following build actually solve the user's original goal?

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword } from '../firebase';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from '../firebase';
 import { motion } from 'framer-motion';
 import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
@@ -8,12 +9,23 @@ import { toast, Toaster } from 'sonner';
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
+  const [isResetPassword, setIsResetPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [activeMagnet, setActiveMagnet] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash === '#auth') {
+      const element = document.getElementById('auth');
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  }, [location]);
 
   const handleUpgrade = async () => {
     if (!auth.currentUser) {
@@ -48,6 +60,29 @@ export default function LandingPage() {
       } else {
         setLoginError('Login failed. Please check your connection or try again.');
       }
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setIsLoading(true);
+
+    if (!email) {
+      setLoginError('Please enter your email address.');
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast.success('Password reset email sent. Please check your inbox.');
+      setIsResetPassword(false);
+    } catch (error: any) {
+      console.error('Password reset failed:', error);
+      setLoginError(error.message || 'Failed to send password reset email.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -106,10 +141,15 @@ export default function LandingPage() {
           </div>
           <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
+        <div className="flex items-center gap-6">
+          <a href="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
+            Docs
+          </a>
+        </div>
       </nav>
 
       {/* Hero Section */}
-      <section className="min-h-screen relative flex flex-col items-center justify-center px-8 overflow-hidden">
+      <section id="auth" className="min-h-screen relative flex flex-col items-center justify-center px-8 overflow-hidden">
         <div className="absolute inset-0 z-0">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120vw] h-[120vh] bg-[radial-gradient(circle_at_center,_rgba(255,255,255,0.05)_0%,_transparent_70%)]" />
         </div>
@@ -184,50 +224,98 @@ export default function LandingPage() {
                 <div className="flex bg-zinc-900/50 p-1 rounded-xl border border-zinc-800 mb-2">
                   <button
                     type="button"
-                    onClick={() => setIsSignUp(true)}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${isSignUp ? 'bg-zinc-800 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    onClick={() => { setIsSignUp(true); setIsResetPassword(false); }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${isSignUp && !isResetPassword ? 'bg-zinc-800 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
                     <UserPlus size={12} /> Sign Up
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsSignUp(false)}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${!isSignUp ? 'bg-zinc-800 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    onClick={() => { setIsSignUp(false); setIsResetPassword(false); }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all ${!isSignUp && !isResetPassword ? 'bg-zinc-800 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
                     <LogIn size={12} /> Sign In
                   </button>
                 </div>
 
-                <input 
-                  type="email" 
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600"
-                  required
-                />
-                <input 
-                  type="password" 
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600"
-                  required
-                />
-                <button 
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-4 bg-zinc-100 text-black rounded-xl text-sm font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:bg-white"
-                >
-                  {isLoading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" />
-                      Processing...
-                    </div>
-                  ) : (
-                    isSignUp ? 'Create Account' : 'Sign In'
-                  )}
-                </button>
+                {isResetPassword ? (
+                  <>
+                    <input 
+                      type="email" 
+                      placeholder="Email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      required
+                    />
+                    <button 
+                      type="button"
+                      onClick={handleResetPassword}
+                      disabled={isLoading}
+                      className="w-full py-4 bg-zinc-100 text-black rounded-xl text-sm font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:bg-white"
+                    >
+                      {isLoading ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                          Sending...
+                        </div>
+                      ) : (
+                        'Send Reset Link'
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsResetPassword(false)}
+                      className="w-full py-2 text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-zinc-300 transition-colors"
+                    >
+                      Back to Sign In
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <input 
+                      type="email" 
+                      placeholder="Email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      required
+                    />
+                    <input 
+                      type="password" 
+                      placeholder="Password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-sm text-zinc-100 focus:outline-none focus:border-zinc-600"
+                      required
+                    />
+                    {!isSignUp && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setIsResetPassword(true)}
+                          className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-zinc-300 transition-colors"
+                        >
+                          Forgot Password?
+                        </button>
+                      </div>
+                    )}
+                    <button 
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full py-4 bg-zinc-100 text-black rounded-xl text-sm font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:bg-white"
+                    >
+                      {isLoading ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                          Processing...
+                        </div>
+                      ) : (
+                        isSignUp ? 'Create Account' : 'Sign In'
+                      )}
+                    </button>
+                  </>
+                )}
               </motion.form>
             )}
           </motion.div>
@@ -428,6 +516,7 @@ export default function LandingPage() {
       <footer className="p-12 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-center gap-8">
         <span className="font-mono text-sm opacity-30 uppercase tracking-widest">© 2026 Yacht Labs / Creative Intelligence</span>
         <div className="flex gap-8">
+          <a href="/docs" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Docs</a>
           <a href="/terms" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Terms</a>
           <a href="/privacy" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Privacy</a>
         </div>

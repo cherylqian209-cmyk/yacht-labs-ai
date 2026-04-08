@@ -23,6 +23,7 @@ import Settings from './pages/Settings';
 import PublicView from './pages/PublicView';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
+import { Documentation } from './pages/Documentation';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
 import FeedbackButton from './components/FeedbackButton';
@@ -243,6 +244,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
         <Route 

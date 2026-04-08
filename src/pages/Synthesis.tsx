@@ -417,6 +417,17 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     } catch (error: any) {
       if (error.name === 'AbortError') {
         toast.error("Generation Cancelled", { id: toastId });
+      } else if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
+        console.error('Generation failed (403):', error);
+        toast.error("API Key Required", {
+          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
+          id: toastId,
+          action: {
+            label: "Select Key",
+            onClick: handleSelectKey
+          }
+        });
+        handleSelectKey();
       } else {
         console.error('Generation failed:', error);
         toast.error("Synthesis Failed", {

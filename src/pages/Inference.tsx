@@ -159,9 +159,28 @@ export default function Inference({ profile }: { profile: any }) {
       trackEvent('launch_package_generated', { projectId });
       
       // Removed automatic navigation - stay on page to review output as requested
-    } catch (error) {
+    } catch (error: any) {
       console.error('Acceleration failed:', error);
-      toast.error("Acceleration Failed");
+      if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
+        toast.error("API Key Required", {
+          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
+          action: {
+            label: "Select Key",
+            onClick: async () => {
+              if ((window as any).aistudio) {
+                await (window as any).aistudio.openSelectKey();
+              }
+            }
+          }
+        });
+        if ((window as any).aistudio) {
+          (window as any).aistudio.openSelectKey();
+        }
+      } else {
+        toast.error("Acceleration Failed", {
+          description: error.message || "An unexpected error occurred."
+        });
+      }
     } finally {
       setIsAccelerating(false);
       setIsTyping(false);

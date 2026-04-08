@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { GoogleGenAI } from "@google/genai";
-import { getGeminiKey, callGeminiWithRetry } from '../lib/gemini';
+import { getGeminiKey, callGeminiWithRetry, chatWithGemini } from '../lib/gemini';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, Ship, RefreshCw, Terminal, Check, AlertCircle } from 'lucide-react';
@@ -66,17 +66,11 @@ export const SynthesisEngine: React.FC = () => {
     setLogIndex(0);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: getGeminiKey() });
-      const response = await callGeminiWithRetry(() => ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: input,
-        config: {
-          systemInstruction: SYSTEM_PROMPT,
-          temperature: 0.7,
-        },
-      }));
+      const response = await chatWithGemini([
+        { role: 'user', content: input }
+      ], SYSTEM_PROMPT);
 
-      const text = response.text;
+      const text = response;
       if (text) {
         setOutput(text);
       } else {
@@ -84,7 +78,25 @@ export const SynthesisEngine: React.FC = () => {
       }
     } catch (err: any) {
       console.error("Synthesis failed:", err);
-      setError(err.message || "An unknown error occurred during synthesis.");
+      if (err.message?.includes('403') || err.message?.includes('PERMISSION_DENIED') || err.message?.includes('Forbidden')) {
+        setError("API Key Required: Your project requires a custom Gemini API key to proceed.");
+        toast.error("API Key Required", {
+          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
+          action: {
+            label: "Select Key",
+            onClick: async () => {
+              if ((window as any).aistudio) {
+                await (window as any).aistudio.openSelectKey();
+              }
+            }
+          }
+        });
+        if ((window as any).aistudio) {
+          (window as any).aistudio.openSelectKey();
+        }
+      } else {
+        setError(err.message || "An unknown error occurred during synthesis.");
+      }
     } finally {
       setIsSynthesizing(false);
     }
