@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from '../firebase';
 import { motion } from 'framer-motion';
-import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor } from 'lucide-react';
+import { ArrowRight, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, ExternalLink } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
+import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { db } from '../firebase';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -16,6 +18,8 @@ export default function LandingPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
+  const [publishedBuilds, setPublishedBuilds] = useState<any[]>([]);
+  const [isLoadingBuilds, setIsLoadingBuilds] = useState(true);
   const location = useLocation();
 
   useEffect(() => {
@@ -26,6 +30,22 @@ export default function LandingPage() {
       }
     }
   }, [location]);
+
+  useEffect(() => {
+    const fetchPublishedBuilds = async () => {
+      try {
+        const q = query(collection(db, 'deployments'), orderBy('deployedAt', 'desc'), limit(6));
+        const snapshot = await getDocs(q);
+        setPublishedBuilds(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+      } catch (error) {
+        console.error('Error fetching published builds for landing page:', error);
+      } finally {
+        setIsLoadingBuilds(false);
+      }
+    };
+
+    fetchPublishedBuilds();
+  }, []);
 
   const handleUpgrade = async () => {
     if (!auth.currentUser) {
@@ -142,6 +162,9 @@ export default function LandingPage() {
           <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
         <div className="flex items-center gap-6">
+          <a href="/gallery" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
+            Gallery
+          </a>
           <a href="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
             Docs
           </a>
@@ -409,6 +432,67 @@ export default function LandingPage() {
           </motion.div>
         </div>
       )}
+
+
+      {/* Community Gallery Section */}
+      <section className="px-8 py-32 bg-black border-b border-zinc-900">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-16">
+            <div>
+              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">Community Showcase</h2>
+              <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter mb-4">Published Builds</h3>
+              <p className="text-zinc-400 font-light max-w-2xl">
+                See what other Yacht Labs users are shipping, then explore the full gallery for live published builds.
+              </p>
+            </div>
+            <Link
+              to="/gallery"
+              className="inline-flex items-center gap-2 px-6 py-3 border border-zinc-700 rounded-xl text-xs font-mono uppercase tracking-widest text-zinc-200 hover:bg-zinc-900 transition-colors"
+            >
+              Open Gallery <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          {isLoadingBuilds ? (
+            <div className="flex justify-center items-center h-40">
+              <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
+            </div>
+          ) : publishedBuilds.length === 0 ? (
+            <div className="border border-dashed border-zinc-800 rounded-3xl p-12 text-center text-zinc-500">
+              No published builds yet. Be the first one in the gallery.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {publishedBuilds.map((build) => (
+                <article key={build.id} className="bg-zinc-900/30 border border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <h4 className="font-mono uppercase tracking-tight text-lg text-zinc-100 truncate">
+                      {build.title || 'Untitled Build'}
+                    </h4>
+                    <a
+                      href={`/pub/${build.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-zinc-500 hover:text-zinc-100 transition-colors shrink-0"
+                    >
+                      <ExternalLink size={16} />
+                    </a>
+                  </div>
+                  <p className="text-sm text-zinc-500 line-clamp-2">
+                    {build.description || 'Published from Yacht Labs studio.'}
+                  </p>
+                  <div className="mt-auto pt-4 border-t border-zinc-800 flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                      {build.deployedAt ? new Date(build.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
+                    </span>
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/80">Live</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Features Grid */}
       <section className="px-8 py-32 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-800">
