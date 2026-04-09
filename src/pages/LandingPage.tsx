@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from '../firebase';
+import { useLocation, Link } from 'react-router-dom';
+import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
+import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
-import { ArrowRight, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, ExternalLink } from 'lucide-react';
+import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { db } from '../firebase';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -18,8 +17,9 @@ export default function LandingPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [publishedBuilds, setPublishedBuilds] = useState<any[]>([]);
-  const [isLoadingBuilds, setIsLoadingBuilds] = useState(true);
+  const [deployments, setDeployments] = useState<any[]>([]);
+  const [isLoadingDeployments, setIsLoadingDeployments] = useState(true);
+  const [deploymentsError, setDeploymentsError] = useState<string | null>(null);
   const location = useLocation();
 
   useEffect(() => {
@@ -32,19 +32,25 @@ export default function LandingPage() {
   }, [location]);
 
   useEffect(() => {
-    const fetchPublishedBuilds = async () => {
+    const fetchDeployments = async () => {
       try {
-        const q = query(collection(db, 'deployments'), orderBy('deployedAt', 'desc'), limit(6));
+        const q = query(
+          collection(db, 'deployments'),
+          orderBy('deployedAt', 'desc'),
+          limit(6)
+        );
         const snapshot = await getDocs(q);
-        setPublishedBuilds(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
-      } catch (error) {
-        console.error('Error fetching published builds for landing page:', error);
+        const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setDeployments(deps);
+      } catch (err: any) {
+        console.error('Error fetching gallery deployments:', err);
+        setDeploymentsError(err.message || 'Failed to fetch deployments');
       } finally {
-        setIsLoadingBuilds(false);
+        setIsLoadingDeployments(false);
       }
     };
 
-    fetchPublishedBuilds();
+    fetchDeployments();
   }, []);
 
   const handleUpgrade = async () => {
@@ -162,9 +168,6 @@ export default function LandingPage() {
           <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
         <div className="flex items-center gap-6">
-          <a href="/gallery" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-            Gallery
-          </a>
           <a href="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
             Docs
           </a>
@@ -345,6 +348,107 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Community Gallery Section */}
+      <section className="px-8 py-32 bg-zinc-950 border-y border-zinc-900">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">Community</h2>
+            <h3 className="text-4xl font-mono uppercase tracking-tighter">Ship Gallery</h3>
+            <p className="text-zinc-400 font-light max-w-2xl mx-auto mt-6">
+              Explore the latest synthesized applications and components deployed by the Yacht Labs community.
+            </p>
+          </div>
+          
+          {isLoadingDeployments ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
+            </div>
+          ) : deploymentsError ? (
+            <div className="text-center py-16 border border-dashed border-red-900/50 rounded-3xl bg-red-950/20 mb-16">
+              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">Error Loading Builds</h3>
+              <p className="text-red-500/70 font-light max-w-md mx-auto">{deploymentsError}</p>
+            </div>
+          ) : deployments.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
+              {deployments.map((deployment, index) => (
+                <motion.div
+                  key={deployment.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.05 }}
+                  className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
+                >
+                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
+                    {deployment.content ? (
+                      <iframe
+                        srcDoc={deployment.content}
+                        title={deployment.title}
+                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
+                        sandbox="allow-scripts"
+                        tabIndex={-1}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
+                          <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+                        </div>
+                        <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 z-10" />
+                  </div>
+                  
+                  <div className="p-6 flex-1 flex flex-col">
+                    <div className="flex items-start justify-between mb-4">
+                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4 text-white">
+                        {deployment.title || 'Untitled Build'}
+                      </h3>
+                      <a 
+                        href={`/pub/${deployment.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-zinc-500 hover:text-white transition-colors shrink-0 z-20 relative"
+                      >
+                        <ExternalLink size={18} />
+                      </a>
+                    </div>
+                    
+                    <p className="text-sm text-zinc-500 font-light line-clamp-2 mb-6 flex-1">
+                      {deployment.description || 'No description provided for this build.'}
+                    </p>
+                    
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                        {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
+                        {deployment.status || 'Live'}
+                      </span>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-16 border border-dashed border-zinc-800 rounded-3xl mb-16">
+              <Layers className="mx-auto text-zinc-600 mb-4" size={32} />
+              <p className="text-zinc-600 font-light">No published builds found.</p>
+            </div>
+          )}
+
+          <div className="text-center mt-8">
+            <Link 
+              to="/gallery"
+              className="inline-flex items-center justify-center gap-2 text-sm font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors"
+            >
+              View All Published Builds <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Free Samples Section */}
       <section className="px-8 py-32 bg-zinc-950 border-y border-zinc-900">
         <div className="max-w-6xl mx-auto">
@@ -432,67 +536,6 @@ export default function LandingPage() {
           </motion.div>
         </div>
       )}
-
-
-      {/* Community Gallery Section */}
-      <section className="px-8 py-32 bg-black border-b border-zinc-900">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-8 mb-16">
-            <div>
-              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">Community Showcase</h2>
-              <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter mb-4">Published Builds</h3>
-              <p className="text-zinc-400 font-light max-w-2xl">
-                See what other Yacht Labs users are shipping, then explore the full gallery for live published builds.
-              </p>
-            </div>
-            <Link
-              to="/gallery"
-              className="inline-flex items-center gap-2 px-6 py-3 border border-zinc-700 rounded-xl text-xs font-mono uppercase tracking-widest text-zinc-200 hover:bg-zinc-900 transition-colors"
-            >
-              Open Gallery <ArrowRight size={14} />
-            </Link>
-          </div>
-
-          {isLoadingBuilds ? (
-            <div className="flex justify-center items-center h-40">
-              <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
-            </div>
-          ) : publishedBuilds.length === 0 ? (
-            <div className="border border-dashed border-zinc-800 rounded-3xl p-12 text-center text-zinc-500">
-              No published builds yet. Be the first one in the gallery.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {publishedBuilds.map((build) => (
-                <article key={build.id} className="bg-zinc-900/30 border border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <h4 className="font-mono uppercase tracking-tight text-lg text-zinc-100 truncate">
-                      {build.title || 'Untitled Build'}
-                    </h4>
-                    <a
-                      href={`/pub/${build.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-zinc-500 hover:text-zinc-100 transition-colors shrink-0"
-                    >
-                      <ExternalLink size={16} />
-                    </a>
-                  </div>
-                  <p className="text-sm text-zinc-500 line-clamp-2">
-                    {build.description || 'Published from Yacht Labs studio.'}
-                  </p>
-                  <div className="mt-auto pt-4 border-t border-zinc-800 flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
-                      {build.deployedAt ? new Date(build.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
-                    </span>
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/80">Live</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
 
       {/* Features Grid */}
       <section className="px-8 py-32 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-800">

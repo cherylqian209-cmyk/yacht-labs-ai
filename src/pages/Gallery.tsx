@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 export default function Gallery() {
   const [deployments, setDeployments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDeployments = async () => {
@@ -20,8 +21,9 @@ export default function Gallery() {
         const snapshot = await getDocs(q);
         const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         setDeployments(deps);
-      } catch (error) {
-        console.error('Error fetching gallery deployments:', error);
+      } catch (err: any) {
+        console.error('Error fetching gallery deployments:', err);
+        setError(err.message || 'Failed to fetch deployments');
       } finally {
         setIsLoading(false);
       }
@@ -78,6 +80,11 @@ export default function Gallery() {
             <div className="flex justify-center items-center h-64">
               <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
             </div>
+          ) : error ? (
+            <div className="text-center py-32 border border-dashed border-red-900/50 rounded-3xl bg-red-950/20">
+              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">Error Loading Builds</h3>
+              <p className="text-red-500/70 font-light max-w-md mx-auto">{error}</p>
+            </div>
           ) : deployments.length === 0 ? (
             <div className="text-center py-32 border border-dashed border-zinc-800 rounded-3xl">
               <Layers className="mx-auto text-zinc-600 mb-4" size={48} />
@@ -94,15 +101,25 @@ export default function Gallery() {
                   transition={{ duration: 0.5, delay: index * 0.05 }}
                   className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
                 >
-                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden flex items-center justify-center">
-                    {/* We could use an iframe here, but it might be heavy. Let's just show a stylized placeholder or the iframe if we want. */}
-                    <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
-                      <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
-                    </div>
-                    <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
-                    
-                    {/* Optional: Iframe preview (can be slow if many) */}
-                    {/* <iframe src={`/pub/${deployment.id}`} className="absolute inset-0 w-full h-full opacity-50 pointer-events-none" /> */}
+                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
+                    {deployment.content ? (
+                      <iframe
+                        srcDoc={deployment.content}
+                        title={deployment.title}
+                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
+                        sandbox="allow-scripts"
+                        tabIndex={-1}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
+                          <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+                        </div>
+                        <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 z-10" />
                   </div>
                   
                   <div className="p-6 flex-1 flex flex-col">
@@ -114,7 +131,7 @@ export default function Gallery() {
                         href={`/pub/${deployment.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-zinc-500 hover:text-white transition-colors shrink-0"
+                        className="text-zinc-500 hover:text-white transition-colors shrink-0 z-20 relative"
                       >
                         <ExternalLink size={18} />
                       </a>
