@@ -191,5 +191,15 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId);
       allow update, delete: if isAuthenticated() && isProjectOwner(resource.data.projectId);
     }
+
+    match /marketplace/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid}/ownership/{ownershipId} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid) || isAdmin();
+    }
   }
 }

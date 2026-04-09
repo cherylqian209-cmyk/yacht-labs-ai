@@ -24,6 +24,9 @@ import PublicView from './pages/PublicView';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Gallery from './pages/Gallery';
+import Marketplace from './pages/Marketplace';
+import Blog from './pages/Blog';
+import BlogPost from './pages/BlogPost';
 import { Documentation } from './pages/Documentation';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
@@ -41,7 +44,8 @@ import {
   LogOut,
   Menu,
   X,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  Store
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -56,6 +60,7 @@ const Sidebar = ({ user }: { user: any }) => {
     { name: 'Ship', path: '/studio/ship', icon: Zap },
     { name: 'Listen', path: '/studio/listen', icon: Waves },
     { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
+    { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
     { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
 
@@ -246,6 +251,9 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/gallery" element={<Gallery />} />
+        <Route path="/marketplace" element={<Marketplace />} />
+        <Route path="/blog" element={<Blog />} />
+        <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
@@ -267,6 +275,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                       <Route path="listen" element={<Acoustics profile={profile} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
                       <Route path="repeat" element={<Automation profile={profile} />} />
+                      <Route path="marketplace" element={<Marketplace profile={profile} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>
                   </main>

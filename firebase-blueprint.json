@@ -212,9 +212,53 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "projectId", "status"]
+    },
+    "marketplaceItem": {
+      "title": "Marketplace Item",
+      "description": "A template, system, or workflow available in the marketplace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "price": { "type": "number", "description": "0 for free, -1 for pro-only, >0 for paid" },
+        "files": { "type": "object", "description": "Map of filename to content" },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "installs": { "type": "number" },
+            "revenue": { "type": "number" },
+            "engagement": { "type": "number" }
+          }
+        },
+        "author": { "type": "string" },
+        "previewUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "price", "files", "createdAt"]
+    },
+    "userOwnership": {
+      "title": "User Ownership",
+      "description": "Tracks which marketplace items a user has unlocked or purchased.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "purchasedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "purchasedAt"]
     }
   },
   "firestore": {
+    "/marketplace/{itemId}": {
+      "schema": "marketplaceItem",
+      "description": "Marketplace listings."
+    },
+    "/users/{uid}/ownership/{ownershipId}": {
+      "schema": "userOwnership",
+      "description": "User's owned marketplace items."
+    },
     "/users/{uid}": {
       "schema": "userProfile",
       "description": "User profile documents."

@@ -340,7 +340,7 @@ export default function Inference({ profile }: { profile: any }) {
                         <Copy size={14} />
                       </button>
                     )}
-                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-[#050505] prose-pre:border prose-pre:border-[#222222] prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto">
+                    <div className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-[#050505] prose-pre:border prose-pre:border-[#222222] prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'prose-invert prose-zinc prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight prose-headings:text-white prose-a:text-[#0074D9]' : ''}`}>
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
                   </div>
