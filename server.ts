@@ -137,6 +137,7 @@ async function startServer() {
       window.process = window.process || {};
       window.process.env = window.process.env || {};
       window.process.env.GEMINI_API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || "")};
+      window.process.env.OPENAI_API_KEY = ${JSON.stringify(process.env.OPENAI_API_KEY || "")};
       window.process.env.API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || process.env.API_KEY || "")};
     `);
   });

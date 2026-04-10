@@ -28,7 +28,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { GoogleGenAI } from "@google/genai";
+import OpenAI from 'openai';
 import { getGeminiKey, callGeminiWithRetry } from '../lib/gemini';
 import { createCheckoutSession } from '../lib/stripe';
 
@@ -292,8 +292,8 @@ export default function OutreachPanel({ profile, projectId }: { profile: any, pr
     setIsGenerating(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: getGeminiKey() });
-      const model = "gemini-3-flash-preview";
+      const openai = new OpenAI({ apiKey: getGeminiKey(), dangerouslyAllowBrowser: true });
+      const model = "gpt-4o-mini";
       
       const prompt = `
         Generate a highly personalized outreach message for the following lead:
@@ -310,12 +310,12 @@ export default function OutreachPanel({ profile, projectId }: { profile: any, pr
         Return ONLY the message text.
       `;
 
-      const response = await callGeminiWithRetry(() => ai.models.generateContent({
+      const response = await callGeminiWithRetry(() => openai.chat.completions.create({
         model,
-        contents: [{ parts: [{ text: prompt }] }]
+        messages: [{ role: "user", content: prompt }]
       }));
 
-      const message = response.text || "Failed to generate message.";
+      const message = response.choices[0].message.content || "Failed to generate message.";
       await handleUpdateLead({ personalizedMessage: message });
       toast.success('Personalized message generated.');
     } catch (error) {

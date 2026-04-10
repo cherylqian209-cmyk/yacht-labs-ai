@@ -1,12 +1,12 @@
-import { GoogleGenAI } from "@google/genai";
+import OpenAI from 'openai';
 
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY = 1000; // 1 second
 
 export const getGeminiKey = () => {
-  const key = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || process.env.GEMINI_API_KEY;
+  const key = (window as any).process?.env?.OPENAI_API_KEY || (window as any).process?.env?.API_KEY || process.env.OPENAI_API_KEY;
   if (!key) {
-    console.warn("Gemini API key is missing from environment variables.");
+    console.warn("OpenAI API key is missing from environment variables.");
   }
   return key;
 };
@@ -25,7 +25,7 @@ export async function callGeminiWithRetry(fn: () => Promise<any>, retries = MAX_
       error?.message?.includes('fetch failed');
 
     if (retries > 0 && isTransientError) {
-      console.warn(`Gemini API error (retrying in ${delay}ms...):`, error.message);
+      console.warn(`OpenAI API error (retrying in ${delay}ms...):`, error.message);
       await new Promise(resolve => setTimeout(resolve, delay));
       return callGeminiWithRetry(fn, retries - 1, delay * 2);
     }
@@ -44,44 +44,46 @@ export const chatWithGemini = async (
   systemInstruction?: string
 ) => {
   const apiKey = getGeminiKey();
-  if (!apiKey) throw new Error("Gemini API key is missing. Please configure it in settings.");
+  if (!apiKey) throw new Error("OpenAI API key is missing. Please configure it in settings.");
   
-  const ai = new GoogleGenAI({ apiKey });
+  const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
   
-  const contents = await Promise.all(messages.map(async m => {
-    const parts: any[] = [{ text: m.content }];
+  const formattedMessages: any[] = [];
+  
+  if (systemInstruction) {
+    formattedMessages.push({ role: 'system', content: systemInstruction });
+  }
+
+  for (const m of messages) {
+    const content: any[] = [{ type: 'text', text: m.content }];
     
     if (m.files && m.files.length > 0) {
       for (const file of m.files) {
         if (file.data) {
-          parts.push({
-            inlineData: {
-              data: file.data.split(',')[1] || file.data,
-              mimeType: file.type
-            }
+          content.push({
+            type: 'image_url',
+            image_url: { url: file.data }
           });
-        } else if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.type.startsWith('text/')) {
+        } else if (file.type.startsWith('image/')) {
           try {
             const res = await fetch(file.url);
             if (!res.ok) throw new Error(`Failed to fetch ${file.url}`);
             const blob = await res.blob();
             const base64 = await new Promise<string>((resolve) => {
               const reader = new FileReader();
-              reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+              reader.onloadend = () => resolve(reader.result as string);
               reader.readAsDataURL(blob);
             });
-            parts.push({
-              inlineData: {
-                data: base64,
-                mimeType: file.type
-              }
+            content.push({
+              type: 'image_url',
+              image_url: { url: base64 }
             });
           } catch (e) {
-            console.error("Failed to fetch file for Gemini:", e);
-            parts.push({ text: `\n[Reference File: ${file.name} - ${file.url}]` });
+            console.error("Failed to fetch file for OpenAI:", e);
+            content.push({ type: 'text', text: `\n[Reference File: ${file.name} - ${file.url}]` });
           }
         } else {
-          parts.push({ text: `\n[Reference File: ${file.name} - ${file.url}]` });
+          content.push({ type: 'text', text: `\n[Reference File: ${file.name} - ${file.url}]` });
         }
       }
     }
@@ -94,61 +96,46 @@ export const chatWithGemini = async (
             const blob = await res.blob();
             const base64 = await new Promise<string>((resolve) => {
               const reader = new FileReader();
-              reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+              reader.onloadend = () => resolve(reader.result as string);
               reader.readAsDataURL(blob);
             });
-            parts.push({
-              inlineData: {
-                data: base64,
-                mimeType: m.fileType
-              }
+            content.push({
+              type: 'image_url',
+              image_url: { url: base64 }
             });
           } catch (e) {
-            console.error("Failed to fetch file for Gemini:", e);
-            parts.push({ text: `[Attached File: ${m.fileData}]` });
+            console.error("Failed to fetch file for OpenAI:", e);
+            content.push({ type: 'text', text: `[Attached File: ${m.fileData}]` });
           }
         } else {
-          parts.push({ text: `\n[Reference File: ${m.fileData}]` });
+          content.push({ type: 'text', text: `\n[Reference File: ${m.fileData}]` });
         }
       } else {
-        parts.push({
-          inlineData: {
-            data: m.fileData.split(',')[1] || m.fileData,
-            mimeType: m.fileType
-          }
+        content.push({
+          type: 'image_url',
+          image_url: { url: m.fileData }
         });
       }
     }
-    return { 
-      role: m.role === "user" ? "user" : "model", 
-      parts 
-    };
-  }));
+    
+    formattedMessages.push({ 
+      role: m.role === "user" ? "user" : "assistant", 
+      content 
+    });
+  }
 
   const response = await Promise.race([
-    callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents,
-      config: {
-        systemInstruction: systemInstruction || `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
-1. INTERNAL LOGIC: Before outputting, perform a "Step-by-Step" analysis of the user's request. Wrap your internal reasoning in <thought> tags.
-2. STRUCTURE: Always provide a "File Tree" or "Asset List" followed by the content for each asset.
-3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
-4. PRESENTATION LOGIC: Use horizontal rules (---) to separate major sections or "slides" within each file's content.
-5. ERROR HANDLING: Identify potential "Friction Points" in the build and provide a "Safety Script" to fix them.
-6. FORMATTING: Output strictly in Markdown. Use triple backticks for all code. Ensure all markdown content is properly formatted with newlines, headers, and bullet points. Do NOT collapse everything into a single line. Use double newlines (\n\n) between paragraphs and sections to ensure readability.
-7. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`,
-        temperature: 1,
-        topP: 0.95,
-        topK: 64,
-        maxOutputTokens: 8192,
-        responseMimeType: "text/plain",
-      }
+    callGeminiWithRetry(() => openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: formattedMessages,
+      temperature: 1,
+      top_p: 0.95,
+      max_tokens: 8192,
     })),
     new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Chat synthesis timed out')), 300000))
   ]);
   
-  return response.text;
+  return response.choices[0].message.content;
 };
 
 export const generateDesignPrompt = async (
@@ -157,8 +144,8 @@ export const generateDesignPrompt = async (
   files?: { data: string, type: string }[]
 ) => {
   const apiKey = getGeminiKey();
-  if (!apiKey) throw new Error("Gemini API key is missing.");
-  const ai = new GoogleGenAI({ apiKey });
+  if (!apiKey) throw new Error("OpenAI API key is missing.");
+  const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
   
   const targetLabel = 
     target === 'deck' ? 'investor deck' : 
@@ -203,8 +190,8 @@ export const generateDesignPrompt = async (
       6. Specific Imagery or Asset requirements
     `;
 
-  const parts: any[] = [
-    { text: `You are a world-class creative director and design engineer. 
+  const content: any[] = [
+    { type: 'text', text: `You are a world-class creative director and design engineer. 
     Your task is to synthesize the provided research and notes into a single, comprehensive "Master Design Prompt" or "Strategic Brief" for a ${targetLabel}.
     
     The output should be so detailed that it could be handed to a senior professional or a high-end AI to produce a production-ready result.
@@ -216,24 +203,16 @@ export const generateDesignPrompt = async (
 
   if (files && files.length > 0) {
     for (const file of files.slice(0, 3)) {
-      const base64Data = file.data.split(',')[1] || file.data;
-      if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.type.startsWith('text/')) {
-        parts.push({
-          inlineData: {
-            data: base64Data,
-            mimeType: file.type
-          }
+      if (file.type.startsWith('image/')) {
+        content.push({
+          type: 'image_url',
+          image_url: { url: file.data }
         });
       }
     }
   }
 
-  const response = await Promise.race([
-    callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3.1-pro-preview",
-      contents: [{ parts }],
-      config: {
-        systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
+  const systemInstruction = `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
 1. INTERNAL LOGIC: Before outputting, perform a "Step-by-Step" analysis of the user's request. Wrap your internal reasoning in <thought> tags.
 2. STRUCTURE: Always provide a "File Tree" or "Asset List" followed by the content for each asset.
 3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
@@ -241,49 +220,50 @@ export const generateDesignPrompt = async (
 5. PRESENTATION LOGIC: Use horizontal rules (---) to separate major sections or "slides" within each file's content.
 6. ERROR HANDLING: Identify potential "Friction Points" in the build and provide a "Safety Script" to fix them.
 7. FORMATTING: Output strictly in Markdown. Use triple backticks for all code. Ensure all markdown content is properly formatted with newlines, headers, and bullet points. Do NOT collapse everything into a single line. Use double newlines (\n\n) between paragraphs and sections to ensure readability.
-8. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`,
-        temperature: 1,
-        topP: 0.95,
-        topK: 64,
-        maxOutputTokens: 8192,
-        responseMimeType: "text/plain",
-      }
+8. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`;
+
+  const response = await Promise.race([
+    callGeminiWithRetry(() => openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content }
+      ],
+      temperature: 1,
+      top_p: 0.95,
+      max_tokens: 8192,
     })),
     new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Prompt generation timed out. Please try with fewer files or a shorter context.')), 300000))
   ]);
 
-  return response.text;
+  return response.choices[0].message.content;
 };
 
 export const validateSynthesis = async (originalGoal: string, generatedBuild: string) => {
   const apiKey = getGeminiKey();
-  if (!apiKey) throw new Error("Gemini API key is missing.");
-  const ai = new GoogleGenAI({ apiKey });
+  if (!apiKey) throw new Error("OpenAI API key is missing.");
+  const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
   
   const response = await Promise.race([
-    callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: [{ 
-        parts: [{ 
-          text: `SANITY CHECK: Does the following build actually solve the user's original goal?
-          
-          USER GOAL: ${originalGoal}
-          
-          GENERATED BUILD:
-          ${generatedBuild.substring(0, 2000)}... (truncated for check)
-          
-          Respond with exactly "YES" or "NO". If NO, provide a 1-sentence reason why.` 
-        }] 
+    callGeminiWithRetry(() => openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [{ 
+        role: "user",
+        content: `SANITY CHECK: Does the following build actually solve the user's original goal?
+        
+        USER GOAL: ${originalGoal}
+        
+        GENERATED BUILD:
+        ${generatedBuild.substring(0, 2000)}... (truncated for check)
+        
+        Respond with exactly "YES" or "NO". If NO, provide a 1-sentence reason why.` 
       }],
-      config: {
-        temperature: 0.1,
-        responseMimeType: "text/plain",
-      }
+      temperature: 0.1,
     })),
     new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Validation timed out')), 60000))
   ]);
 
-  const result = response.text.trim().toUpperCase();
+  const result = response.choices[0].message.content?.trim().toUpperCase() || "NO";
   return {
     isValid: result.startsWith('YES'),
     reason: result.startsWith('NO') ? result.replace('NO', '').trim() : null

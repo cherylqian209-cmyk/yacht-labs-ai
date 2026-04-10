@@ -31,13 +31,13 @@ const DEFAULT_MARKETPLACE_ITEMS = [
   {
     id: 'item-2',
     title: 'AI Customer Support Agent',
-    description: 'An autonomous agent workflow that connects to your Zendesk/Intercom and resolves 60% of L1 support tickets using Gemini 1.5 Pro.',
+    description: 'An autonomous agent workflow that connects to your Zendesk/Intercom and resolves 60% of L1 support tickets using GPT-4o.',
     category: 'AI Workflow',
     price: -1, // Pro
     author: 'Yacht Labs',
     metrics: { installs: 850, revenue: 0, engagement: 95 },
     files: {
-      'agent.ts': '// AI Support Agent Logic\nimport { GoogleGenAI } from "@google/genai";'
+      'agent.ts': '// AI Support Agent Logic\nimport OpenAI from "openai";'
     },
     icon: Cpu,
     color: 'text-emerald-400',
