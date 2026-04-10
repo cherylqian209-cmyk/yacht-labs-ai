@@ -342,7 +342,7 @@ export default function LandingPage() {
       {/* Lead Magnet Modal */}
       {activeMagnet && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={() => setActiveMagnet(null)} />
+          <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" />
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
