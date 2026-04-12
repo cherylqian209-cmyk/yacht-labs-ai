@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
@@ -14,6 +14,13 @@ test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', ()
   const files = parseGeneratedFiles(raw);
   assert.equal(files[0].name.toLowerCase(), 'index.html');
   assert.equal(files.length, 2);
+});
+
+test('normalizeGeneratedHtml repairs malformed doctype/comment syntax', () => {
+  const malformed = `@DOCTYPE html\n<html><body>@-- test --<h1>Demo</h1></body></html>`;
+  const normalized = normalizeGeneratedHtml(malformed);
+  assert.ok(normalized.startsWith('<!doctype html'));
+  assert.ok(normalized.includes('<!-- test -->'));
 });
 
 test('validateGeneratedApp detects dead controls and placeholders', () => {
@@ -77,6 +84,7 @@ test('enforcePremiumBuildBaseline upgrades raw html with premium shell/styles', 
   assert.ok(/yacht-premium-baseline/.test(html));
   assert.ok(/yl-shell-header/.test(html));
   assert.ok(/fonts\.googleapis\.com/.test(html));
+  assert.ok(/yacht-safe-bootstrap/.test(html));
 });
 
 test('runBuildPipeline uses deterministic premium template for budget tracker prompts', async () => {

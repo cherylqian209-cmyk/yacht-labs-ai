@@ -4,18 +4,29 @@ export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'gam
 
 export interface AppSpec {
   productSummary: string;
+  appType: AppCategory;
+  primaryUser: string;
+  primaryUseCase: string;
   targetUsers: string[];
   requiredFeatures: string[];
+  workflows: Array<{ name: string; steps: string[] }>;
   routes: Array<{ path: string; purpose: string }>;
   components: string[];
   actions: string[];
-  dataModel: Array<{ entity: string; fields: string[] }>;
+  entities: Array<{ name: string; purpose: string; relationships: string[] }>;
+  dataModel: Array<{ entity: string; fields: string[]; relationships?: string[] }>;
   frontendState: string[];
   backendNeeds: string[];
+  backendRequirements: string[];
+  apiRequirements: Array<{ name: string; method: string; path: string; purpose: string }>;
   integrations: string[];
+  uiStates: string[];
+  seedDataNeeds: string[];
   monetization: string;
   deploymentAssumptions: string[];
   fallbackBehavior: string[];
+  risks: string[];
+  assumptions: string[];
 }
 
 export interface ImplementationPlan {
@@ -26,6 +37,7 @@ export interface ImplementationPlan {
   edgeCases: string[];
   templateFamily: string;
   qualityDefaults: string[];
+  executionSteps: Array<{ step: string; owner: 'design' | 'frontend' | 'backend' | 'database' | 'api'; deliverable: string }>;
 }
 
 export interface ParsedFile {
@@ -59,6 +71,14 @@ export interface BuildPipelineResult {
     attemptedRepair: boolean;
   };
 }
+
+export const normalizeGeneratedHtml = (content: string): string => {
+  let normalized = content.trim().replace(/^\uFEFF/, '');
+  normalized = normalized.replace(/^@+\s*doctype\b/i, '<!doctype');
+  normalized = normalized.replace(/^doctype\b/i, '<!doctype');
+  normalized = normalized.replace(/@--([\s\S]*?)--/g, '<!--$1-->');
+  return normalized;
+};
 
 const isBudgetTrackerPrompt = (prompt: string): boolean => {
   const p = prompt.toLowerCase();
@@ -155,6 +175,93 @@ const PREMIUM_BASELINE_STYLES = `
 </style>
 `;
 
+const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
+const SAFE_BOOTSTRAP_SCRIPT = `
+<script id="${SAFE_BOOTSTRAP_MARKER}">
+(() => {
+  const root = document.getElementById('app') || document.body;
+  const fallback = (message) => {
+    try {
+      const existing = document.getElementById('yl-runtime-fallback');
+      if (existing) existing.remove();
+      const panel = document.createElement('section');
+      panel.id = 'yl-runtime-fallback';
+      panel.className = 'yl-surface';
+      panel.style.margin = '16px';
+      panel.innerHTML = '<h2 style="margin:0 0 8px;">Safe Render Active</h2><p class="yl-muted" style="margin:0;">' + message + '</p>';
+      root.prepend(panel);
+    } catch (err) {
+      console.error('Fallback UI failed', err);
+    }
+  };
+
+  const normalizeRoute = (candidate) => {
+    if (!candidate) return '/';
+    const raw = String(candidate).trim();
+    if (!raw || raw === '/index.html' || raw.endsWith('/index.html')) return '/';
+    if (raw.includes('.html') && !raw.startsWith('#/')) return '/';
+    if (raw.startsWith('#/')) return normalizeRoute(raw.slice(1));
+    if (!raw.startsWith('/')) return '/' + raw.replace(/^\\/+/, '');
+    return raw;
+  };
+
+  const pages = Array.from(root.querySelectorAll('[data-page]'));
+  const knownRoutes = new Set(pages.map((el) => normalizeRoute(el.getAttribute('data-page') || '/')));
+
+  const renderRoute = (route) => {
+    const safeRoute = knownRoutes.has(route) ? route : '/';
+    if (!pages.length) return safeRoute;
+    pages.forEach((page) => {
+      const pageRoute = normalizeRoute(page.getAttribute('data-page') || '/');
+      page.style.display = pageRoute === safeRoute ? '' : 'none';
+    });
+    return safeRoute;
+  };
+
+  const currentRoute = () => {
+    if (window.location.hash.startsWith('#/')) return normalizeRoute(window.location.hash.slice(1));
+    return normalizeRoute(window.location.pathname || '/');
+  };
+
+  window.__ylSafeNavigate = (route) => {
+    try {
+      const next = renderRoute(normalizeRoute(route));
+      if (window.location.hash !== '#' + next) {
+        history.pushState({ route: next }, '', '#' + next);
+      }
+      return next;
+    } catch (err) {
+      console.error('Navigation recovery triggered', err);
+      fallback('Navigation recovered. Showing default route.');
+      return '/';
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('a[data-route],a[href^="/"]') : null;
+    if (!target || target.getAttribute('target') === '_blank') return;
+    const route = target.getAttribute('data-route') || target.getAttribute('href');
+    if (!route) return;
+    event.preventDefault();
+    window.__ylSafeNavigate(route);
+  });
+
+  const sync = () => {
+    try {
+      renderRoute(currentRoute());
+    } catch (err) {
+      console.error('Initial route sync failed', err);
+      fallback('Initial route fallback rendered safely.');
+    }
+  };
+
+  window.addEventListener('popstate', sync);
+  window.addEventListener('hashchange', sync);
+  sync();
+})();
+</script>
+`;
+
 const TEMPLATE_GUIDANCE: Record<AppCategory, string> = {
   saas: 'SaaS product with onboarding, pricing CTA, account settings, and value-first dashboard.',
   dashboard: 'Internal tool/dashboard with filters, sortable table, KPI cards, meaningful states, and clear workflows.',
@@ -204,21 +311,37 @@ export const inferAppCategory = (prompt: string): AppCategory => {
 
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   productSummary: prompt.slice(0, 280),
+  appType: category,
+  primaryUser: 'Primary end user described in the prompt',
+  primaryUseCase: 'Complete core task quickly with clear feedback',
   targetUsers: ['End users described in the prompt'],
   requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
+  workflows: [
+    { name: 'Primary workflow', steps: ['Open app', 'Provide required input', 'Submit action', 'Review output state'] }
+  ],
   routes: [
     { path: '/', purpose: 'Primary app experience' },
     { path: '/settings', purpose: 'Preferences and account controls' }
   ],
   components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
   actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
-  dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
+  entities: [{ name: category === 'marketplace' ? 'Listing' : 'Record', purpose: 'Primary user-managed object', relationships: ['Belongs to user/account'] }],
+  dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'], relationships: ['userId -> User.id'] }],
   frontendState: ['Active route', 'Form values', 'Loading and error flags', 'Current filters'],
   backendNeeds: ['Optional auth', 'Optional persistence API'],
+  backendRequirements: ['CRUD persistence for primary entity', 'Validation and auth checks where relevant'],
+  apiRequirements: [
+    { name: 'List records', method: 'GET', path: '/api/records', purpose: 'Fetch records for list views' },
+    { name: 'Create record', method: 'POST', path: '/api/records', purpose: 'Create a new record from form submission' }
+  ],
   integrations: [],
+  uiStates: ['loading', 'empty', 'error', 'success', 'validation error'],
+  seedDataNeeds: ['3-5 realistic sample records for first-run preview'],
   monetization: 'Free preview with upgrade CTA if applicable',
   deploymentAssumptions: ['Runs as a static web app in modern browsers'],
-  fallbackBehavior: ['If backend is unavailable, simulate with localStorage and disclose limitations in UI']
+  fallbackBehavior: ['If backend is unavailable, simulate with localStorage and disclose limitations in UI'],
+  risks: ['Prompt ambiguity can create over-scoped requirements'],
+  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
 });
 
 const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
@@ -228,7 +351,14 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   userFlows: ['User completes primary task in under 3 interactions'],
   edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
   templateFamily: TEMPLATE_GUIDANCE[category],
-  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
+  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS],
+  executionSteps: [
+    { step: 'Finalize information architecture and UI states', owner: 'design', deliverable: 'Page-level wireframe + component map' },
+    { step: 'Implement shell, routes, and interactive components', owner: 'frontend', deliverable: 'Functional responsive UI with state handling' },
+    { step: 'Define schema + persistence strategy', owner: 'database', deliverable: 'Entity schema and migration notes' },
+    { step: 'Implement service logic and validation', owner: 'backend', deliverable: 'Backend endpoints or local fallback service' },
+    { step: 'Document and validate API contracts', owner: 'api', deliverable: 'Endpoint contract with request/response examples' }
+  ]
 });
 
 const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
@@ -507,7 +637,7 @@ export const parseGeneratedFiles = (text: string): ParsedFile[] => {
   const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
 
   if (parts.length === 1) {
-    return [{ name: 'index.html', content: text.trim() }];
+    return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
   }
 
   for (let i = 1; i < parts.length; i += 2) {
@@ -521,14 +651,17 @@ export const parseGeneratedFiles = (text: string): ParsedFile[] => {
       if (lines[lines.length - 1]?.startsWith('```')) lines.pop();
       content = lines.join('\n').trim();
     }
-    files.push({ name, content });
+    files.push({
+      name,
+      content: name.toLowerCase().endsWith('.html') ? normalizeGeneratedHtml(content) : content
+    });
   }
 
   return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
 };
 
 const ensurePremiumBaseline = (html: string, appTitle: string): string => {
-  let output = html.trim();
+  let output = normalizeGeneratedHtml(html);
   if (!output) return output;
 
   if (!/<html/i.test(output)) {
@@ -546,8 +679,16 @@ const ensurePremiumBaseline = (html: string, appTitle: string): string => {
   const bodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (!bodyMatch) return output;
 
-  const bodyContent = bodyMatch[1];
-  if (!/<(header|nav|aside|main)\b/i.test(bodyContent)) {
+  let bodyContent = bodyMatch[1];
+  if (!/id=["']app["']/i.test(bodyContent)) {
+    bodyContent = `<div id="app">${bodyContent}</div>`;
+    output = output.replace(bodyMatch[0], `<body>${bodyContent}</body>`);
+  }
+
+  const normalizedBodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (!normalizedBodyMatch) return output;
+  const normalizedBodyContent = normalizedBodyMatch[1];
+  if (!/<(header|nav|aside|main)\b/i.test(normalizedBodyContent)) {
     const wrapped = `
       <header class="yl-shell-header">
         <strong>${appTitle}</strong>
@@ -555,11 +696,15 @@ const ensurePremiumBaseline = (html: string, appTitle: string): string => {
       </header>
       <main class="yl-shell-main">
         <section class="yl-surface">
-          ${bodyContent}
+          ${normalizedBodyContent}
         </section>
       </main>
     `;
-    output = output.replace(bodyMatch[0], `<body>${wrapped}</body>`);
+    output = output.replace(normalizedBodyMatch[0], `<body><div id="app">${wrapped}</div></body>`);
+  }
+
+  if (!new RegExp(SAFE_BOOTSTRAP_MARKER).test(output)) {
+    output = output.replace(/<\/body>/i, `${SAFE_BOOTSTRAP_SCRIPT}</body>`);
   }
 
   return output;
@@ -658,23 +803,28 @@ User prompt:\n${prompt}\n
 App category guess: ${category}
 
 Return STRICT JSON with keys:
-productSummary, targetUsers, requiredFeatures, routes, components, actions, dataModel, frontendState, backendNeeds, integrations, monetization, deploymentAssumptions, fallbackBehavior.
+productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
 
 Requirements:
 - routes: array of { path, purpose }
-- dataModel: array of { entity, fields }
+- workflows: array of { name, steps[] }
+- entities: array of { name, purpose, relationships[] }
+- dataModel: array of { entity, fields, relationships[] }
+- apiRequirements: array of { name, method, path, purpose }
+- Include backend requirements, UI states, seed data needs, risks, and assumptions.
 - Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
-- Keep it concise and implementation-ready.
+- Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
 `;
 
 const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
 Given this app specification, output STRICT JSON implementation plan with keys:
-appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults.
+appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps.
 
 Category: ${category}
 Spec:\n${JSON.stringify(spec, null, 2)}
 
 Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
+executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
 `;
 
 const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
@@ -686,11 +836,18 @@ Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
 Implementation plan:\n${JSON.stringify(plan, null, 2)}
 
+Treat the spec and plan above as a mandatory pre-coding blueprint.
+Do not invent scope that conflicts with the blueprint.
+
 Output format rules:
 - Return files using [FILE: filename] sections.
 - MUST include [FILE: index.html].
 - Build a polished, responsive, functional app. No fake controls.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
+- Must include static-hosting-safe client routing:
+  - resolve unknown paths and "/index.html" to "/"
+  - use client-side navigation interception for internal routes
+  - support back/forward navigation without blank screens
 - Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
 - If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.

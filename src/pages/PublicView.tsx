@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Zap, Layers, Share2, Copy, Check, FileText, ChevronRight, MessageSquare, Send, User, Download, Eye, Code, Smartphone, Tablet, Monitor, Layout, Maximize2, X as CloseIcon, Activity, AlertCircle, ShieldAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
+import { normalizeGeneratedHtml, parseGeneratedFiles } from '../lib/buildEngine';
 
 const DEVICE_PRESETS = [
   { id: 'iphone', name: 'iPhone (iOS)', width: 390, height: 844, icon: Smartphone, category: 'Mobile' },
@@ -228,54 +229,7 @@ export default function PublicView() {
     return cleaned;
   };
 
-  const parseFiles = (text: string) => {
-    const cleaned = cleanContent(text);
-    const files: ParsedFile[] = [];
-    
-    // More robust regex to handle variations in [FILE: ...] tags
-    const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
-    
-    if (parts.length === 1) {
-      // No delimiters found, treat as single file
-      let content = cleaned;
-      // Strip markdown code blocks if present
-      if (content.startsWith('```')) {
-        const lines = content.split('\n');
-        if (lines[0].startsWith('```')) lines.shift();
-        if (lines[lines.length - 1].startsWith('```')) lines.pop();
-        content = lines.join('\n').trim();
-      }
-      files.push({ name: 'index.html', content });
-    } else {
-      // The first part is usually the preamble/file tree
-      if (parts[0].trim()) {
-        files.push({ name: 'Architecture', content: parts[0].trim() });
-      }
-      
-      for (let i = 1; i < parts.length; i += 2) {
-        const name = parts[i].trim();
-        let content = parts[i + 1]?.trim() || '';
-        
-        // Strip markdown code blocks from individual file content if present
-        // Handle variations like ```html, ```javascript, etc.
-        if (content.startsWith('```')) {
-          const lines = content.split('\n');
-          if (lines[0].startsWith('```')) lines.shift();
-          if (lines[lines.length - 1].startsWith('```')) lines.pop();
-          content = lines.join('\n').trim();
-        }
-        
-        files.push({ name, content });
-      }
-    }
-    
-    // Sort index.html to the top
-    return files.sort((a, b) => {
-      if (a.name.toLowerCase() === 'index.html') return -1;
-      if (b.name.toLowerCase() === 'index.html') return 1;
-      return 0;
-    });
-  };
+  const parseFiles = (text: string) => parseGeneratedFiles(cleanContent(text));
 
   useEffect(() => {
     const fetchDeployment = async () => {
@@ -304,7 +258,12 @@ export default function PublicView() {
 
         if (data) {
           setDeployment(data);
-          const parsed = parseFiles(data.content);
+          const parsed = Array.isArray(data.files) && data.files.length
+            ? data.files.map((file: ParsedFile) => ({
+                ...file,
+                content: file.name.toLowerCase().endsWith('.html') ? normalizeGeneratedHtml(file.content || '') : (file.content || '')
+              }))
+            : parseFiles(data.content);
           setFiles(parsed);
           
           // Track page load

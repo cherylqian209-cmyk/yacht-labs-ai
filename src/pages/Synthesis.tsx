@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
 import { chatWithGemini } from '../lib/gemini';
-import { runBuildPipeline } from '../lib/buildEngine';
+import { parseGeneratedFiles, runBuildPipeline } from '../lib/buildEngine';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
@@ -234,52 +234,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   };
 
   const parseFiles = (text: string) => {
-    const cleaned = cleanContent(text);
-    const files: { name: string, content: string }[] = [];
-    
-    // More robust regex to handle variations in [FILE: ...] tags
-    const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
-    
-    if (parts.length === 1) {
-      // No delimiters found, treat as single file
-      let content = cleaned;
-      // Strip markdown code blocks if present
-      if (content.startsWith('```')) {
-        const lines = content.split('\n');
-        if (lines[0].startsWith('```')) lines.shift();
-        if (lines[lines.length - 1].startsWith('```')) lines.pop();
-        content = lines.join('\n').trim();
-      }
-      files.push({ name: 'index.html', content });
-    } else {
-      // The first part is usually the preamble/file tree
-      if (parts[0].trim()) {
-        files.push({ name: 'Architecture', content: parts[0].trim() });
-      }
-      
-      for (let i = 1; i < parts.length; i += 2) {
-        const name = parts[i].trim();
-        let content = parts[i + 1]?.trim() || '';
-        
-        // Strip markdown code blocks from individual file content if present
-        // Handle variations like ```html, ```javascript, etc.
-        if (content.startsWith('```')) {
-          const lines = content.split('\n');
-          if (lines[0].startsWith('```')) lines.shift();
-          if (lines[lines.length - 1].startsWith('```')) lines.pop();
-          content = lines.join('\n').trim();
-        }
-        
-        files.push({ name, content });
-      }
-    }
-    
-    // Sort index.html to the top
-    return files.sort((a, b) => {
-      if (a.name.toLowerCase() === 'index.html') return -1;
-      if (b.name.toLowerCase() === 'index.html') return 1;
-      return 0;
-    });
+    return parseGeneratedFiles(cleanContent(text));
   };
 
   const isHtml = (filename: string, content: string = '') => {
