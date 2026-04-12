@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { inferAppCategory, parseGeneratedFiles, validateGeneratedApp } from './buildEngine';
+
+test('inferAppCategory maps representative prompts', () => {
+  assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
+  assert.equal(inferAppCategory('Create a social app with feed and groups'), 'social');
+  assert.equal(inferAppCategory('Make a playable arcade game'), 'game');
+  assert.equal(inferAppCategory('Need a SaaS billing workspace for teams'), 'saas');
+});
+
+test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
+  const raw = `[FILE: app.js]\n\
+\
+\
+console.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
+  const files = parseGeneratedFiles(raw);
+  assert.equal(files[0].name.toLowerCase(), 'index.html');
+  assert.equal(files.length, 2);
+});
+
+test('validateGeneratedApp detects dead controls and placeholders', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+    <button id="noop">Run</button>
+    <form id="f"><input /></form>
+    <p>Coming soon</p>
+    <script>console.log('loaded')</script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'dead_button'));
+  assert.ok(issues.some((i) => i.code === 'dead_form'));
+  assert.ok(issues.some((i) => i.code === 'placeholder_content'));
+});
+
+test('validateGeneratedApp passes on wired interactive app shell', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <form id="task-form"><input id="task" /><button type="submit">Add</button></form>
+      <button id="clear">Clear</button>
+      <ul id="list"></ul>
+      <script>
+        const list = document.getElementById('list');
+        document.getElementById('task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const li = document.createElement('li');
+          li.textContent = document.getElementById('task').value || 'task';
+          list.appendChild(li);
+        });
+        document.getElementById('clear').addEventListener('click', () => list.innerHTML = '');
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.equal(issues.filter((i) => i.severity === 'error').length, 0);
+  assert.equal(issues.filter((i) => i.code === 'dead_button' || i.code === 'dead_form').length, 0);
+});
