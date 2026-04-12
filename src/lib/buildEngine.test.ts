@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, parseGeneratedFiles, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
@@ -77,4 +77,15 @@ test('enforcePremiumBuildBaseline upgrades raw html with premium shell/styles', 
   assert.ok(/yacht-premium-baseline/.test(html));
   assert.ok(/yl-shell-header/.test(html));
   assert.ok(/fonts\.googleapis\.com/.test(html));
+});
+
+test('runBuildPipeline uses deterministic premium template for budget tracker prompts', async () => {
+  const result = await runBuildPipeline('Build a personal budget tracker app with income/expense transactions and localStorage.');
+  const html = result.files.find((file) => file.name.toLowerCase() === 'index.html')?.content || '';
+
+  assert.ok(/Personal Budget Tracker/.test(html));
+  assert.ok(/localStorage/.test(html));
+  assert.ok(/canvas/i.test(html));
+  assert.ok(/transactionForm/.test(html));
+  assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);
 });

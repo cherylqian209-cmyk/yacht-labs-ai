@@ -60,6 +60,11 @@ export interface BuildPipelineResult {
   };
 }
 
+const isBudgetTrackerPrompt = (prompt: string): boolean => {
+  const p = prompt.toLowerCase();
+  return /(budget|expense|income|transaction)/.test(p) && /(tracker|balance|finance|spending)/.test(p);
+};
+
 const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'unstyled_ui',
   'missing_app_shell',
@@ -225,6 +230,277 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   templateFamily: TEMPLATE_GUIDANCE[category],
   qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
 });
+
+const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f7ff;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-strong: #1d4ed8;
+      --expense: #dc2626;
+      --income: #16a34a;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, sans-serif; color: var(--text); background: radial-gradient(1000px 450px at 15% -20%, #dbeafe 0%, transparent 50%), var(--bg); }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+    .title { margin: 0; font-size: clamp(1.6rem, 3vw, 2rem); }
+    .muted { margin: 8px 0 0; color: var(--muted); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+    .grid { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+    .kpi { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .kpi-value { margin: 0; font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 800; }
+    .kpi-value.positive { color: var(--income); }
+    .kpi-value.negative { color: var(--expense); }
+    .row { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .field { display: grid; gap: 6px; }
+    label { font-size: .85rem; color: var(--muted); font-weight: 600; }
+    input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; transition: all .18s ease; }
+    input:focus-visible, select:focus-visible { outline: 2px solid #93c5fd; border-color: #60a5fa; }
+    button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; transition: all .18s ease; }
+    button:hover { transform: translateY(-1px); }
+    button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-strong); }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .btn-danger:hover { background: #fecaca; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .tx-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .tx-item { display: flex; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .tx-meta { display: grid; gap: 4px; }
+    .badge { font-size: .75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .amount.income { color: var(--income); font-weight: 700; }
+    .amount.expense { color: var(--expense); font-weight: 700; }
+    .empty { border: 1px dashed var(--border); border-radius: 10px; padding: 16px; color: var(--muted); text-align: center; }
+    canvas { width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div>
+        <h1 class="title">Personal Budget Tracker</h1>
+        <p class="muted">Track income and expenses with localStorage persistence.</p>
+      </div>
+    </header>
+
+    <section class="card kpi">
+      <div>
+        <p class="muted">Running balance</p>
+        <p id="balance" class="kpi-value positive">$0.00</p>
+      </div>
+      <canvas id="donutChart" width="220" height="220" aria-label="Spending breakdown chart"></canvas>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Add transaction</h2>
+        <form id="transactionForm">
+          <div class="row">
+            <div class="field">
+              <label for="type">Type</label>
+              <select id="type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="amount">Amount</label>
+              <input id="amount" type="number" min="0.01" step="0.01" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="category">Category</label>
+              <input id="category" required placeholder="Food, Salary, Rent..." />
+            </div>
+            <div class="field">
+              <label for="description">Description</label>
+              <input id="description" required placeholder="Optional details" />
+            </div>
+          </div>
+          <button class="btn-primary" type="submit">Add transaction</button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Filters</h2>
+        <div class="filters">
+          <div class="field">
+            <label for="filterType">Type</label>
+            <select id="filterType">
+              <option value="all">All</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filterCategory">Category</label>
+            <input id="filterCategory" placeholder="Filter by category" />
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card">
+      <h2>Transactions</h2>
+      <ul id="transactionList" class="tx-list"></ul>
+      <p id="emptyState" class="empty">No transactions yet. Add your first entry to get started.</p>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'yacht_budget_transactions_v1';
+    const form = document.getElementById('transactionForm');
+    const balanceEl = document.getElementById('balance');
+    const listEl = document.getElementById('transactionList');
+    const emptyStateEl = document.getElementById('emptyState');
+    const filterTypeEl = document.getElementById('filterType');
+    const filterCategoryEl = document.getElementById('filterCategory');
+    const ctx = document.getElementById('donutChart').getContext('2d');
+
+    const readTransactions = () => {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+    };
+    let transactions = readTransactions();
+
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    const currency = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+
+    const drawDonut = (expenseByCategory) => {
+      const entries = Object.entries(expenseByCategory);
+      const total = entries.reduce((sum, [, amount]) => sum + amount, 0);
+      const palette = ['#2563eb', '#9333ea', '#16a34a', '#f59e0b', '#dc2626', '#14b8a6'];
+      let progress = 0;
+
+      const animate = () => {
+        progress = Math.min(progress + 0.06, 1);
+        ctx.clearRect(0, 0, 220, 220);
+        const center = 110;
+        const radius = 72;
+        const thickness = 24;
+        let start = -Math.PI / 2;
+
+        if (!entries.length || total <= 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '600 14px Inter';
+          ctx.textAlign = 'center';
+          ctx.fillText('No expense data', center, center + 5);
+          return;
+        }
+
+        entries.forEach(([category, amount], index) => {
+          const slice = (amount / total) * Math.PI * 2 * progress;
+          ctx.beginPath();
+          ctx.strokeStyle = palette[index % palette.length];
+          ctx.lineWidth = thickness;
+          ctx.lineCap = 'round';
+          ctx.arc(center, center, radius, start, start + slice);
+          ctx.stroke();
+          start += (amount / total) * Math.PI * 2;
+        });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 20px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(currency(total), center, center + 8);
+
+        if (progress < 1) requestAnimationFrame(animate);
+      };
+
+      animate();
+    };
+
+    const render = () => {
+      const filterType = filterTypeEl.value;
+      const filterCategory = filterCategoryEl.value.trim().toLowerCase();
+      const filtered = transactions.filter((tx) => {
+        const typeOk = filterType === 'all' || tx.type === filterType;
+        const categoryOk = !filterCategory || tx.category.toLowerCase().includes(filterCategory);
+        return typeOk && categoryOk;
+      });
+
+      listEl.innerHTML = '';
+      filtered.forEach((tx) => {
+        const item = document.createElement('li');
+        item.className = 'tx-item';
+        item.innerHTML = \`
+          <div class="tx-meta">
+            <span class="badge">\${tx.category}</span>
+            <strong>\${tx.description}</strong>
+            <span class="muted">\${tx.type}</span>
+          </div>
+          <div class="tx-meta" style="justify-items:end">
+            <span class="amount \${tx.type}">\${tx.type === 'income' ? '+' : '-'}\${currency(tx.amount)}</span>
+            <button class="btn-danger" type="button" data-id="\${tx.id}">Delete</button>
+          </div>\`;
+        listEl.appendChild(item);
+      });
+
+      emptyStateEl.style.display = filtered.length ? 'none' : 'block';
+
+      const balance = transactions.reduce((sum, tx) => sum + (tx.type === 'income' ? tx.amount : -tx.amount), 0);
+      balanceEl.textContent = currency(balance);
+      balanceEl.classList.toggle('positive', balance >= 0);
+      balanceEl.classList.toggle('negative', balance < 0);
+
+      const expenseByCategory = transactions
+        .filter((tx) => tx.type === 'expense')
+        .reduce((acc, tx) => {
+          acc[tx.category] = (acc[tx.category] || 0) + tx.amount;
+          return acc;
+        }, {});
+      drawDonut(expenseByCategory);
+    };
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const type = document.getElementById('type').value;
+      const amount = Number(document.getElementById('amount').value);
+      const category = document.getElementById('category').value.trim();
+      const description = document.getElementById('description').value.trim();
+      if (!amount || amount <= 0 || !category || !description) return;
+
+      transactions.unshift({ id: crypto.randomUUID(), type, amount, category, description });
+      save();
+      form.reset();
+      render();
+    });
+
+    listEl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-id]');
+      if (!button) return;
+      const id = button.getAttribute('data-id');
+      transactions = transactions.filter((tx) => tx.id !== id);
+      save();
+      render();
+    });
+
+    filterTypeEl.addEventListener('change', render);
+    filterCategoryEl.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>`;
+
+  return [{ name: 'index.html', content: html }];
+};
 
 export const parseGeneratedFiles = (text: string): ParsedFile[] => {
   const files: ParsedFile[] = [];
@@ -478,8 +754,54 @@ Return only [FILE: ...] output.
 
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
   const category = inferAppCategory(prompt);
+  const isBudgetTracker = isBudgetTrackerPrompt(prompt);
 
   let spec = fallbackSpec(prompt, category);
+  if (isBudgetTracker) {
+    spec = {
+      ...spec,
+      productSummary: 'Personal budget tracker with local persistence and visual spending analytics.',
+      requiredFeatures: [
+        'Add income and expense transactions',
+        'Display running balance with positive/negative color states',
+        'Filter transactions by type and category',
+        'Render animated canvas donut chart for expenses',
+        'Persist and delete transactions using localStorage'
+      ]
+    };
+  }
+  let plan = fallbackPlan(category);
+  if (isBudgetTracker) {
+    plan = {
+      ...plan,
+      appCategory: 'dashboard',
+      templateFamily: 'dashboard/internal tool',
+      capabilities: [
+        'Transaction CRUD',
+        'Running balance calculations',
+        'Interactive filters',
+        'Animated canvas data visualization',
+        'localStorage persistence'
+      ]
+    };
+  }
+
+  if (isBudgetTracker) {
+    const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
+    const issues = validateGeneratedApp(files);
+    return {
+      spec,
+      plan,
+      files,
+      rawOutput: files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n'),
+      validation: {
+        passed: issues.every((i) => i.severity !== 'error'),
+        issues,
+        attemptedRepair: false
+      }
+    };
+  }
+
   try {
     const specRaw = await chatWithGemini([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
     const specJson = extractJsonBlock(specRaw || '');
@@ -490,7 +812,6 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     console.warn('Spec generation fallback triggered:', error);
   }
 
-  let plan = fallbackPlan(category);
   try {
     const planRaw = await chatWithGemini([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
     const planJson = extractJsonBlock(planRaw || '');
