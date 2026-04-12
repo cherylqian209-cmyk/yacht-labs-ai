@@ -85,6 +85,86 @@ const DEVICE_PRESETS = [
   { id: 'responsive', name: 'Responsive', width: '100%', height: '100%', icon: Layout, category: 'Custom' },
 ];
 
+const REQUIRED_BUILD_STAGES = [
+  'Planning',
+  'Architecture',
+  'Design',
+  'Backend',
+  'Database',
+  'API',
+  'Seed Data',
+  'Integration',
+  'QA',
+  'UI Polish',
+  'Finalization'
+] as const;
+
+type BuildStage = typeof REQUIRED_BUILD_STAGES[number];
+
+type JournalEntry = {
+  stage: BuildStage;
+  task: string;
+  decision: string;
+  files: string;
+  status: 'pending' | 'in_progress' | 'complete';
+};
+
+const AGENT_ROSTER = [
+  'Synthesis Agent',
+  'Design Agent',
+  'Frontend Agent',
+  'Backend Agent',
+  'Database Agent',
+  'API Agent',
+  'Seed Data Agent',
+  'QA Agent',
+  'UI Polish Agent',
+];
+
+const STAGE_PROGRESS_SPLITS: { stage: BuildStage; threshold: number }[] = REQUIRED_BUILD_STAGES.map((stage, index) => ({
+  stage,
+  threshold: Math.round(((index + 1) / REQUIRED_BUILD_STAGES.length) * 100),
+}));
+
+const parseBuildJournalEntries = (content: string | undefined): JournalEntry[] => {
+  if (!content) return [];
+  const entries = content
+    .split(/\n(?=#{2,3}\s+)/g)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const headingMatch = block.match(/^#{2,3}\s+(.+)$/m);
+      if (!headingMatch) return null;
+      const rawStage = headingMatch[1].trim();
+      const stage = REQUIRED_BUILD_STAGES.find((candidate) => candidate.toLowerCase() === rawStage.toLowerCase()) as BuildStage | undefined;
+      if (!stage) return null;
+
+      const readField = (label: string) => {
+        const regex = new RegExp(`(?:^|\\n)\\s*[-*]?\\s*\\*?${label}\\*?\\s*:\\s*(.+)`, 'i');
+        const matched = block.match(regex);
+        return matched?.[1]?.trim() || 'Not specified';
+      };
+
+      const statusRaw = readField('Status').toLowerCase();
+      const status: JournalEntry['status'] = statusRaw.includes('complete')
+        ? 'complete'
+        : statusRaw.includes('progress') || statusRaw.includes('active')
+          ? 'in_progress'
+          : 'pending';
+
+      return {
+        stage,
+        task: readField('Task'),
+        decision: readField('Decision'),
+        files: readField('Files'),
+        status
+      };
+    })
+    .filter((entry): entry is JournalEntry => !!entry);
+
+  return entries;
+};
+
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
@@ -142,6 +222,34 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const generatedBrief = lastBuild?.brief || null;
   const generatedFiles = lastBuild?.files || [];
   const lastGeneratedDocId = lastBuild?.docId || null;
+  const generatedFileNames = generatedFiles.map((file: any) => file.name);
+  const buildJournalFile = generatedFiles.find((file: any) => file.name.toLowerCase() === 'build-journal.md');
+  const parsedJournalEntries = parseBuildJournalEntries(buildJournalFile?.content);
+  const currentProgressValue = isGenerating ? generationProgress : (generatedFiles.length ? 100 : 0);
+  const currentStage = STAGE_PROGRESS_SPLITS.find(({ threshold }) => currentProgressValue <= threshold)?.stage || 'Finalization';
+  const activeAgentCount = Math.max(1, Math.ceil((currentProgressValue / 100) * AGENT_ROSTER.length));
+  const activeAgents = AGENT_ROSTER.map((agent, index) => ({
+    agent,
+    status: index < activeAgentCount ? (isGenerating ? 'active' : 'complete') : 'pending',
+    task: index < activeAgentCount
+      ? `Working on ${REQUIRED_BUILD_STAGES[Math.min(index, REQUIRED_BUILD_STAGES.length - 1)]}`
+      : 'Queued',
+    output: index < activeAgentCount ? 'Artifacts generated' : 'Awaiting stage'
+  }));
+  const fallbackJournalEntries: JournalEntry[] = REQUIRED_BUILD_STAGES.map((stage, index) => {
+    const threshold = STAGE_PROGRESS_SPLITS[index]?.threshold ?? 100;
+    let status: JournalEntry['status'] = 'pending';
+    if (currentProgressValue >= threshold) status = 'complete';
+    else if (stage === currentStage) status = 'in_progress';
+    return {
+      stage,
+      task: stage === 'Planning' ? 'Interpreting prompt and acceptance criteria' : `Executing ${stage.toLowerCase()} implementation pass`,
+      decision: stage === 'Design' ? 'Apply premium visual system with contextual placeholders' : 'Follow typed plan and staged orchestration',
+      files: generatedFileNames.slice(0, 4).join(', ') || 'Pending artifact generation',
+      status
+    };
+  });
+  const journalEntries = parsedJournalEntries.length ? parsedJournalEntries : fallbackJournalEntries;
 
   useEffect(() => {
     if (!projectId) return;
@@ -685,8 +793,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           </div>
         </div>
 
-        {/* Right Panel: Output */}
+        {/* Right Panel: Output + Orchestration Shell */}
         <div className="flex-1 bg-[#050505] relative overflow-hidden flex flex-col">
+          <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 overflow-hidden">
           {isGenerating ? (
             <div className="h-full flex flex-col items-center justify-center p-12 space-y-12">
               <div className="relative">
@@ -951,6 +1061,72 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </div>
             </div>
           )}
+            </div>
+            <aside className="hidden xl:flex w-[340px] border-l border-[#222222] bg-[#090909] p-5 overflow-y-auto no-scrollbar flex-col gap-5">
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <p className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555]">Builder Shell</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase text-[#888888]">Current Phase</span>
+                  <span className="text-[10px] font-mono uppercase text-white">{currentStage}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase text-[#888888]">Build Status</span>
+                  <span className="text-[10px] font-mono uppercase text-[#2ECC40]">{Math.round(currentProgressValue)}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[#141414] border border-[#202020] overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#39CCCC] transition-all duration-500" style={{ width: `${currentProgressValue}%` }} />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Active Agents</h3>
+                <div className="space-y-2">
+                  {activeAgents.map((agent) => (
+                    <div key={agent.agent} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b] space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">{agent.agent}</p>
+                        <span className={`text-[8px] font-mono uppercase tracking-widest ${agent.status === 'complete' ? 'text-[#2ECC40]' : agent.status === 'active' ? 'text-[#39CCCC]' : 'text-[#555555]'}`}>
+                          {agent.status === 'active' ? 'Running' : agent.status === 'complete' ? 'Complete' : 'Queued'}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-[#888888]">Task: {agent.task}</p>
+                      <p className="text-[9px] text-[#555555]">Output: {agent.output}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Files Being Generated</h3>
+                <div className="space-y-2 max-h-40 overflow-y-auto no-scrollbar">
+                  {(generatedFileNames.length ? generatedFileNames : ['index.html', 'db/schema.sql', 'api/routes.ts', 'seed/initial-data.json']).map((name) => (
+                    <div key={name} className="text-[10px] font-mono text-[#888888] bg-[#0b0b0b] border border-[#1f1f1f] rounded px-2 py-1.5">
+                      {name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Build Journal</h3>
+                <div className="space-y-2 max-h-[360px] overflow-y-auto no-scrollbar pr-1">
+                  {journalEntries.map((entry) => (
+                    <div key={entry.stage} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b]">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">Stage: {entry.stage}</p>
+                        <span className={`text-[8px] font-mono uppercase tracking-widest ${entry.status === 'complete' ? 'text-[#2ECC40]' : entry.status === 'in_progress' ? 'text-[#39CCCC]' : 'text-[#555555]'}`}>
+                          {entry.status === 'in_progress' ? 'In Progress' : entry.status === 'complete' ? 'Complete' : 'Pending'}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-[#9A9A9A]">Task: {entry.task}</p>
+                      <p className="text-[9px] text-[#7A7A7A] mt-1">Decision: {entry.decision}</p>
+                      <p className="text-[9px] text-[#5A5A5A] mt-1">Files: {entry.files}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
     </div>
