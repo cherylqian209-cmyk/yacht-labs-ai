@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  BrowserRouter as Router, 
-  Routes, 
-  Route, 
-  Navigate, 
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
   useLocation,
+  useNavigate,
   Link
 } from 'react-router-dom';
-import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs } from './firebase';
+import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, getRedirectResult } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import LandingPage from './pages/LandingPage';
 import Studio from './pages/Studio';
@@ -140,6 +141,13 @@ export default function App() {
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
 
   useEffect(() => {
+    // Process any pending redirect sign-in result (popup-blocked fallback).
+    getRedirectResult(auth).catch((err) => {
+      if (err.code !== 'auth/no-current-user') {
+        console.error('Redirect sign-in error:', err);
+      }
+    });
+
     const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       if (!u) {
@@ -228,7 +236,19 @@ export default function App() {
 
 function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
+
+  // After a redirect sign-in, honour the destination that was saved before the redirect.
+  useEffect(() => {
+    if (user) {
+      const redirectTo = sessionStorage.getItem('authRedirectTo');
+      if (redirectTo) {
+        sessionStorage.removeItem('authRedirectTo');
+        navigate(redirectTo, { replace: true });
+      }
+    }
+  }, [user]);
 
   // Track page views
   useEffect(() => {
