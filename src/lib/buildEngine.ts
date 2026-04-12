@@ -57,6 +57,8 @@ export interface BuildValidationIssue {
     | 'missing_app_shell'
     | 'missing_interaction_states'
     | 'placeholder_content'
+    | 'low_content_density'
+    | 'leaked_builder_notes'
     | 'shallow_fullstack'
     | 'deploy_blocker';
   severity: 'error' | 'warning';
@@ -95,7 +97,9 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'unstyled_ui',
   'missing_app_shell',
   'missing_interaction_states',
-  'placeholder_content'
+  'placeholder_content',
+  'low_content_density',
+  'leaked_builder_notes'
 ];
 
 const PREMIUM_BASELINE_STYLES = `
@@ -318,6 +322,18 @@ const DESIGN_SYSTEM_REQUIREMENTS = [
   'Define hover, focus-visible, active, disabled, and loading states for controls.',
   'Style forms, cards, tables, badges, tabs, and alerts as cohesive components with depth and clear hierarchy.',
   'Avoid default-browser visuals and generic template aesthetics.'
+];
+
+const CONTENT_REALISM_REQUIREMENTS = [
+  'Never ship hollow placeholder shells (hero-only cards, empty dashboards, decorative rectangles).',
+  'First render must feel like a real product with structured, visible content above the fold.',
+  'Use realistic seed data matching app type (names, owners, dates, statuses, priorities, tags, progress, metadata).',
+  'Render real modules (metrics, tables, activity, cards, charts/progress, filters/search, quick actions), not blank containers.',
+  'Never render implementation notes, changelogs, markdown, or builder commentary inside the live UI.',
+  'If backend data is unavailable, provide rich local seed data with loading/empty/populated/error states.',
+  'For list-based products, render at least 8 meaningful default items on first load.',
+  'Ensure first viewport contains 3-5 distinct functional sections with strong hierarchy and minimal dead space.',
+  'Project-management defaults should include metrics, 6-8+ projects/tasks, assignees, deadlines, progress, activity, and quick actions.'
 ];
 
 const extractJsonBlock = (text: string): string | null => {
@@ -784,6 +800,11 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     issues.push({ code: 'placeholder_content', severity: 'warning', message: 'Generated app contains placeholder content.' });
   }
 
+  const leakedNotesPattern = /(in this version|added a click event|simulated a backend call|build-journal|implementation notes|changelog|```|^\s*[-*]\s)/im;
+  if (leakedNotesPattern.test(html)) {
+    issues.push({ code: 'leaked_builder_notes', severity: 'warning', message: 'Rendered UI appears to include builder/debug/changelog notes.' });
+  }
+
   const hasShell = /<(header|nav|aside|main)\b/i.test(html);
   if (!hasShell) {
     issues.push({ code: 'missing_app_shell', severity: 'warning', message: 'App lacks a clear shell (header/nav/aside/main).' });
@@ -833,6 +854,17 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
 
   if (!/<html/i.test(html) || !/<body/i.test(html)) {
     issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
+  }
+
+  const functionalSectionCount = (html.match(/<(section|article|table|ul|ol|aside|main)\b/gi) || []).length;
+  const dataItemCount = (html.match(/<(tr|li)\b/gi) || []).length;
+  const moduleHintCount = (html.match(/(kpi|metric|activity|timeline|deadline|assignee|status|priority|notification|chart|progress|filter|search|quick action)/gi) || []).length;
+  if (functionalSectionCount < 3 || (dataItemCount < 8 && moduleHintCount < 8)) {
+    issues.push({
+      code: 'low_content_density',
+      severity: 'warning',
+      message: 'App appears sparse. Expected multiple functional sections and realistic seeded content on first render.'
+    });
   }
 
   if (context.requireFullStack) {
@@ -913,6 +945,8 @@ Output format rules:
 - For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
 - Apply this design system baseline:
 ${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- Enforce these content realism and density gates:
+${CONTENT_REALISM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
 - No explanatory prose, only files.
 `;
 
@@ -934,6 +968,9 @@ Polish requirements:
 - Fix visual imbalance and enforce consistency across all screens.
 - Keep responsive behavior for mobile/tablet/desktop.
 - Keep preview honest about simulated backend capabilities.
+- Increase content density with realistic seeded records/modules where screens feel sparse.
+- Remove hollow placeholder shells and ensure first viewport communicates workflow immediately.
+- Remove implementation/debug/changelog/markdown text from rendered UI.
 - Do not change functionality.
 
 Return only [FILE: ...] sections.
@@ -985,6 +1022,8 @@ Requirements:
 - Improve hierarchy, spacing, typography, card composition, and CTA clarity.
 - Ensure app shell structure is obvious.
 - Ensure form/input/button styles are cohesive and not browser-default.
+- Increase information density with realistic, structured data and functional modules.
+- Remove builder/debug/changelog prose from rendered UI.
 - Keep all existing functionality intact.
 
 Return only [FILE: ...] output.
