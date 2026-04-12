@@ -52,21 +52,23 @@ export default function Hero() {
     if (!inputValue.trim() && !displayText) return;
     
     setIsGenerating(true);
-    
-    // Mock generation process
-    setTimeout(async () => {
-      if (!auth.currentUser) {
-        try {
-          await signInWithPopup(auth, googleProvider);
-          navigate('/studio/build');
-        } catch (error) {
-          console.error("Login failed", error);
-          setIsGenerating(false);
-        }
-      } else {
+
+    if (!auth.currentUser) {
+      // Call signInWithPopup directly in the user gesture handler so browsers
+      // don't treat it as a non-user-initiated popup and close it prematurely.
+      try {
+        await signInWithPopup(auth, googleProvider);
         navigate('/studio/build');
+      } catch (error) {
+        console.error("Login failed", error);
+        setIsGenerating(false);
       }
-    }, 2500);
+    } else {
+      // Already signed in — brief delay for the generation animation.
+      setTimeout(() => {
+        navigate('/studio/build');
+      }, 2500);
+    }
   };
 
   return (
