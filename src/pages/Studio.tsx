@@ -133,8 +133,6 @@ export default function Studio({ profile }: { profile: any }) {
       },
       (error) => {
         console.error('Failed to load projects:', error);
-        setProjects([]);
-        setCurrentProject(null);
         setLoading(false);
         setLoadError('Unable to load projects right now. Please refresh and try again.');
         clearTimeout(loadTimeout);
@@ -699,21 +697,25 @@ export default function Studio({ profile }: { profile: any }) {
         </div>
       </header>
 
-      {loadError ? (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="max-w-xl w-full bg-red-950/20 border border-red-900/40 rounded-2xl p-8 text-center">
-            <AlertCircle size={28} className="text-red-400 mx-auto mb-4" />
-            <h2 className="text-xl font-mono uppercase tracking-wider text-red-300 mb-3">Project Sync Failed</h2>
-            <p className="text-sm text-red-200/80 mb-6">{loadError}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-5 py-3 rounded-lg bg-red-400/20 border border-red-400/30 text-red-100 font-mono text-xs uppercase tracking-widest hover:bg-red-400/30 transition-colors"
-            >
-              Refresh Workspace
-            </button>
+      {loadError && (
+        <div className="mb-8 max-w-3xl bg-amber-950/20 border border-amber-700/40 rounded-2xl p-5">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={20} className="text-amber-300 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="text-sm font-mono uppercase tracking-wider text-amber-200 mb-2">Project Sync Delayed</h2>
+              <p className="text-sm text-amber-100/80 mb-4">{loadError}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-lg bg-amber-400/20 border border-amber-400/30 text-amber-100 font-mono text-[11px] uppercase tracking-widest hover:bg-amber-400/30 transition-colors"
+              >
+                Retry Sync
+              </button>
+            </div>
           </div>
         </div>
-      ) : projects.length === 0 ? (
+      )}
+
+      {projects.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}

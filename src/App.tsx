@@ -141,6 +141,24 @@ export default function App() {
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
   const AUTH_BOOT_TIMEOUT_MS = 8000;
   const PROFILE_BOOT_TIMEOUT_MS = 10000;
+  const PROFILE_CACHE_KEY_PREFIX = 'yl_profile_cache';
+
+  const getCachedProfile = (uid: string) => {
+    try {
+      const raw = localStorage.getItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const setCachedProfile = (uid: string, nextProfile: any) => {
+    try {
+      localStorage.setItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`, JSON.stringify(nextProfile));
+    } catch {
+      // Ignore storage failures.
+    }
+  };
 
   useEffect(() => {
     // Process any pending redirect sign-in result, then subscribe to auth state.
@@ -211,21 +229,25 @@ export default function App() {
     if (user) {
       const profileBootTimeout = setTimeout(() => {
         console.warn('Profile fetch timeout: continuing with onboarding-safe defaults.');
-        setProfile((prev: any) => prev || { onboarded: false });
+        setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
         setLoading(false);
       }, PROFILE_BOOT_TIMEOUT_MS);
 
       const unsubscribeProfile = onSnapshot(
         doc(db, 'users', user.uid),
         (snap) => {
-          setProfile(snap.exists() ? snap.data() : { onboarded: false });
+          const nextProfile = snap.exists() ? snap.data() : { onboarded: false };
+          setProfile(nextProfile);
+          if (snap.exists()) {
+            setCachedProfile(user.uid, nextProfile);
+          }
           setLoading(false);
           clearTimeout(profileBootTimeout);
         },
         (err) => {
           // Firestore error (e.g. permission denied) — still unblock the UI.
           console.error('Profile fetch error:', err);
-          setProfile({ onboarded: false });
+          setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
           setLoading(false);
           clearTimeout(profileBootTimeout);
         }
