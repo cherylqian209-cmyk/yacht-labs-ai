@@ -139,6 +139,8 @@ export default function App() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
+  const AUTH_BOOT_TIMEOUT_MS = 8000;
+  const PROFILE_BOOT_TIMEOUT_MS = 10000;
 
   useEffect(() => {
     // Process any pending redirect sign-in result, then subscribe to auth state.
@@ -150,14 +152,23 @@ export default function App() {
       }
     });
 
+    const authBootTimeout = setTimeout(() => {
+      // Avoid infinite splash-screen if auth bootstrap gets stuck.
+      setLoading(false);
+    }, AUTH_BOOT_TIMEOUT_MS);
+
     const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       if (!u) {
         setProfile(null);
         setLoading(false);
       }
+      clearTimeout(authBootTimeout);
     });
-    return unsubscribeAuth;
+    return () => {
+      clearTimeout(authBootTimeout);
+      unsubscribeAuth();
+    };
   }, []);
 
   // Check for pending surveys (deployments > 24h old)
@@ -198,20 +209,31 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
+      const profileBootTimeout = setTimeout(() => {
+        console.warn('Profile fetch timeout: continuing with onboarding-safe defaults.');
+        setProfile((prev: any) => prev || { onboarded: false });
+        setLoading(false);
+      }, PROFILE_BOOT_TIMEOUT_MS);
+
       const unsubscribeProfile = onSnapshot(
         doc(db, 'users', user.uid),
         (snap) => {
           setProfile(snap.exists() ? snap.data() : { onboarded: false });
           setLoading(false);
+          clearTimeout(profileBootTimeout);
         },
         (err) => {
           // Firestore error (e.g. permission denied) — still unblock the UI.
           console.error('Profile fetch error:', err);
           setProfile({ onboarded: false });
           setLoading(false);
+          clearTimeout(profileBootTimeout);
         }
       );
-      return unsubscribeProfile;
+      return () => {
+        clearTimeout(profileBootTimeout);
+        unsubscribeProfile();
+      };
     }
   }, [user]);
 
