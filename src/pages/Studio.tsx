@@ -65,6 +65,7 @@ export default function Studio({ profile }: { profile: any }) {
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
@@ -90,37 +91,61 @@ export default function Studio({ profile }: { profile: any }) {
   };
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) {
+      setLoading(false);
+      return;
+    }
+
+    const loadTimeout = window.setTimeout(() => {
+      setLoading(false);
+      setLoadError('Project sync took too long. Please refresh or try again in a moment.');
+    }, 12000);
 
     const q = query(
       collection(db, 'projects'),
       where('ownerId', '==', auth.currentUser.uid)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setProjects(p);
-      
-      if (projectId) {
-        const found = p.find(proj => proj.id === projectId);
-        setCurrentProject(found || null);
-      } else if (p.length > 0) {
-        // Auto-select most recent project
-        const sorted = [...p].sort((a: any, b: any) => {
-          const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
-          const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
-          return timeB - timeA;
-        });
-        setSearchParams({ project: sorted[0].id });
-      } else {
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setProjects(p);
+        setLoadError(null);
+        
+        if (projectId) {
+          const found = p.find(proj => proj.id === projectId);
+          setCurrentProject(found || null);
+        } else if (p.length > 0) {
+          // Auto-select most recent project
+          const sorted = [...p].sort((a: any, b: any) => {
+            const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
+            const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
+            return timeB - timeA;
+          });
+          setSearchParams({ project: sorted[0].id });
+        } else {
+          setCurrentProject(null);
+        }
+        
+        setLoading(false);
+        clearTimeout(loadTimeout);
+      },
+      (error) => {
+        console.error('Failed to load projects:', error);
+        setProjects([]);
         setCurrentProject(null);
+        setLoading(false);
+        setLoadError('Unable to load projects right now. Please refresh and try again.');
+        clearTimeout(loadTimeout);
       }
-      
-      setLoading(false);
-    });
+    );
 
-    return unsubscribe;
-  }, [projectId]);
+    return () => {
+      clearTimeout(loadTimeout);
+      unsubscribe();
+    };
+  }, [projectId, setSearchParams]);
 
   useEffect(() => {
     if (searchParams.get('upgrade') === 'true' && !profile?.isPro) {
@@ -674,7 +699,21 @@ export default function Studio({ profile }: { profile: any }) {
         </div>
       </header>
 
-      {projects.length === 0 ? (
+      {loadError ? (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="max-w-xl w-full bg-red-950/20 border border-red-900/40 rounded-2xl p-8 text-center">
+            <AlertCircle size={28} className="text-red-400 mx-auto mb-4" />
+            <h2 className="text-xl font-mono uppercase tracking-wider text-red-300 mb-3">Project Sync Failed</h2>
+            <p className="text-sm text-red-200/80 mb-6">{loadError}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-5 py-3 rounded-lg bg-red-400/20 border border-red-400/30 text-red-100 font-mono text-xs uppercase tracking-widest hover:bg-red-400/30 transition-colors"
+            >
+              Refresh Workspace
+            </button>
+          </div>
+        </div>
+      ) : projects.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
