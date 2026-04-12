@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Anchor, Sparkles, ArrowRight, Rocket, CheckCircle2, LogIn } from 'lucide-react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { auth, db, doc, getDoc, setDoc, serverTimestamp, onAuthStateChanged, signInWithRedirect, googleProvider } from '../firebase';
+import { auth, db, doc, getDoc, setDoc, serverTimestamp, onAuthStateChanged, signInWithPopup, signInWithRedirect, googleProvider } from '../firebase';
 import { toast } from 'sonner';
 
 export default function Success() {
@@ -46,8 +46,12 @@ export default function Success() {
 
   const handleLogin = async () => {
     try {
-      await signInWithRedirect(auth, googleProvider);
+      await signInWithPopup(auth, googleProvider);
     } catch (error: any) {
+      if (error.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
       console.error('Login failed:', error);
       toast.error('Login failed. Please try again.');
     }

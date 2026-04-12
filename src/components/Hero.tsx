@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { auth, googleProvider, signInWithRedirect } from '../firebase';
+import { auth, googleProvider, signInWithPopup, signInWithRedirect } from '../firebase';
 
 const EXAMPLES = [
   "AI resume reviewer",
@@ -55,10 +55,14 @@ export default function Hero() {
 
     if (!auth.currentUser) {
       try {
-        sessionStorage.setItem('authRedirectTo', '/studio/build');
-        await signInWithRedirect(auth, googleProvider);
-        // Page navigates away; nothing below runs until the user returns.
+        await signInWithPopup(auth, googleProvider);
+        navigate('/studio/build');
       } catch (error: any) {
+        if (error.code === 'auth/popup-blocked') {
+          sessionStorage.setItem('authRedirectTo', '/studio/build');
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        }
         console.error("Login failed", error);
         setIsGenerating(false);
       }

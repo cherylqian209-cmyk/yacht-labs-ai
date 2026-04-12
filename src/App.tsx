@@ -141,32 +141,23 @@ export default function App() {
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
 
   useEffect(() => {
-    let unsubscribeAuth: (() => void) | null = null;
-
-    const init = async () => {
-      // Await getRedirectResult BEFORE subscribing to onAuthStateChanged so
-      // the first emission already reflects the post-redirect user state.
-      // Without this, onAuthStateChanged fires with null, renders the landing
-      // page, and the user appears stuck even though sign-in succeeded.
-      try {
-        await getRedirectResult(auth);
-      } catch (err: any) {
-        if (err.code !== 'auth/no-current-user') {
-          console.error('Redirect sign-in error:', err);
-        }
+    // Process any pending redirect sign-in result, then subscribe to auth state.
+    // getRedirectResult resolves quickly when there is no pending result (null),
+    // so this does not meaningfully delay the initial render.
+    getRedirectResult(auth).catch((err: any) => {
+      if (err.code !== 'auth/no-current-user') {
+        console.error('Redirect sign-in error:', err);
       }
+    });
 
-      unsubscribeAuth = onAuthStateChanged(auth, (u) => {
-        setUser(u);
-        if (!u) {
-          setProfile(null);
-          setLoading(false);
-        }
-      });
-    };
-
-    init();
-    return () => { unsubscribeAuth?.(); };
+    const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      if (!u) {
+        setProfile(null);
+        setLoading(false);
+      }
+    });
+    return unsubscribeAuth;
   }, []);
 
   // Check for pending surveys (deployments > 24h old)
@@ -207,14 +198,19 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const unsubscribeProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-        if (snap.exists()) {
-          setProfile(snap.data());
-        } else {
+      const unsubscribeProfile = onSnapshot(
+        doc(db, 'users', user.uid),
+        (snap) => {
+          setProfile(snap.exists() ? snap.data() : { onboarded: false });
+          setLoading(false);
+        },
+        (err) => {
+          // Firestore error (e.g. permission denied) — still unblock the UI.
+          console.error('Profile fetch error:', err);
           setProfile({ onboarded: false });
+          setLoading(false);
         }
-        setLoading(false);
-      });
+      );
       return unsubscribeProfile;
     }
   }, [user]);
