@@ -13,35 +13,58 @@ import { createCheckoutSession } from '../lib/stripe';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
+const OUTPUT_LABELS: Record<string, string> = {
+  app: 'Web App',
+  game: 'Game',
+  simulator: 'Simulator',
+  dashboard: 'Dashboard',
+  creative: 'Creative Tool',
+  experience: 'Experience',
+};
+
 const TEMPLATES = [
   {
-    id: 'ecommerce',
-    title: 'E-commerce Marketplace',
-    description: 'Multi-vendor marketplace with product discovery and checkout.',
-    icon: Box,
-    prompt: 'Design a modern multi-vendor e-commerce marketplace. Key components: Dynamic product catalog with advanced filtering, vendor storefronts, a secure multi-step checkout process, user reviews and ratings, and a seller dashboard for order management. Focus on high conversion and mobile-first responsiveness.'
+    id: 'arcade-game',
+    title: 'Arcade Game',
+    description: 'Playable browser game with score, levels, and game loop.',
+    icon: Play,
+    prompt: 'Build a playable Snake game in a single HTML file. Smooth keyboard controls (WASD or arrow keys), growing snake mechanic, randomly placed food, increasing speed as score rises, high score saved to localStorage, game over screen with restart. Use a retro terminal aesthetic with a CRT glow effect and monospace font.'
   },
   {
-    id: 'dev-tool',
-    title: 'Developer SDK/Tool',
-    description: 'Technical documentation, CLI reference, and integration guides.',
-    icon: Terminal,
-    prompt: 'Create a design brief for a new developer tool/SDK. Include: A landing page highlighting technical benefits, comprehensive API documentation structure, CLI command reference, interactive code playground examples, and a "Getting Started" guide that reduces friction for new developers.'
+    id: 'physics-sim',
+    title: 'Physics Simulator',
+    description: 'Interactive particle physics with real-time controls.',
+    icon: Zap,
+    prompt: 'Build an interactive particle physics simulator. Click to spawn particles with random velocities. Gravity and bounce off walls, particle-to-particle collisions, colorful trails. Control panel to adjust gravity strength, particle count cap, and bounciness. Clear button and live particle counter. Use requestAnimationFrame for smooth 60fps animation.'
   },
   {
-    id: 'fintech',
-    title: 'Fintech Dashboard',
-    description: 'Data-heavy analytics, transaction tracking, and security.',
-    icon: ShieldCheck,
-    prompt: 'Synthesize a fintech dashboard for personal wealth management. Requirements: Real-time transaction tracking, interactive data visualizations for spending habits, multi-account aggregation, security settings (2FA, biometric), and a clean, trustworthy aesthetic using a professional color palette.'
-  },
-  {
-    id: 'social-community',
-    title: 'Community Network',
-    description: 'User-generated content, profiles, and engagement loops.',
+    id: 'budget-tracker',
+    title: 'Budget Tracker',
+    description: 'Personal finance app with live totals and persistence.',
     icon: Layers,
-    prompt: 'Design a niche community social network. Features: Customizable user profiles, threaded discussions, real-time notifications, content discovery feed based on interests, and moderation tools. The UI should encourage engagement and feel welcoming to new members.'
-  }
+    prompt: 'Build a personal budget tracker app. Add income and expense transactions with category and description. Running balance displayed prominently with color (green/red). Filterable transaction list by type and category. Visual spending breakdown using an animated canvas donut chart. All data persisted to localStorage. Delete individual transactions.'
+  },
+  {
+    id: 'creative-canvas',
+    title: 'Creative Canvas',
+    description: 'Generative art tool with mouse interaction and export.',
+    icon: Palette,
+    prompt: 'Build an interactive generative art tool. Mouse movement generates flowing particle trails on a canvas. Adjustable brush size slider, 6 distinct color palette options, speed control. Clear canvas button. Toggle between mouse-follow mode and autonomous animation mode. Save canvas as PNG button using canvas.toDataURL().'
+  },
+  {
+    id: 'pomodoro',
+    title: 'Productivity Timer',
+    description: 'Pomodoro timer with task list and session tracking.',
+    icon: Rocket,
+    prompt: 'Build a Pomodoro timer and task manager. 25/5/15 minute timer modes with an animated SVG progress ring. Audio cue on completion using Web Audio API. Task list with add/complete/delete. Completed session counter persisted to localStorage. Satisfying micro-animations on task completion and timer end. Clean, minimal aesthetic.'
+  },
+  {
+    id: 'quiz',
+    title: 'Interactive Quiz',
+    description: 'Branching quiz with scoring, timer, and results screen.',
+    icon: Sparkles,
+    prompt: 'Build a trivia quiz game with 10 questions and 4 answer choices each. Animated slide transitions between questions. Score tracking with a visual progress bar. 15-second countdown timer per question with a shrinking bar. Detailed results screen with score breakdown and correct/wrong count. Restart button. Bold editorial design with strong typography.'
+  },
 ];
 
 const DEVICE_PRESETS = [
@@ -68,7 +91,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTime, setGenerationTime] = useState(0);
-  const [targetOutput, setTargetOutput] = useState<'deck' | 'landing' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder'>('brand');
+  const [targetOutput, setTargetOutput] = useState<'app' | 'game' | 'simulator' | 'dashboard' | 'creative' | 'experience'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
@@ -338,7 +361,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
         if (designPrompt) {
           // Generate a unique title based on the content
-          let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
+          let generatedTitle = `${OUTPUT_LABELS[targetOutput] ?? targetOutput} Build - ${new Date().toLocaleDateString()}`;
           try {
             const titleResponseText = await chatWithGemini([
               { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do not include quotes or special characters. Prompt: ${prompt.slice(0, 500)}` }
@@ -401,7 +424,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           setActiveFileIndex(0);
 
           toast.success("Synthesis Complete", {
-            description: `Your ${targetOutput} design build has been generated and saved.`,
+            description: `Your ${OUTPUT_LABELS[targetOutput] ?? targetOutput} has been generated and saved.`,
             id: toastId
           });
           
@@ -592,19 +615,19 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'deck', label: 'Investor Deck', icon: FileText },
-                    { id: 'landing', label: 'Landing Page', icon: Layout },
-                    { id: 'brand', label: 'Brand Identity', icon: Palette },
-                    { id: 'bait', label: 'Outreach Bait', icon: Zap },
-                    { id: 'landing_gen', label: 'SaaS Landing', icon: Sparkles, pro: true },
-                    { id: 'scaffolder', label: 'Scaffolder', icon: Box, pro: true },
+                    { id: 'app',        label: 'Web App',       icon: Rocket   },
+                    { id: 'game',       label: 'Game',          icon: Play     },
+                    { id: 'simulator',  label: 'Simulator',     icon: Zap      },
+                    { id: 'dashboard',  label: 'Dashboard',     icon: Layers   },
+                    { id: 'creative',   label: 'Creative Tool', icon: Palette  },
+                    { id: 'experience', label: 'Experience',    icon: Sparkles, pro: true },
                   ].map((opt) => (
-                    <button 
+                    <button
                       key={opt.id}
                       onClick={() => {
                         if (opt.pro && !profile?.isPro) {
-                          toast.error("Advanced Synthesis Required", {
-                            description: "SaaS generators and scaffolders are reserved for Pro Lab members.",
+                          toast.error("Pro Feature", {
+                            description: "Interactive experiences are reserved for Pro Lab members.",
                             action: {
                               label: "Upgrade",
                               onClick: handleUpgrade

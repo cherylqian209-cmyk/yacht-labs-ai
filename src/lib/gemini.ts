@@ -141,66 +141,85 @@ export const chatWithGemini = async (
 };
 
 export const generateDesignPrompt = async (
-  target: 'deck' | 'landing' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder' | 'custom',
+  target: 'app' | 'game' | 'simulator' | 'dashboard' | 'creative' | 'experience' | 'custom',
   context: string,
   files?: { data: string, type: string }[]
 ) => {
   const apiKey = getGeminiKey();
   if (!apiKey) throw new Error("OpenAI API key is missing.");
   const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
-  
-  const targetLabel = 
-    target === 'deck' ? 'investor deck' : 
-    target === 'landing' ? 'landing page' : 
-    target === 'brand' ? 'brand identity' : 
-    target === 'bait' ? 'personalized outreach invite (The Bait)' :
-    target === 'landing_gen' ? 'SaaS Landing Page Structure & Copy' :
-    target === 'scaffolder' ? 'Project Roadmap & Scaffolding' :
-    'Custom Project Brief';
 
-  const specificInstructions = 
-    target === 'landing_gen' ? `
-      Focus on:
-      1. Hero Section (Headline, Subheadline, CTA)
-      2. Problem/Solution Framework
-      3. Feature Breakdown (Benefit-driven)
-      4. Social Proof/Trust Signals
-      5. Pricing Tiers & FAQ
-      6. Conversion-focused Copywriting
-    ` : 
-    target === 'scaffolder' ? `
-      Focus on:
-      1. Project Roadmap (Phases 1-4)
-      2. Recommended Tech Stack (Frontend, Backend, DB, Auth)
-      3. Initial Task List (Backlog)
-      4. Potential Technical Blockers & Solutions
-      5. MVP Scope Definition
-    ` : target === 'custom' ? `
-      Focus on:
-      1. Core Value Proposition
-      2. User Experience Flow
-      3. Technical Architecture
-      4. Visual Language & Branding
-      5. Implementation Roadmap
-    ` : `
-      Include specific instructions for:
-      1. Visual Style & Aesthetic (e.g., Minimalist, Brutalist, Swiss Modern)
-      2. Color Palette (with hex codes if applicable)
-      3. Typography (font pairings and hierarchy)
-      4. Layout & Composition (grid systems, spacing, focal points)
-      5. Key Content Sections & Messaging
-      6. Specific Imagery or Asset requirements
+  const targetLabel =
+    target === 'game'       ? 'browser game' :
+    target === 'simulator'  ? 'interactive simulator or tool' :
+    target === 'dashboard'  ? 'live data dashboard' :
+    target === 'creative'   ? 'creative / generative art tool' :
+    target === 'experience' ? 'immersive interactive experience' :
+    'interactive web app';
+
+  const specificInstructions =
+    target === 'game' ? `
+      Build a fully playable game:
+      1. Real game loop using requestAnimationFrame or setInterval
+      2. Responsive keyboard and/or mouse controls
+      3. Score, lives, or progress tracking displayed on screen
+      4. Win condition and/or game over state with restart
+      5. Increasing difficulty or clear progression
+      6. Sound effects using Web Audio API (encouraged)
+    ` :
+    target === 'simulator' ? `
+      Build a working interactive simulator:
+      1. Real physics or mathematical calculations — not fake animations
+      2. User-adjustable parameters (sliders or inputs) that change the simulation in real time
+      3. Continuous visual output (canvas or animated DOM)
+      4. Clear labels and live readouts showing current values
+      5. Play/pause and reset controls
+    ` :
+    target === 'dashboard' ? `
+      Build a live data dashboard:
+      1. Realistic mock datasets — generate at least 30–50 data points in JS
+      2. At least one chart or graph drawn with canvas or SVG (no external libraries)
+      3. Filterable and/or sortable data table
+      4. KPI cards with meaningful numbers and trend indicators
+      5. Data animates on load and updates on filter change
+    ` :
+    target === 'creative' ? `
+      Build an interactive creative or generative art tool:
+      1. Canvas-based interaction responding to mouse/touch
+      2. User-controllable parameters (color, size, speed, pattern)
+      3. Generative or procedural output that looks different every session
+      4. Minimal controls that don't distract from the canvas
+      5. Save-to-image (canvas.toDataURL) and clear/reset functionality
+    ` :
+    target === 'experience' ? `
+      Build an immersive interactive experience:
+      1. Branching narrative or interactive story with meaningful choices
+      2. Animated transitions between scenes or states
+      3. Progress tracking and state persistence within the session
+      4. Rich visual design with intentional typography and color
+      5. Satisfying ending or outcome screen
+    ` :
+    `
+      Build a fully functional web app:
+      1. Core user workflow that solves a real problem
+      2. Inputs and controls that produce meaningful computed outputs
+      3. Data persistence using localStorage
+      4. Clear feedback states (empty, loading, success, error)
+      5. Polished UX with intentional micro-interactions
     `;
 
   const content: any[] = [
-    { type: 'text', text: `You are a world-class creative director and design engineer. 
-    Your task is to synthesize the provided research and notes into a single, comprehensive "Master Design Prompt" or "Strategic Brief" for a ${targetLabel}.
-    
-    The output should be so detailed that it could be handed to a senior professional or a high-end AI to produce a production-ready result.
-    
-    ${specificInstructions}
-    
-    Context/Notes: ${context}` }
+    { type: 'text', text: `Build a fully interactive, self-contained web application.
+
+App type: ${targetLabel}
+
+Requirements:
+${specificInstructions}
+
+User's idea / description:
+${context}
+
+Output a complete, runnable [FILE: index.html] with all HTML, CSS, and JavaScript inline. No explanations — only the application.` }
   ];
 
   if (files && files.length > 0) {
