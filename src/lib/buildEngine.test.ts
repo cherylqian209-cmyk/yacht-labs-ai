@@ -10,6 +10,7 @@ test('inferAppCategory maps representative prompts', () => {
 });
 
 test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
+  const raw = `[FILE: app.js]\nconsole.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
   const raw = `[FILE: app.js]\n\
 \
 \
@@ -34,12 +35,20 @@ test('validateGeneratedApp detects dead controls and placeholders', () => {
   assert.ok(issues.some((i) => i.code === 'dead_button'));
   assert.ok(issues.some((i) => i.code === 'dead_form'));
   assert.ok(issues.some((i) => i.code === 'placeholder_content'));
+  assert.ok(issues.some((i) => i.code === 'unstyled_ui'));
 });
 
 test('validateGeneratedApp passes on wired interactive app shell', () => {
   const files = [{
     name: 'index.html',
     content: `<!doctype html><html><body>
+      <header class="bg-slate-900 text-white p-4">
+        <nav class="flex items-center justify-between">
+          <h1>Workspace</h1>
+          <a class="hover:text-slate-200 focus-visible:outline" href="#">Settings</a>
+        </nav>
+      </header>
+      <main class="p-6">
       <form id="task-form"><input id="task" /><button type="submit">Add</button></form>
       <button id="clear">Clear</button>
       <ul id="list"></ul>
@@ -53,10 +62,12 @@ test('validateGeneratedApp passes on wired interactive app shell', () => {
         });
         document.getElementById('clear').addEventListener('click', () => list.innerHTML = '');
       </script>
+      </main>
     </body></html>`
   }];
 
   const issues = validateGeneratedApp(files);
   assert.equal(issues.filter((i) => i.severity === 'error').length, 0);
   assert.equal(issues.filter((i) => i.code === 'dead_button' || i.code === 'dead_form').length, 0);
+  assert.equal(issues.filter((i) => i.code === 'unstyled_ui' || i.code === 'missing_interaction_states').length, 0);
 });

@@ -39,6 +39,9 @@ export interface BuildValidationIssue {
     | 'missing_runtime_logic'
     | 'dead_button'
     | 'dead_form'
+    | 'unstyled_ui'
+    | 'missing_app_shell'
+    | 'missing_interaction_states'
     | 'placeholder_content'
     | 'deploy_blocker';
   severity: 'error' | 'warning';
@@ -75,6 +78,15 @@ const BASELINE_QUALITY_DEFAULTS = [
   'No fake backend promises; clearly labeled simulated integrations when needed'
 ];
 
+const DESIGN_SYSTEM_REQUIREMENTS = [
+  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional color system.',
+  'Use Inter or Geist for primary typography with strong heading/body hierarchy.',
+  'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
+  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments.',
+  'Define hover, focus-visible, active, disabled, and loading states for controls.',
+  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components.'
+];
+
 const extractJsonBlock = (text: string): string | null => {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced?.[1]) return fenced[1].trim();
@@ -98,11 +110,13 @@ export const inferAppCategory = (prompt: string): AppCategory => {
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   productSummary: prompt.slice(0, 280),
   targetUsers: ['End users described in the prompt'],
+  requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
   requiredFeatures: ['Core workflow', 'Primary call-to-action', 'Data listing and detail interaction'],
   routes: [
     { path: '/', purpose: 'Primary app experience' },
     { path: '/settings', purpose: 'Preferences and account controls' }
   ],
+  components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
   components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners'],
   actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
   dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
@@ -121,6 +135,7 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   userFlows: ['User completes primary task in under 3 interactions'],
   edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
   templateFamily: TEMPLATE_GUIDANCE[category],
+  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
   qualityDefaults: BASELINE_QUALITY_DEFAULTS
 });
 
@@ -170,6 +185,22 @@ export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[
   const placeholderPattern = /(lorem ipsum|todo|coming soon|placeholder|tbd)/i;
   if (placeholderPattern.test(html)) {
     issues.push({ code: 'placeholder_content', severity: 'warning', message: 'Generated app contains placeholder content.' });
+  }
+
+  const hasShell = /<(header|nav|aside|main)\b/i.test(html);
+  if (!hasShell) {
+    issues.push({ code: 'missing_app_shell', severity: 'warning', message: 'App lacks a clear shell (header/nav/aside/main).' });
+  }
+
+  const hasTailwind = /cdn\.tailwindcss\.com|class=["'][^"']*(bg-|text-|p-\d|m-\d|rounded|shadow|border)/i.test(html);
+  const hasStrongCss = /<style[\s\S]*?(--|:root|\.btn|\.card|font-family)/i.test(html);
+  if (!hasTailwind && !hasStrongCss) {
+    issues.push({ code: 'unstyled_ui', severity: 'warning', message: 'UI appears unstyled or browser-default.' });
+  }
+
+  const hasInteractiveStates = /(hover:|focus:|focus-visible|active:|disabled:|aria-disabled)/i.test(html) || /:hover|:focus|:active|:disabled/.test(html);
+  if (!hasInteractiveStates) {
+    issues.push({ code: 'missing_interaction_states', severity: 'warning', message: 'Interactive state styling not detected.' });
   }
 
   const scriptContent = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join('\n');
@@ -249,10 +280,36 @@ Output format rules:
 - Return files using [FILE: filename] sections.
 - MUST include [FILE: index.html].
 - Build a polished, responsive, functional app. No fake controls.
+- Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
 - Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
 - If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
 - Keep imports internal or CDN-only if absolutely needed.
+- Apply this design system baseline:
+${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- No explanatory prose, only files.
+`;
+
+const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan) => `
+Perform a dedicated UI polish pass on this generated app while preserving functionality.
+
+Current output:\n${output}
+
+Spec:\n${JSON.stringify(spec, null, 2)}
+
+Plan:\n${JSON.stringify(plan, null, 2)}
+
+Polish requirements:
+- Upgrade visuals to cohesive, modern, trustworthy SaaS quality.
+- Remove default browser-looking controls and raw text dumps.
+- Ensure strong spacing, alignment, and section hierarchy.
+- Ensure controls have hover/focus-visible/active/disabled/loading states.
+- Keep responsive behavior for mobile/tablet/desktop.
+- Keep preview honest about simulated backend capabilities.
+
+Return only [FILE: ...] sections.
+`;
+
 - No explanatory prose, only files.
 `;
 
@@ -295,10 +352,24 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
   ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
 
+  const polishedOutput = await chatWithGemini([
+    { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
+  ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
+  if (polishedOutput) {
+    rawOutput = polishedOutput;
+  }
+
   let files = parseGeneratedFiles(rawOutput || '');
   let issues = validateGeneratedApp(files);
   let attemptedRepair = false;
 
+  if (issues.some((i) =>
+    i.severity === 'error' ||
+    i.code === 'dead_button' ||
+    i.code === 'dead_form' ||
+    i.code === 'unstyled_ui' ||
+    i.code === 'missing_interaction_states'
+  )) {
   if (issues.some((i) => i.severity === 'error' || i.code === 'dead_button' || i.code === 'dead_form')) {
     attemptedRepair = true;
     const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');

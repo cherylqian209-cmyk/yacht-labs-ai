@@ -24,3 +24,8 @@
 3. Add static validation for dead buttons/forms, missing runtime logic, placeholders, and malformed index.
 4. Add automated repair pass when validation fails instead of returning first broken draft.
 5. Persist spec/plan/validation metadata with each build for traceability, debugging, and regression tests.
+
+## Follow-up quality gate hardening
+- Added a dedicated UI polish pass after code generation and before validation.
+- Added validation checks for unstyled/browser-default UI, missing app shell, and missing interaction state styling.
+- Elevated design-system requirements directly in generation prompts to target launch-ready SaaS quality by default.
