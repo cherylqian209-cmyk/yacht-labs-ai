@@ -41,6 +41,23 @@ test('validateGeneratedApp detects dead controls and placeholders', () => {
   assert.ok(issues.some((i) => i.code === 'unstyled_ui'));
 });
 
+test('validateGeneratedApp flags leaked builder notes and sparse shells', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main>
+        <h1>Project Management</h1>
+        <p>In this version: - Added a click event listener and simulated a backend call.</p>
+      </main>
+      <script>console.log('ok')</script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'leaked_builder_notes'));
+  assert.ok(issues.some((i) => i.code === 'low_content_density'));
+});
+
 test('validateGeneratedApp flags shallow full-stack output when full-stack is required', () => {
   const files = [{
     name: 'index.html',
