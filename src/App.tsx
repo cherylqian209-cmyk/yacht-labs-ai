@@ -141,21 +141,32 @@ export default function App() {
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
 
   useEffect(() => {
-    // Process any pending redirect sign-in result on page load.
-    getRedirectResult(auth).catch((err) => {
-      if (err.code !== 'auth/no-current-user') {
-        console.error('Redirect sign-in error:', err);
-      }
-    });
+    let unsubscribeAuth: (() => void) | null = null;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      if (!u) {
-        setProfile(null);
-        setLoading(false);
+    const init = async () => {
+      // Await getRedirectResult BEFORE subscribing to onAuthStateChanged so
+      // the first emission already reflects the post-redirect user state.
+      // Without this, onAuthStateChanged fires with null, renders the landing
+      // page, and the user appears stuck even though sign-in succeeded.
+      try {
+        await getRedirectResult(auth);
+      } catch (err: any) {
+        if (err.code !== 'auth/no-current-user') {
+          console.error('Redirect sign-in error:', err);
+        }
       }
-    });
-    return unsubscribeAuth;
+
+      unsubscribeAuth = onAuthStateChanged(auth, (u) => {
+        setUser(u);
+        if (!u) {
+          setProfile(null);
+          setLoading(false);
+        }
+      });
+    };
+
+    init();
+    return () => { unsubscribeAuth?.(); };
   }, []);
 
   // Check for pending surveys (deployments > 24h old)
