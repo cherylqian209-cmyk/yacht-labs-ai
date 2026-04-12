@@ -245,6 +245,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
   const navigate = useNavigate();
   const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
+  const hasOnboardingSessionBypass = sessionStorage.getItem('onboardingComplete') === 'true';
 
   // After a redirect sign-in, honour the destination that was saved before the redirect.
   useEffect(() => {
@@ -288,7 +289,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
           path="/studio/*" 
           element={
             user ? (
-              profile?.onboarded ? (
+              (profile?.onboarded || hasOnboardingSessionBypass) ? (
                 <div className="flex bg-[#050505] min-h-screen">
                   <Sidebar user={user} />
                   <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">
