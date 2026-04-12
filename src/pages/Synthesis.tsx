@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
-import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
+import { chatWithGemini } from '../lib/gemini';
+import { runBuildPipeline } from '../lib/buildEngine';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
@@ -354,8 +355,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     }, 500);
     
     try {
-        // 1. Run AI generation
-        let designPrompt = await generateDesignPrompt(targetOutput, prompt);
+        // 1. Run staged build pipeline
+        const pipeline = await runBuildPipeline(`${prompt}\n\nPreferred output type: ${targetOutput}`);
+        let designPrompt = pipeline.rawOutput;
         
         if (controller.signal.aborted) return;
 
@@ -373,22 +375,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             console.error("Title generation failed:", e);
           }
 
-          // 2. THE "VALIDATION" LAYER (INFERENCE)
+          // 2. Pipeline already includes validation + repair. Keep UI state for continuity.
           setIsValidating(true);
-          const validation = await validateSynthesis(prompt, designPrompt);
-          
           if (controller.signal.aborted) return;
-
-          if (!validation.isValid) {
-            console.log("Sanity check failed, re-synthesizing...", validation.reason);
-            designPrompt = await generateDesignPrompt(targetOutput, prompt + "\n\nCRITICAL FIX: " + (validation.reason || "Ensure the output strictly follows the requested project goals."));
-          }
           setIsValidating(false);
           setGenerationProgress(99); // Final stretch
 
           if (controller.signal.aborted) return;
 
-          const parsed = parseFiles(designPrompt);
+          const parsed = pipeline.files?.length ? pipeline.files : parseFiles(designPrompt);
           
           // 3. Save to Firestore as a new document
           const docRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
@@ -398,7 +393,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             ownerId: auth.currentUser?.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-            folderId: null // Ensure it goes to Uncategorized
+            folderId: null, // Ensure it goes to Uncategorized
+            buildSpec: pipeline.spec,
+            implementationPlan: pipeline.plan,
+            buildValidation: pipeline.validation
           });
 
         setLastBuild({
@@ -429,7 +427,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           });
           
           triggerSyntheticFeedback(projectId);
-          trackEvent('synthesis_complete', { projectId, targetOutput });
+          trackEvent('synthesis_complete', {
+            projectId,
+            targetOutput,
+            validationPassed: pipeline.validation.passed,
+            repairAttempted: pipeline.validation.attemptedRepair,
+            issueCount: pipeline.validation.issues.length
+          });
 
           // Reset form
           setPrompt('');
