@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { auth, googleProvider, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
+import { auth, googleProvider, signInWithRedirect, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store } from 'lucide-react';
@@ -75,17 +75,8 @@ export default function LandingPage() {
   const handleGoogleLogin = async () => {
     setLoginError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithRedirect(auth, googleProvider);
     } catch (error: any) {
-      if (error.code === 'auth/popup-closed-by-user') {
-        console.log('Login popup closed by user');
-        return;
-      }
-      if (error.code === 'auth/popup-blocked') {
-        // Browser blocked the popup — fall back to a full-page redirect.
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
       console.error('Login failed:', error);
       if (error.code === 'auth/unauthorized-domain') {
         setLoginError('Domain not authorized. Please add yacht-labs.com to "Authorized domains" in Firebase Console > Authentication > Settings.');
