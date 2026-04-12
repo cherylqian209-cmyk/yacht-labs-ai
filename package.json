@@ -10,7 +10,6 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "check:conflicts": "node scripts/check-merge-conflicts.mjs",
     "test": "tsx --test src/lib/buildEngine.test.ts"
   },
   "dependencies": {
