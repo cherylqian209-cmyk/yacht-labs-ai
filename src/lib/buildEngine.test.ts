@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inferAppCategory, parseGeneratedFiles, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, parseGeneratedFiles, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
@@ -11,10 +11,6 @@ test('inferAppCategory maps representative prompts', () => {
 
 test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
   const raw = `[FILE: app.js]\nconsole.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
-  const raw = `[FILE: app.js]\n\
-\
-\
-console.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
   const files = parseGeneratedFiles(raw);
   assert.equal(files[0].name.toLowerCase(), 'index.html');
   assert.equal(files.length, 2);
@@ -70,4 +66,15 @@ test('validateGeneratedApp passes on wired interactive app shell', () => {
   assert.equal(issues.filter((i) => i.severity === 'error').length, 0);
   assert.equal(issues.filter((i) => i.code === 'dead_button' || i.code === 'dead_form').length, 0);
   assert.equal(issues.filter((i) => i.code === 'unstyled_ui' || i.code === 'missing_interaction_states').length, 0);
+});
+
+test('enforcePremiumBuildBaseline upgrades raw html with premium shell/styles', () => {
+  const files = enforcePremiumBuildBaseline([
+    { name: 'index.html', content: `<h1>Demo</h1><button id="a">Go</button><script>document.getElementById('a')</script>` }
+  ], 'Premium Demo');
+
+  const html = files[0].content;
+  assert.ok(/yacht-premium-baseline/.test(html));
+  assert.ok(/yl-shell-header/.test(html));
+  assert.ok(/fonts\.googleapis\.com/.test(html));
 });

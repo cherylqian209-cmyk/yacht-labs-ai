@@ -29,3 +29,7 @@
 - Added a dedicated UI polish pass after code generation and before validation.
 - Added validation checks for unstyled/browser-default UI, missing app shell, and missing interaction state styling.
 - Elevated design-system requirements directly in generation prompts to target launch-ready SaaS quality by default.
+
+## Operational reliability updates
+- Updated build command to invoke merge-conflict scanning directly (`node scripts/check-merge-conflicts.mjs`) before Vite build.
+- This avoids deployment failures caused by missing npm script indirection in some CI/Vercel contexts.

@@ -60,6 +60,96 @@ export interface BuildPipelineResult {
   };
 }
 
+const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
+  'unstyled_ui',
+  'missing_app_shell',
+  'missing_interaction_states',
+  'placeholder_content'
+];
+
+const PREMIUM_BASELINE_STYLES = `
+<style id="yacht-premium-baseline">
+  :root {
+    --yl-bg: #f6f8fb;
+    --yl-surface: #ffffff;
+    --yl-text: #0f172a;
+    --yl-muted: #5b6475;
+    --yl-border: #e2e8f0;
+    --yl-primary: #2563eb;
+    --yl-primary-strong: #1d4ed8;
+    --yl-danger: #dc2626;
+    --yl-radius: 14px;
+    --yl-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, #eaf1ff 0%, transparent 50%), var(--yl-bg);
+    color: var(--yl-text);
+    line-height: 1.5;
+  }
+  .yl-shell-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--yl-border);
+    background: rgba(255,255,255,0.9);
+    backdrop-filter: blur(8px);
+  }
+  .yl-shell-main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  .yl-surface {
+    background: var(--yl-surface);
+    border: 1px solid var(--yl-border);
+    border-radius: var(--yl-radius);
+    box-shadow: var(--yl-shadow);
+    padding: 20px;
+  }
+  button, [type="button"], [type="submit"], [type="reset"] {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--yl-primary);
+    color: #fff;
+    font-weight: 600;
+    padding: 10px 14px;
+    transition: all .18s ease;
+    cursor: pointer;
+  }
+  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); }
+  button:focus-visible, [type="button"]:focus-visible, [type="submit"]:focus-visible, [type="reset"]:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+  }
+  button:disabled, [type="button"]:disabled, [type="submit"]:disabled, [type="reset"]:disabled { opacity: .45; cursor: not-allowed; }
+  input, select, textarea {
+    border: 1px solid var(--yl-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--yl-text);
+    padding: 10px 12px;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #bfdbfe;
+    border-color: #60a5fa;
+  }
+  a { color: var(--yl-primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .yl-muted { color: var(--yl-muted); }
+  @media (max-width: 768px) {
+    .yl-shell-main { padding: 16px; }
+    .yl-shell-header { padding: 12px 16px; }
+  }
+</style>
+`;
+
 const TEMPLATE_GUIDANCE: Record<AppCategory, string> = {
   saas: 'SaaS product with onboarding, pricing CTA, account settings, and value-first dashboard.',
   dashboard: 'Internal tool/dashboard with filters, sortable table, KPI cards, meaningful states, and clear workflows.',
@@ -111,13 +201,11 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   productSummary: prompt.slice(0, 280),
   targetUsers: ['End users described in the prompt'],
   requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
-  requiredFeatures: ['Core workflow', 'Primary call-to-action', 'Data listing and detail interaction'],
   routes: [
     { path: '/', purpose: 'Primary app experience' },
     { path: '/settings', purpose: 'Preferences and account controls' }
   ],
   components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
-  components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners'],
   actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
   dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
   frontendState: ['Active route', 'Form values', 'Loading and error flags', 'Current filters'],
@@ -136,7 +224,6 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
   templateFamily: TEMPLATE_GUIDANCE[category],
   qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
-  qualityDefaults: BASELINE_QUALITY_DEFAULTS
 });
 
 export const parseGeneratedFiles = (text: string): ParsedFile[] => {
@@ -163,6 +250,53 @@ export const parseGeneratedFiles = (text: string): ParsedFile[] => {
 
   return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
 };
+
+const ensurePremiumBaseline = (html: string, appTitle: string): string => {
+  let output = html.trim();
+  if (!output) return output;
+
+  if (!/<html/i.test(output)) {
+    output = `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${appTitle}</title></head><body>${output}</body></html>`;
+  }
+
+  if (!/fonts\.googleapis\.com.*Inter|fonts\.googleapis\.com.*Geist/i.test(output)) {
+    output = output.replace(/<head([^>]*)>/i, `<head$1><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`);
+  }
+
+  if (!/yacht-premium-baseline/.test(output)) {
+    output = output.replace(/<\/head>/i, `${PREMIUM_BASELINE_STYLES}</head>`);
+  }
+
+  const bodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (!bodyMatch) return output;
+
+  const bodyContent = bodyMatch[1];
+  if (!/<(header|nav|aside|main)\b/i.test(bodyContent)) {
+    const wrapped = `
+      <header class="yl-shell-header">
+        <strong>${appTitle}</strong>
+        <span class="yl-muted">Generated by Yacht Labs</span>
+      </header>
+      <main class="yl-shell-main">
+        <section class="yl-surface">
+          ${bodyContent}
+        </section>
+      </main>
+    `;
+    output = output.replace(bodyMatch[0], `<body>${wrapped}</body>`);
+  }
+
+  return output;
+};
+
+export const enforcePremiumBuildBaseline = (files: ParsedFile[], appTitle: string): ParsedFile[] =>
+  files.map((file) => {
+    if (file.name.toLowerCase() !== 'index.html') return file;
+    return {
+      ...file,
+      content: ensurePremiumBaseline(file.content, appTitle)
+    };
+  });
 
 export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
@@ -310,9 +444,6 @@ Polish requirements:
 Return only [FILE: ...] sections.
 `;
 
-- No explanatory prose, only files.
-`;
-
 const buildRepairPrompt = (output: string, issues: BuildValidationIssue[]) => `
 Repair this generated web app output.
 
@@ -321,6 +452,28 @@ Current output:\n${output}
 Detected issues:\n${issues.map((i) => `- [${i.severity}] ${i.code}: ${i.message}`).join('\n')}
 
 Return corrected files in [FILE: ...] format. Keep same product intent and improve UX polish.
+`;
+
+const buildRefinementPrompt = (output: string, issues: BuildValidationIssue[], spec: AppSpec) => `
+Perform a second dedicated visual refinement pass for this app preview.
+
+Current output:
+${output}
+
+Quality issues to fix:
+${issues.map((i) => `- ${i.code}: ${i.message}`).join('\n')}
+
+Product summary:
+${spec.productSummary}
+
+Requirements:
+- Make the preview look production-ready, premium, and coherent.
+- Improve hierarchy, spacing, typography, card composition, and CTA clarity.
+- Ensure app shell structure is obvious.
+- Ensure form/input/button styles are cohesive and not browser-default.
+- Keep all existing functionality intact.
+
+Return only [FILE: ...] output.
 `;
 
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
@@ -359,9 +512,21 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     rawOutput = polishedOutput;
   }
 
-  let files = parseGeneratedFiles(rawOutput || '');
+  let files = enforcePremiumBuildBaseline(parseGeneratedFiles(rawOutput || ''), plan.templateFamily || 'Yacht Labs App');
   let issues = validateGeneratedApp(files);
   let attemptedRepair = false;
+
+  const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
+  if (uiIssues.length > 0) {
+    const refined = await chatWithGemini([
+      { role: 'user', content: buildRefinementPrompt(rawOutput || '', uiIssues, spec) }
+    ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
+    if (refined) {
+      rawOutput = refined;
+      files = enforcePremiumBuildBaseline(parseGeneratedFiles(refined), plan.templateFamily || 'Yacht Labs App');
+      issues = validateGeneratedApp(files);
+    }
+  }
 
   if (issues.some((i) =>
     i.severity === 'error' ||
@@ -370,12 +535,11 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.code === 'unstyled_ui' ||
     i.code === 'missing_interaction_states'
   )) {
-  if (issues.some((i) => i.severity === 'error' || i.code === 'dead_button' || i.code === 'dead_form')) {
     attemptedRepair = true;
     const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
-      files = parseGeneratedFiles(repaired);
+      files = enforcePremiumBuildBaseline(parseGeneratedFiles(repaired), plan.templateFamily || 'Yacht Labs App');
       issues = validateGeneratedApp(files);
     }
   }
