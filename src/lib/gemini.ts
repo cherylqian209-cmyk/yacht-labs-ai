@@ -4,9 +4,11 @@ const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY = 1000; // 1 second
 
 export const getGeminiKey = () => {
-  const key = (window as any).process?.env?.OPENAI_API_KEY || (window as any).process?.env?.API_KEY || process.env.OPENAI_API_KEY;
+  // process.env.OPENAI_API_KEY is replaced at build time by Vite (see vite.config.ts define block).
+  // Make sure OPENAI_API_KEY is set in your Vercel project environment variables.
+  const key = process.env.OPENAI_API_KEY;
   if (!key) {
-    console.warn("OpenAI API key is missing from environment variables.");
+    console.warn("OpenAI API key is missing. Add OPENAI_API_KEY to your Vercel environment variables.");
   }
   return key;
 };
