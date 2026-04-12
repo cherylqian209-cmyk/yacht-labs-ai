@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { enforcePremiumBuildBaseline, inferAppCategory, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+
+test('inferAppCategory maps representative prompts', () => {
+  assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
+  assert.equal(inferAppCategory('Create a social app with feed and groups'), 'social');
+  assert.equal(inferAppCategory('Make a playable arcade game'), 'game');
+  assert.equal(inferAppCategory('Need a SaaS billing workspace for teams'), 'saas');
+});
+
+test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
+  const raw = `[FILE: app.js]\nconsole.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
+  const files = parseGeneratedFiles(raw);
+  assert.equal(files[0].name.toLowerCase(), 'index.html');
+  assert.equal(files.length, 2);
+});
+
+test('validateGeneratedApp detects dead controls and placeholders', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+    <button id="noop">Run</button>
+    <form id="f"><input /></form>
+    <p>Coming soon</p>
+    <script>console.log('loaded')</script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'dead_button'));
+  assert.ok(issues.some((i) => i.code === 'dead_form'));
+  assert.ok(issues.some((i) => i.code === 'placeholder_content'));
+  assert.ok(issues.some((i) => i.code === 'unstyled_ui'));
+});
+
+test('validateGeneratedApp passes on wired interactive app shell', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <header class="bg-slate-900 text-white p-4">
+        <nav class="flex items-center justify-between">
+          <h1>Workspace</h1>
+          <a class="hover:text-slate-200 focus-visible:outline" href="#">Settings</a>
+        </nav>
+      </header>
+      <main class="p-6">
+      <form id="task-form"><input id="task" /><button type="submit">Add</button></form>
+      <button id="clear">Clear</button>
+      <ul id="list"></ul>
+      <script>
+        const list = document.getElementById('list');
+        document.getElementById('task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const li = document.createElement('li');
+          li.textContent = document.getElementById('task').value || 'task';
+          list.appendChild(li);
+        });
+        document.getElementById('clear').addEventListener('click', () => list.innerHTML = '');
+      </script>
+      </main>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.equal(issues.filter((i) => i.severity === 'error').length, 0);
+  assert.equal(issues.filter((i) => i.code === 'dead_button' || i.code === 'dead_form').length, 0);
+  assert.equal(issues.filter((i) => i.code === 'unstyled_ui' || i.code === 'missing_interaction_states').length, 0);
+});
+
+test('enforcePremiumBuildBaseline upgrades raw html with premium shell/styles', () => {
+  const files = enforcePremiumBuildBaseline([
+    { name: 'index.html', content: `<h1>Demo</h1><button id="a">Go</button><script>document.getElementById('a')</script>` }
+  ], 'Premium Demo');
+
+  const html = files[0].content;
+  assert.ok(/yacht-premium-baseline/.test(html));
+  assert.ok(/yl-shell-header/.test(html));
+  assert.ok(/fonts\.googleapis\.com/.test(html));
+});
+
+test('runBuildPipeline uses deterministic premium template for budget tracker prompts', async () => {
+  const result = await runBuildPipeline('Build a personal budget tracker app with income/expense transactions and localStorage.');
+  const html = result.files.find((file) => file.name.toLowerCase() === 'index.html')?.content || '';
+
+  assert.ok(/Personal Budget Tracker/.test(html));
+  assert.ok(/localStorage/.test(html));
+  assert.ok(/canvas/i.test(html));
+  assert.ok(/transactionForm/.test(html));
+  assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);
+});
