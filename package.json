@@ -6,11 +6,10 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "node scripts/check-merge-conflicts.mjs && vite build",
+    "build": "npm run check:conflicts && vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "check:conflicts": "node scripts/check-merge-conflicts.mjs",
     "test": "tsx --test src/lib/buildEngine.test.ts"
   },
   "dependencies": {
