@@ -165,15 +165,15 @@ export default function LandingPage() {
           <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
         <div className="flex items-center gap-6">
-          <a href="/marketplace" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
+          <Link to="/marketplace" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
             Marketplace
-          </a>
-          <a href="/blog" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
+          </Link>
+          <Link to="/blog" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
             Blog
-          </a>
-          <a href="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
+          </Link>
+          <Link to="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
             Docs
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -489,7 +489,7 @@ export default function LandingPage() {
 
           {/* Featured Post */}
           <div className="mb-8">
-            <a href="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
+            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
               <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
               <img 
                 src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1200&h=600" 
@@ -514,13 +514,13 @@ export default function LandingPage() {
                   Read Case Study <ArrowRight size={16} />
                 </div>
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* Blog Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
             {/* Post 2 */}
-            <a href="/blog/idea-to-product-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/idea-to-product-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -547,10 +547,10 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
 
             {/* Post 3 */}
-            <a href="/blog/validate-startup-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/validate-startup-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -577,10 +577,10 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
 
             {/* Post 4 */}
-            <a href="/blog/why-builders-never-ship" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/why-builders-never-ship" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -607,7 +607,7 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* CTA Footer */}
@@ -633,11 +633,11 @@ export default function LandingPage() {
       <footer className="p-12 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-center gap-8">
         <span className="font-mono text-sm opacity-30 uppercase tracking-widest">© 2026 Yacht Labs / Creative Intelligence</span>
         <div className="flex gap-8">
-          <a href="/marketplace" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Marketplace</a>
-          <a href="/blog" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Blog</a>
-          <a href="/docs" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Docs</a>
-          <a href="/terms" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Terms</a>
-          <a href="/privacy" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Privacy</a>
+          <Link to="/marketplace" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Marketplace</Link>
+          <Link to="/blog" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Blog</Link>
+          <Link to="/docs" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Docs</Link>
+          <Link to="/terms" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Terms</Link>
+          <Link to="/privacy" className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 hover:text-zinc-300 transition-colors">Privacy</Link>
         </div>
       </footer>
     </div>
