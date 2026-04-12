@@ -41,6 +41,15 @@ test('validateGeneratedApp detects dead controls and placeholders', () => {
   assert.ok(issues.some((i) => i.code === 'unstyled_ui'));
 });
 
+test('validateGeneratedApp flags shallow full-stack output when full-stack is required', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body><main><h1>App</h1><button id="b">Go</button><script>document.getElementById('b').addEventListener('click',()=>{})</script></main></body></html>`
+  }];
+  const issues = validateGeneratedApp(files, { requireFullStack: true });
+  assert.ok(issues.some((i) => i.code === 'shallow_fullstack'));
+});
+
 test('validateGeneratedApp passes on wired interactive app shell', () => {
   const files = [{
     name: 'index.html',

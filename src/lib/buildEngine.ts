@@ -38,6 +38,8 @@ export interface ImplementationPlan {
   templateFamily: string;
   qualityDefaults: string[];
   executionSteps: Array<{ step: string; owner: 'design' | 'frontend' | 'backend' | 'database' | 'api'; deliverable: string }>;
+  subagents: Array<{ agent: string; mission: string; outputs: string[] }>;
+  stackRecommendation: string[];
 }
 
 export interface ParsedFile {
@@ -55,6 +57,7 @@ export interface BuildValidationIssue {
     | 'missing_app_shell'
     | 'missing_interaction_states'
     | 'placeholder_content'
+    | 'shallow_fullstack'
     | 'deploy_blocker';
   severity: 'error' | 'warning';
   message: string;
@@ -85,6 +88,9 @@ const isBudgetTrackerPrompt = (prompt: string): boolean => {
   return /(budget|expense|income|transaction)/.test(p) && /(tracker|balance|finance|spending)/.test(p);
 };
 
+const shouldRequireFullStack = (prompt: string): boolean =>
+  /(saas|dashboard|marketplace|community|social|platform|portal|admin|crm|internal tool|multi-?screen|full-?stack)/i.test(prompt);
+
 const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'unstyled_ui',
   'missing_app_shell',
@@ -95,24 +101,26 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
 const PREMIUM_BASELINE_STYLES = `
 <style id="yacht-premium-baseline">
   :root {
-    --yl-bg: #f6f8fb;
+    --yl-bg: #f4f5f8;
     --yl-surface: #ffffff;
-    --yl-text: #0f172a;
-    --yl-muted: #5b6475;
-    --yl-border: #e2e8f0;
-    --yl-primary: #2563eb;
-    --yl-primary-strong: #1d4ed8;
+    --yl-surface-muted: #f8fafc;
+    --yl-text: #111827;
+    --yl-muted: #6b7280;
+    --yl-border: #e5e7eb;
+    --yl-primary: #4f46e5;
+    --yl-primary-strong: #4338ca;
+    --yl-primary-soft: #eef2ff;
     --yl-danger: #dc2626;
-    --yl-radius: 14px;
-    --yl-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    --yl-radius: 16px;
+    --yl-shadow: 0 16px 40px rgba(17, 24, 39, 0.08);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: radial-gradient(1200px 600px at 10% -10%, #eaf1ff 0%, transparent 50%), var(--yl-bg);
+    font-family: "Inter", "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 8% -10%, #ede9fe 0%, transparent 45%), var(--yl-bg);
     color: var(--yl-text);
-    line-height: 1.5;
+    line-height: 1.65;
   }
   .yl-shell-header {
     position: sticky;
@@ -123,54 +131,75 @@ const PREMIUM_BASELINE_STYLES = `
     justify-content: space-between;
     padding: 16px 24px;
     border-bottom: 1px solid var(--yl-border);
-    background: rgba(255,255,255,0.9);
-    backdrop-filter: blur(8px);
+    background: rgba(255,255,255,0.84);
+    backdrop-filter: blur(10px);
   }
   .yl-shell-main {
-    max-width: 1120px;
+    max-width: 1160px;
     margin: 0 auto;
-    padding: 24px;
+    padding: 32px 24px 56px;
   }
   .yl-surface {
     background: var(--yl-surface);
     border: 1px solid var(--yl-border);
     border-radius: var(--yl-radius);
     box-shadow: var(--yl-shadow);
-    padding: 20px;
+    padding: 24px;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+    color: #0b1020;
+    margin: 0 0 12px;
+    line-height: 1.2;
+  }
+  h1 { font-size: clamp(2rem, 4vw, 3.6rem); font-weight: 700; }
+  h2 { font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 650; }
+  h3 { font-size: 1.125rem; font-weight: 600; }
+  p { margin: 0 0 12px; color: #374151; }
+  .yl-label {
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--yl-muted);
+    font-weight: 600;
   }
   button, [type="button"], [type="submit"], [type="reset"] {
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--yl-primary);
     color: #fff;
     font-weight: 600;
-    padding: 10px 14px;
-    transition: all .18s ease;
+    padding: 10px 16px;
+    transition: all .2s ease;
     cursor: pointer;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, .22);
   }
-  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); }
+  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); transform: translateY(-1px); }
+  button:active, [type="button"]:active, [type="submit"]:active, [type="reset"]:active { transform: translateY(0); }
   button:focus-visible, [type="button"]:focus-visible, [type="submit"]:focus-visible, [type="reset"]:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid #a5b4fc;
     outline-offset: 2px;
   }
   button:disabled, [type="button"]:disabled, [type="submit"]:disabled, [type="reset"]:disabled { opacity: .45; cursor: not-allowed; }
   input, select, textarea {
     border: 1px solid var(--yl-border);
-    border-radius: 10px;
-    background: #fff;
+    border-radius: 12px;
+    background: var(--yl-surface-muted);
     color: var(--yl-text);
     padding: 10px 12px;
   }
   input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 2px solid #bfdbfe;
-    border-color: #60a5fa;
+    outline: 2px solid #c7d2fe;
+    border-color: #818cf8;
   }
-  a { color: var(--yl-primary); text-decoration: none; }
+  a { color: #4338ca; text-decoration: none; }
   a:hover { text-decoration: underline; }
   .yl-muted { color: var(--yl-muted); }
+  .yl-grid { display: grid; gap: 16px; }
   @media (max-width: 768px) {
     .yl-shell-main { padding: 16px; }
     .yl-shell-header { padding: 12px 16px; }
+    .yl-surface { padding: 18px; }
   }
 </style>
 `;
@@ -281,12 +310,14 @@ const BASELINE_QUALITY_DEFAULTS = [
 ];
 
 const DESIGN_SYSTEM_REQUIREMENTS = [
-  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional color system.',
-  'Use Inter or Geist for primary typography with strong heading/body hierarchy.',
+  'Use a modern 2025 SaaS/editorial hybrid aesthetic (Linear/Vercel/Notion/Stripe quality bar).',
+  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional, restrained color system.',
+  'Use Inter or Geist for primary typography with explicit hero/title/body/label hierarchy.',
   'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
-  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments.',
+  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments with generous section padding.',
   'Define hover, focus-visible, active, disabled, and loading states for controls.',
-  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components.'
+  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components with depth and clear hierarchy.',
+  'Avoid default-browser visuals and generic template aesthetics.'
 ];
 
 const extractJsonBlock = (text: string): string | null => {
@@ -358,7 +389,18 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
     { step: 'Define schema + persistence strategy', owner: 'database', deliverable: 'Entity schema and migration notes' },
     { step: 'Implement service logic and validation', owner: 'backend', deliverable: 'Backend endpoints or local fallback service' },
     { step: 'Document and validate API contracts', owner: 'api', deliverable: 'Endpoint contract with request/response examples' }
-  ]
+  ],
+  subagents: [
+    { agent: 'Synthesis Agent', mission: 'Finalize implementation blueprint and constraints', outputs: ['App concept', 'Workflow map', 'Risk log'] },
+    { agent: 'UX/UI Design Agent', mission: 'Define visual system and interaction hierarchy', outputs: ['Design direction', 'Component standards'] },
+    { agent: 'Frontend Agent', mission: 'Implement screens and stateful UI', outputs: ['Responsive views', 'State/error/loading handling'] },
+    { agent: 'Backend Agent', mission: 'Implement business logic modules', outputs: ['Services', 'Validation', 'State transitions'] },
+    { agent: 'Database Agent', mission: 'Define schema and constraints', outputs: ['Entity schema', 'Relationships', 'Defaults'] },
+    { agent: 'API Agent', mission: 'Implement typed endpoints', outputs: ['Route handlers', 'Request/response contracts'] },
+    { agent: 'Seed Data Agent', mission: 'Provide realistic initial dataset', outputs: ['Seed records', 'Edge-case fixtures'] },
+    { agent: 'QA and Repair Agent', mission: 'Run integration checks and repair defects', outputs: ['Issue report', 'Applied fixes'] }
+  ],
+  stackRecommendation: ['TypeScript web frontend', 'Node-compatible API handlers', 'SQL-style relational schema + seed data']
 });
 
 const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
@@ -719,7 +761,7 @@ export const enforcePremiumBuildBaseline = (files: ParsedFile[], appTitle: strin
     };
   });
 
-export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[] => {
+export const validateGeneratedApp = (files: ParsedFile[], context: { requireFullStack?: boolean } = {}): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
   const indexFile = files.find((f) => f.name.toLowerCase() === 'index.html');
 
@@ -793,6 +835,19 @@ export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[
     issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
   }
 
+  if (context.requireFullStack) {
+    const hasBackendArtifact = files.some((file) =>
+      /api|server|backend|schema|db|database|seed/i.test(file.name) || /\.(sql|prisma)$/i.test(file.name)
+    );
+    if (files.length < 3 || !hasBackendArtifact) {
+      issues.push({
+        code: 'shallow_fullstack',
+        severity: 'warning',
+        message: 'Build appears frontend-only. Expected backend/API/schema/seed artifacts for this prompt.'
+      });
+    }
+  }
+
   return issues;
 };
 
@@ -818,13 +873,14 @@ Requirements:
 
 const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
 Given this app specification, output STRICT JSON implementation plan with keys:
-appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps.
+appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps, subagents, stackRecommendation.
 
 Category: ${category}
 Spec:\n${JSON.stringify(spec, null, 2)}
 
 Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
 executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
+subagents must include: Synthesis Agent, UX/UI Design Agent, Frontend Agent, Backend Agent, Database Agent, API Agent, Seed Data Agent, QA and Repair Agent.
 `;
 
 const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
@@ -842,8 +898,10 @@ Do not invent scope that conflicts with the blueprint.
 Output format rules:
 - Return files using [FILE: filename] sections.
 - MUST include [FILE: index.html].
+- Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
+- Design direction: minimal but intentional, spacious typography and layout, subtle depth, premium startup-grade visual language.
 - Must include static-hosting-safe client routing:
   - resolve unknown paths and "/index.html" to "/"
   - use client-side navigation interception for internal routes
@@ -852,6 +910,7 @@ Output format rules:
 - If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
 - Keep imports internal or CDN-only if absolutely needed.
+- For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
 - Apply this design system baseline:
 ${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
 - No explanatory prose, only files.
@@ -867,12 +926,34 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 Plan:\n${JSON.stringify(plan, null, 2)}
 
 Polish requirements:
-- Upgrade visuals to cohesive, modern, trustworthy SaaS quality.
-- Remove default browser-looking controls and raw text dumps.
-- Ensure strong spacing, alignment, and section hierarchy.
-- Ensure controls have hover/focus-visible/active/disabled/loading states.
+- Refine spacing and layout balance across all sections.
+- Improve typography hierarchy (hero, section titles, body, labels) and readable line-height.
+- Adjust colors to a cohesive, restrained premium palette.
+- Upgrade buttons, cards, forms, and navigation with subtle depth and intentional states.
+- Add subtle shadows/borders/layering to avoid flat visual treatment.
+- Fix visual imbalance and enforce consistency across all screens.
 - Keep responsive behavior for mobile/tablet/desktop.
 - Keep preview honest about simulated backend capabilities.
+- Do not change functionality.
+
+Return only [FILE: ...] sections.
+`;
+
+const buildVisualSystemPrompt = (output: string) => `
+Apply a visual-system-only polish pass to this generated app while preserving exact behavior.
+
+Current output:
+${output}
+
+Design directives:
+- UI must feel like a modern premium SaaS/editorial hybrid.
+- No generic stock photos or external placeholder images.
+- Add reusable abstract visuals using CSS gradients and/or inline SVG patterns.
+- Every major section should include a cohesive visual element embedded in cards/hero/feature blocks.
+- Visuals must match palette, radius, spacing, and component language.
+- Keep visuals calm and supportive (not noisy or overpowering).
+- Upgrade spacing, hierarchy, component depth, and consistency.
+- Do not alter app logic, data flow, event handlers, or routing behavior.
 
 Return only [FILE: ...] sections.
 `;
@@ -990,8 +1071,16 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     rawOutput = polishedOutput;
   }
 
+  const visualSystemOutput = await chatWithGemini([
+    { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
+  ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
+  if (visualSystemOutput) {
+    rawOutput = visualSystemOutput;
+  }
+
+  const requireFullStack = shouldRequireFullStack(prompt);
   let files = enforcePremiumBuildBaseline(parseGeneratedFiles(rawOutput || ''), plan.templateFamily || 'Yacht Labs App');
-  let issues = validateGeneratedApp(files);
+  let issues = validateGeneratedApp(files, { requireFullStack });
   let attemptedRepair = false;
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
@@ -1002,7 +1091,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     if (refined) {
       rawOutput = refined;
       files = enforcePremiumBuildBaseline(parseGeneratedFiles(refined), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files);
+      issues = validateGeneratedApp(files, { requireFullStack });
     }
   }
 
@@ -1018,7 +1107,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     if (repaired) {
       rawOutput = repaired;
       files = enforcePremiumBuildBaseline(parseGeneratedFiles(repaired), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files);
+      issues = validateGeneratedApp(files, { requireFullStack });
     }
   }
 
