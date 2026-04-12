@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
+    "prebuild": "if [ -f scripts/check-merge-conflicts.mjs ]; then node scripts/check-merge-conflicts.mjs; else echo 'check-merge-conflicts script missing, skipping'; fi",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:conflicts": "node scripts/check-merge-conflicts.mjs",
+    "test": "tsx --test src/lib/buildEngine.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

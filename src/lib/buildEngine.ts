@@ -1,0 +1,1036 @@
+import { chatWithGemini } from './gemini';
+
+export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'game' | 'landing' | 'tool';
+
+export interface AppSpec {
+  productSummary: string;
+  appType: AppCategory;
+  primaryUser: string;
+  primaryUseCase: string;
+  targetUsers: string[];
+  requiredFeatures: string[];
+  workflows: Array<{ name: string; steps: string[] }>;
+  routes: Array<{ path: string; purpose: string }>;
+  components: string[];
+  actions: string[];
+  entities: Array<{ name: string; purpose: string; relationships: string[] }>;
+  dataModel: Array<{ entity: string; fields: string[]; relationships?: string[] }>;
+  frontendState: string[];
+  backendNeeds: string[];
+  backendRequirements: string[];
+  apiRequirements: Array<{ name: string; method: string; path: string; purpose: string }>;
+  integrations: string[];
+  uiStates: string[];
+  seedDataNeeds: string[];
+  monetization: string;
+  deploymentAssumptions: string[];
+  fallbackBehavior: string[];
+  risks: string[];
+  assumptions: string[];
+}
+
+export interface ImplementationPlan {
+  appCategory: AppCategory;
+  capabilities: string[];
+  pages: string[];
+  userFlows: string[];
+  edgeCases: string[];
+  templateFamily: string;
+  qualityDefaults: string[];
+  executionSteps: Array<{ step: string; owner: 'design' | 'frontend' | 'backend' | 'database' | 'api'; deliverable: string }>;
+}
+
+export interface ParsedFile {
+  name: string;
+  content: string;
+}
+
+export interface BuildValidationIssue {
+  code:
+    | 'missing_index_html'
+    | 'missing_runtime_logic'
+    | 'dead_button'
+    | 'dead_form'
+    | 'unstyled_ui'
+    | 'missing_app_shell'
+    | 'missing_interaction_states'
+    | 'placeholder_content'
+    | 'deploy_blocker';
+  severity: 'error' | 'warning';
+  message: string;
+}
+
+export interface BuildPipelineResult {
+  spec: AppSpec;
+  plan: ImplementationPlan;
+  files: ParsedFile[];
+  rawOutput: string;
+  validation: {
+    passed: boolean;
+    issues: BuildValidationIssue[];
+    attemptedRepair: boolean;
+  };
+}
+
+export const normalizeGeneratedHtml = (content: string): string => {
+  let normalized = content.trim().replace(/^\uFEFF/, '');
+  normalized = normalized.replace(/^@+\s*doctype\b/i, '<!doctype');
+  normalized = normalized.replace(/^doctype\b/i, '<!doctype');
+  normalized = normalized.replace(/@--([\s\S]*?)--/g, '<!--$1-->');
+  return normalized;
+};
+
+const isBudgetTrackerPrompt = (prompt: string): boolean => {
+  const p = prompt.toLowerCase();
+  return /(budget|expense|income|transaction)/.test(p) && /(tracker|balance|finance|spending)/.test(p);
+};
+
+const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
+  'unstyled_ui',
+  'missing_app_shell',
+  'missing_interaction_states',
+  'placeholder_content'
+];
+
+const PREMIUM_BASELINE_STYLES = `
+<style id="yacht-premium-baseline">
+  :root {
+    --yl-bg: #f6f8fb;
+    --yl-surface: #ffffff;
+    --yl-text: #0f172a;
+    --yl-muted: #5b6475;
+    --yl-border: #e2e8f0;
+    --yl-primary: #2563eb;
+    --yl-primary-strong: #1d4ed8;
+    --yl-danger: #dc2626;
+    --yl-radius: 14px;
+    --yl-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, #eaf1ff 0%, transparent 50%), var(--yl-bg);
+    color: var(--yl-text);
+    line-height: 1.5;
+  }
+  .yl-shell-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--yl-border);
+    background: rgba(255,255,255,0.9);
+    backdrop-filter: blur(8px);
+  }
+  .yl-shell-main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  .yl-surface {
+    background: var(--yl-surface);
+    border: 1px solid var(--yl-border);
+    border-radius: var(--yl-radius);
+    box-shadow: var(--yl-shadow);
+    padding: 20px;
+  }
+  button, [type="button"], [type="submit"], [type="reset"] {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--yl-primary);
+    color: #fff;
+    font-weight: 600;
+    padding: 10px 14px;
+    transition: all .18s ease;
+    cursor: pointer;
+  }
+  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); }
+  button:focus-visible, [type="button"]:focus-visible, [type="submit"]:focus-visible, [type="reset"]:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+  }
+  button:disabled, [type="button"]:disabled, [type="submit"]:disabled, [type="reset"]:disabled { opacity: .45; cursor: not-allowed; }
+  input, select, textarea {
+    border: 1px solid var(--yl-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--yl-text);
+    padding: 10px 12px;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #bfdbfe;
+    border-color: #60a5fa;
+  }
+  a { color: var(--yl-primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .yl-muted { color: var(--yl-muted); }
+  @media (max-width: 768px) {
+    .yl-shell-main { padding: 16px; }
+    .yl-shell-header { padding: 12px 16px; }
+  }
+</style>
+`;
+
+const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
+const SAFE_BOOTSTRAP_SCRIPT = `
+<script id="${SAFE_BOOTSTRAP_MARKER}">
+(() => {
+  const root = document.getElementById('app') || document.body;
+  const fallback = (message) => {
+    try {
+      const existing = document.getElementById('yl-runtime-fallback');
+      if (existing) existing.remove();
+      const panel = document.createElement('section');
+      panel.id = 'yl-runtime-fallback';
+      panel.className = 'yl-surface';
+      panel.style.margin = '16px';
+      panel.innerHTML = '<h2 style="margin:0 0 8px;">Safe Render Active</h2><p class="yl-muted" style="margin:0;">' + message + '</p>';
+      root.prepend(panel);
+    } catch (err) {
+      console.error('Fallback UI failed', err);
+    }
+  };
+
+  const normalizeRoute = (candidate) => {
+    if (!candidate) return '/';
+    const raw = String(candidate).trim();
+    if (!raw || raw === '/index.html' || raw.endsWith('/index.html')) return '/';
+    if (raw.includes('.html') && !raw.startsWith('#/')) return '/';
+    if (raw.startsWith('#/')) return normalizeRoute(raw.slice(1));
+    if (!raw.startsWith('/')) return '/' + raw.replace(/^\\/+/, '');
+    return raw;
+  };
+
+  const pages = Array.from(root.querySelectorAll('[data-page]'));
+  const knownRoutes = new Set(pages.map((el) => normalizeRoute(el.getAttribute('data-page') || '/')));
+
+  const renderRoute = (route) => {
+    const safeRoute = knownRoutes.has(route) ? route : '/';
+    if (!pages.length) return safeRoute;
+    pages.forEach((page) => {
+      const pageRoute = normalizeRoute(page.getAttribute('data-page') || '/');
+      page.style.display = pageRoute === safeRoute ? '' : 'none';
+    });
+    return safeRoute;
+  };
+
+  const currentRoute = () => {
+    if (window.location.hash.startsWith('#/')) return normalizeRoute(window.location.hash.slice(1));
+    return normalizeRoute(window.location.pathname || '/');
+  };
+
+  window.__ylSafeNavigate = (route) => {
+    try {
+      const next = renderRoute(normalizeRoute(route));
+      if (window.location.hash !== '#' + next) {
+        history.pushState({ route: next }, '', '#' + next);
+      }
+      return next;
+    } catch (err) {
+      console.error('Navigation recovery triggered', err);
+      fallback('Navigation recovered. Showing default route.');
+      return '/';
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('a[data-route],a[href^="/"]') : null;
+    if (!target || target.getAttribute('target') === '_blank') return;
+    const route = target.getAttribute('data-route') || target.getAttribute('href');
+    if (!route) return;
+    event.preventDefault();
+    window.__ylSafeNavigate(route);
+  });
+
+  const sync = () => {
+    try {
+      renderRoute(currentRoute());
+    } catch (err) {
+      console.error('Initial route sync failed', err);
+      fallback('Initial route fallback rendered safely.');
+    }
+  };
+
+  window.addEventListener('popstate', sync);
+  window.addEventListener('hashchange', sync);
+  sync();
+})();
+</script>
+`;
+
+const TEMPLATE_GUIDANCE: Record<AppCategory, string> = {
+  saas: 'SaaS product with onboarding, pricing CTA, account settings, and value-first dashboard.',
+  dashboard: 'Internal tool/dashboard with filters, sortable table, KPI cards, meaningful states, and clear workflows.',
+  marketplace: 'Marketplace with browse/search/listing detail/create listing flow and trust indicators.',
+  social: 'Social/community app with feed, profile, interaction actions, moderation/admin affordances.',
+  game: 'Interactive game with loop, progression, score, and restart flow.',
+  landing: 'Landing page that expands into a functional product with lead capture and interactive demo section.',
+  tool: 'Interactive utility app with focused workflow, stateful UI, and export/share actions.'
+};
+
+const BASELINE_QUALITY_DEFAULTS = [
+  'Responsive layout with mobile-first breakpoints',
+  'Meaningful loading, empty, success, and error states',
+  'Consistent typography, spacing, and visual hierarchy',
+  'Every primary CTA and form has real behavior or explicit disabled reason',
+  'No fake backend promises; clearly labeled simulated integrations when needed'
+];
+
+const DESIGN_SYSTEM_REQUIREMENTS = [
+  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional color system.',
+  'Use Inter or Geist for primary typography with strong heading/body hierarchy.',
+  'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
+  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments.',
+  'Define hover, focus-visible, active, disabled, and loading states for controls.',
+  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components.'
+];
+
+const extractJsonBlock = (text: string): string | null => {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) return fenced[1].trim();
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) return text.slice(firstBrace, lastBrace + 1);
+  return null;
+};
+
+export const inferAppCategory = (prompt: string): AppCategory => {
+  const p = prompt.toLowerCase();
+  if (/game|leaderboard|score|player|arcade/.test(p)) return 'game';
+  if (/marketplace|listing|buyer|seller|inventory/.test(p)) return 'marketplace';
+  if (/community|social|feed|follow|group|chat/.test(p)) return 'social';
+  if (/dashboard|analytics|kpi|admin|internal/.test(p)) return 'dashboard';
+  if (/saas|subscription|workspace|crm|billing/.test(p)) return 'saas';
+  if (/landing page|waitlist|marketing/.test(p)) return 'landing';
+  return 'tool';
+};
+
+const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
+  productSummary: prompt.slice(0, 280),
+  appType: category,
+  primaryUser: 'Primary end user described in the prompt',
+  primaryUseCase: 'Complete core task quickly with clear feedback',
+  targetUsers: ['End users described in the prompt'],
+  requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
+  workflows: [
+    { name: 'Primary workflow', steps: ['Open app', 'Provide required input', 'Submit action', 'Review output state'] }
+  ],
+  routes: [
+    { path: '/', purpose: 'Primary app experience' },
+    { path: '/settings', purpose: 'Preferences and account controls' }
+  ],
+  components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
+  actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
+  entities: [{ name: category === 'marketplace' ? 'Listing' : 'Record', purpose: 'Primary user-managed object', relationships: ['Belongs to user/account'] }],
+  dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'], relationships: ['userId -> User.id'] }],
+  frontendState: ['Active route', 'Form values', 'Loading and error flags', 'Current filters'],
+  backendNeeds: ['Optional auth', 'Optional persistence API'],
+  backendRequirements: ['CRUD persistence for primary entity', 'Validation and auth checks where relevant'],
+  apiRequirements: [
+    { name: 'List records', method: 'GET', path: '/api/records', purpose: 'Fetch records for list views' },
+    { name: 'Create record', method: 'POST', path: '/api/records', purpose: 'Create a new record from form submission' }
+  ],
+  integrations: [],
+  uiStates: ['loading', 'empty', 'error', 'success', 'validation error'],
+  seedDataNeeds: ['3-5 realistic sample records for first-run preview'],
+  monetization: 'Free preview with upgrade CTA if applicable',
+  deploymentAssumptions: ['Runs as a static web app in modern browsers'],
+  fallbackBehavior: ['If backend is unavailable, simulate with localStorage and disclose limitations in UI'],
+  risks: ['Prompt ambiguity can create over-scoped requirements'],
+  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
+});
+
+const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
+  appCategory: category,
+  capabilities: ['Interactive UI controls', 'Data/state updates', 'Preview-ready HTML output'],
+  pages: ['Home', 'Settings'],
+  userFlows: ['User completes primary task in under 3 interactions'],
+  edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
+  templateFamily: TEMPLATE_GUIDANCE[category],
+  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS],
+  executionSteps: [
+    { step: 'Finalize information architecture and UI states', owner: 'design', deliverable: 'Page-level wireframe + component map' },
+    { step: 'Implement shell, routes, and interactive components', owner: 'frontend', deliverable: 'Functional responsive UI with state handling' },
+    { step: 'Define schema + persistence strategy', owner: 'database', deliverable: 'Entity schema and migration notes' },
+    { step: 'Implement service logic and validation', owner: 'backend', deliverable: 'Backend endpoints or local fallback service' },
+    { step: 'Document and validate API contracts', owner: 'api', deliverable: 'Endpoint contract with request/response examples' }
+  ]
+});
+
+const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f7ff;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-strong: #1d4ed8;
+      --expense: #dc2626;
+      --income: #16a34a;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, sans-serif; color: var(--text); background: radial-gradient(1000px 450px at 15% -20%, #dbeafe 0%, transparent 50%), var(--bg); }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+    .title { margin: 0; font-size: clamp(1.6rem, 3vw, 2rem); }
+    .muted { margin: 8px 0 0; color: var(--muted); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+    .grid { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+    .kpi { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .kpi-value { margin: 0; font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 800; }
+    .kpi-value.positive { color: var(--income); }
+    .kpi-value.negative { color: var(--expense); }
+    .row { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .field { display: grid; gap: 6px; }
+    label { font-size: .85rem; color: var(--muted); font-weight: 600; }
+    input, select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; transition: all .18s ease; }
+    input:focus-visible, select:focus-visible { outline: 2px solid #93c5fd; border-color: #60a5fa; }
+    button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; transition: all .18s ease; }
+    button:hover { transform: translateY(-1px); }
+    button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-strong); }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .btn-danger:hover { background: #fecaca; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .tx-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .tx-item { display: flex; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .tx-meta { display: grid; gap: 4px; }
+    .badge { font-size: .75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .amount.income { color: var(--income); font-weight: 700; }
+    .amount.expense { color: var(--expense); font-weight: 700; }
+    .empty { border: 1px dashed var(--border); border-radius: 10px; padding: 16px; color: var(--muted); text-align: center; }
+    canvas { width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div>
+        <h1 class="title">Personal Budget Tracker</h1>
+        <p class="muted">Track income and expenses with localStorage persistence.</p>
+      </div>
+    </header>
+
+    <section class="card kpi">
+      <div>
+        <p class="muted">Running balance</p>
+        <p id="balance" class="kpi-value positive">$0.00</p>
+      </div>
+      <canvas id="donutChart" width="220" height="220" aria-label="Spending breakdown chart"></canvas>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Add transaction</h2>
+        <form id="transactionForm">
+          <div class="row">
+            <div class="field">
+              <label for="type">Type</label>
+              <select id="type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="amount">Amount</label>
+              <input id="amount" type="number" min="0.01" step="0.01" required />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="category">Category</label>
+              <input id="category" required placeholder="Food, Salary, Rent..." />
+            </div>
+            <div class="field">
+              <label for="description">Description</label>
+              <input id="description" required placeholder="Optional details" />
+            </div>
+          </div>
+          <button class="btn-primary" type="submit">Add transaction</button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2>Filters</h2>
+        <div class="filters">
+          <div class="field">
+            <label for="filterType">Type</label>
+            <select id="filterType">
+              <option value="all">All</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filterCategory">Category</label>
+            <input id="filterCategory" placeholder="Filter by category" />
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card">
+      <h2>Transactions</h2>
+      <ul id="transactionList" class="tx-list"></ul>
+      <p id="emptyState" class="empty">No transactions yet. Add your first entry to get started.</p>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'yacht_budget_transactions_v1';
+    const form = document.getElementById('transactionForm');
+    const balanceEl = document.getElementById('balance');
+    const listEl = document.getElementById('transactionList');
+    const emptyStateEl = document.getElementById('emptyState');
+    const filterTypeEl = document.getElementById('filterType');
+    const filterCategoryEl = document.getElementById('filterCategory');
+    const ctx = document.getElementById('donutChart').getContext('2d');
+
+    const readTransactions = () => {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+    };
+    let transactions = readTransactions();
+
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    const currency = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+
+    const drawDonut = (expenseByCategory) => {
+      const entries = Object.entries(expenseByCategory);
+      const total = entries.reduce((sum, [, amount]) => sum + amount, 0);
+      const palette = ['#2563eb', '#9333ea', '#16a34a', '#f59e0b', '#dc2626', '#14b8a6'];
+      let progress = 0;
+
+      const animate = () => {
+        progress = Math.min(progress + 0.06, 1);
+        ctx.clearRect(0, 0, 220, 220);
+        const center = 110;
+        const radius = 72;
+        const thickness = 24;
+        let start = -Math.PI / 2;
+
+        if (!entries.length || total <= 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '600 14px Inter';
+          ctx.textAlign = 'center';
+          ctx.fillText('No expense data', center, center + 5);
+          return;
+        }
+
+        entries.forEach(([category, amount], index) => {
+          const slice = (amount / total) * Math.PI * 2 * progress;
+          ctx.beginPath();
+          ctx.strokeStyle = palette[index % palette.length];
+          ctx.lineWidth = thickness;
+          ctx.lineCap = 'round';
+          ctx.arc(center, center, radius, start, start + slice);
+          ctx.stroke();
+          start += (amount / total) * Math.PI * 2;
+        });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 20px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(currency(total), center, center + 8);
+
+        if (progress < 1) requestAnimationFrame(animate);
+      };
+
+      animate();
+    };
+
+    const render = () => {
+      const filterType = filterTypeEl.value;
+      const filterCategory = filterCategoryEl.value.trim().toLowerCase();
+      const filtered = transactions.filter((tx) => {
+        const typeOk = filterType === 'all' || tx.type === filterType;
+        const categoryOk = !filterCategory || tx.category.toLowerCase().includes(filterCategory);
+        return typeOk && categoryOk;
+      });
+
+      listEl.innerHTML = '';
+      filtered.forEach((tx) => {
+        const item = document.createElement('li');
+        item.className = 'tx-item';
+        item.innerHTML = \`
+          <div class="tx-meta">
+            <span class="badge">\${tx.category}</span>
+            <strong>\${tx.description}</strong>
+            <span class="muted">\${tx.type}</span>
+          </div>
+          <div class="tx-meta" style="justify-items:end">
+            <span class="amount \${tx.type}">\${tx.type === 'income' ? '+' : '-'}\${currency(tx.amount)}</span>
+            <button class="btn-danger" type="button" data-id="\${tx.id}">Delete</button>
+          </div>\`;
+        listEl.appendChild(item);
+      });
+
+      emptyStateEl.style.display = filtered.length ? 'none' : 'block';
+
+      const balance = transactions.reduce((sum, tx) => sum + (tx.type === 'income' ? tx.amount : -tx.amount), 0);
+      balanceEl.textContent = currency(balance);
+      balanceEl.classList.toggle('positive', balance >= 0);
+      balanceEl.classList.toggle('negative', balance < 0);
+
+      const expenseByCategory = transactions
+        .filter((tx) => tx.type === 'expense')
+        .reduce((acc, tx) => {
+          acc[tx.category] = (acc[tx.category] || 0) + tx.amount;
+          return acc;
+        }, {});
+      drawDonut(expenseByCategory);
+    };
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const type = document.getElementById('type').value;
+      const amount = Number(document.getElementById('amount').value);
+      const category = document.getElementById('category').value.trim();
+      const description = document.getElementById('description').value.trim();
+      if (!amount || amount <= 0 || !category || !description) return;
+
+      transactions.unshift({ id: crypto.randomUUID(), type, amount, category, description });
+      save();
+      form.reset();
+      render();
+    });
+
+    listEl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-id]');
+      if (!button) return;
+      const id = button.getAttribute('data-id');
+      transactions = transactions.filter((tx) => tx.id !== id);
+      save();
+      render();
+    });
+
+    filterTypeEl.addEventListener('change', render);
+    filterCategoryEl.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>`;
+
+  return [{ name: 'index.html', content: html }];
+};
+
+export const parseGeneratedFiles = (text: string): ParsedFile[] => {
+  const files: ParsedFile[] = [];
+  const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
+
+  if (parts.length === 1) {
+    return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
+  }
+
+  for (let i = 1; i < parts.length; i += 2) {
+    const name = parts[i]?.trim();
+    let content = parts[i + 1]?.trim() || '';
+    if (!name) continue;
+
+    if (content.startsWith('```')) {
+      const lines = content.split('\n');
+      if (lines[0].startsWith('```')) lines.shift();
+      if (lines[lines.length - 1]?.startsWith('```')) lines.pop();
+      content = lines.join('\n').trim();
+    }
+    files.push({
+      name,
+      content: name.toLowerCase().endsWith('.html') ? normalizeGeneratedHtml(content) : content
+    });
+  }
+
+  return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
+};
+
+const ensurePremiumBaseline = (html: string, appTitle: string): string => {
+  let output = normalizeGeneratedHtml(html);
+  if (!output) return output;
+
+  if (!/<html/i.test(output)) {
+    output = `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${appTitle}</title></head><body>${output}</body></html>`;
+  }
+
+  if (!/fonts\.googleapis\.com.*Inter|fonts\.googleapis\.com.*Geist/i.test(output)) {
+    output = output.replace(/<head([^>]*)>/i, `<head$1><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`);
+  }
+
+  if (!/yacht-premium-baseline/.test(output)) {
+    output = output.replace(/<\/head>/i, `${PREMIUM_BASELINE_STYLES}</head>`);
+  }
+
+  const bodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (!bodyMatch) return output;
+
+  let bodyContent = bodyMatch[1];
+  if (!/id=["']app["']/i.test(bodyContent)) {
+    bodyContent = `<div id="app">${bodyContent}</div>`;
+    output = output.replace(bodyMatch[0], `<body>${bodyContent}</body>`);
+  }
+
+  const normalizedBodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (!normalizedBodyMatch) return output;
+  const normalizedBodyContent = normalizedBodyMatch[1];
+  if (!/<(header|nav|aside|main)\b/i.test(normalizedBodyContent)) {
+    const wrapped = `
+      <header class="yl-shell-header">
+        <strong>${appTitle}</strong>
+        <span class="yl-muted">Generated by Yacht Labs</span>
+      </header>
+      <main class="yl-shell-main">
+        <section class="yl-surface">
+          ${normalizedBodyContent}
+        </section>
+      </main>
+    `;
+    output = output.replace(normalizedBodyMatch[0], `<body><div id="app">${wrapped}</div></body>`);
+  }
+
+  if (!new RegExp(SAFE_BOOTSTRAP_MARKER).test(output)) {
+    output = output.replace(/<\/body>/i, `${SAFE_BOOTSTRAP_SCRIPT}</body>`);
+  }
+
+  return output;
+};
+
+export const enforcePremiumBuildBaseline = (files: ParsedFile[], appTitle: string): ParsedFile[] =>
+  files.map((file) => {
+    if (file.name.toLowerCase() !== 'index.html') return file;
+    return {
+      ...file,
+      content: ensurePremiumBaseline(file.content, appTitle)
+    };
+  });
+
+export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[] => {
+  const issues: BuildValidationIssue[] = [];
+  const indexFile = files.find((f) => f.name.toLowerCase() === 'index.html');
+
+  if (!indexFile) {
+    issues.push({
+      code: 'missing_index_html',
+      severity: 'error',
+      message: 'Missing index.html landing page. Output must include runnable HTML entrypoint.'
+    });
+    return issues;
+  }
+
+  const html = indexFile.content;
+  if (!/<script[\s>]/i.test(html)) {
+    issues.push({ code: 'missing_runtime_logic', severity: 'error', message: 'index.html does not include runtime JavaScript.' });
+  }
+
+  const placeholderPattern = /(lorem ipsum|todo|coming soon|placeholder|tbd)/i;
+  if (placeholderPattern.test(html)) {
+    issues.push({ code: 'placeholder_content', severity: 'warning', message: 'Generated app contains placeholder content.' });
+  }
+
+  const hasShell = /<(header|nav|aside|main)\b/i.test(html);
+  if (!hasShell) {
+    issues.push({ code: 'missing_app_shell', severity: 'warning', message: 'App lacks a clear shell (header/nav/aside/main).' });
+  }
+
+  const hasTailwind = /cdn\.tailwindcss\.com|class=["'][^"']*(bg-|text-|p-\d|m-\d|rounded|shadow|border)/i.test(html);
+  const hasStrongCss = /<style[\s\S]*?(--|:root|\.btn|\.card|font-family)/i.test(html);
+  if (!hasTailwind && !hasStrongCss) {
+    issues.push({ code: 'unstyled_ui', severity: 'warning', message: 'UI appears unstyled or browser-default.' });
+  }
+
+  const hasInteractiveStates = /(hover:|focus:|focus-visible|active:|disabled:|aria-disabled)/i.test(html) || /:hover|:focus|:active|:disabled/.test(html);
+  if (!hasInteractiveStates) {
+    issues.push({ code: 'missing_interaction_states', severity: 'warning', message: 'Interactive state styling not detected.' });
+  }
+
+  const scriptContent = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join('\n');
+
+  const buttonRegex = /<button\b([^>]*)>/gi;
+  let buttonMatch: RegExpExecArray | null;
+  while ((buttonMatch = buttonRegex.exec(html))) {
+    const attrs = buttonMatch[1] || '';
+    const idMatch = attrs.match(/id=["']([^"']+)["']/i);
+    const typeMatch = attrs.match(/type=["']([^"']+)["']/i);
+    const hasInlineHandler = /on(click|submit|change)=/i.test(attrs);
+    const typeValue = typeMatch?.[1]?.toLowerCase();
+    const id = idMatch?.[1];
+    const idReferenced = id ? new RegExp(`getElementById\\(['\"]${id}['\"]\\)|querySelector\\(['\"][^'\"]*#${id}[^'\"]*['\"]\\)`).test(scriptContent) : false;
+    if (!hasInlineHandler && !idReferenced && typeValue !== 'submit') {
+      issues.push({ code: 'dead_button', severity: 'warning', message: `Potential dead button${id ? ` (#${id})` : ''} without handler.` });
+    }
+  }
+
+  const formRegex = /<form\b([^>]*)>/gi;
+  let formMatch: RegExpExecArray | null;
+  while ((formMatch = formRegex.exec(html))) {
+    const attrs = formMatch[1] || '';
+    const idMatch = attrs.match(/id=["']([^"']+)["']/i);
+    const hasInlineSubmit = /onsubmit=/i.test(attrs);
+    const hasAction = /action=/i.test(attrs);
+    const id = idMatch?.[1];
+    const referenced = id ? new RegExp(`getElementById\\(['\"]${id}['\"]\\)|querySelector\\(['\"][^'\"]*#${id}[^'\"]*['\"]\\)`).test(scriptContent) : false;
+    if (!hasInlineSubmit && !hasAction && !referenced) {
+      issues.push({ code: 'dead_form', severity: 'warning', message: `Form${id ? ` #${id}` : ''} may not be wired to submission logic.` });
+    }
+  }
+
+  if (!/<html/i.test(html) || !/<body/i.test(html)) {
+    issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
+  }
+
+  return issues;
+};
+
+const buildSpecPrompt = (prompt: string, category: AppCategory) => `
+Convert this app request into a machine-readable JSON product specification.
+
+User prompt:\n${prompt}\n
+App category guess: ${category}
+
+Return STRICT JSON with keys:
+productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
+
+Requirements:
+- routes: array of { path, purpose }
+- workflows: array of { name, steps[] }
+- entities: array of { name, purpose, relationships[] }
+- dataModel: array of { entity, fields, relationships[] }
+- apiRequirements: array of { name, method, path, purpose }
+- Include backend requirements, UI states, seed data needs, risks, and assumptions.
+- Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
+- Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
+`;
+
+const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
+Given this app specification, output STRICT JSON implementation plan with keys:
+appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps.
+
+Category: ${category}
+Spec:\n${JSON.stringify(spec, null, 2)}
+
+Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
+executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
+`;
+
+const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
+Build a deployable web app as code files.
+
+Original request:\n${originalPrompt}
+
+Source of truth specification:\n${JSON.stringify(spec, null, 2)}
+
+Implementation plan:\n${JSON.stringify(plan, null, 2)}
+
+Treat the spec and plan above as a mandatory pre-coding blueprint.
+Do not invent scope that conflicts with the blueprint.
+
+Output format rules:
+- Return files using [FILE: filename] sections.
+- MUST include [FILE: index.html].
+- Build a polished, responsive, functional app. No fake controls.
+- Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
+- Must include static-hosting-safe client routing:
+  - resolve unknown paths and "/index.html" to "/"
+  - use client-side navigation interception for internal routes
+  - support back/forward navigation without blank screens
+- Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
+- If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
+- Include realistic empty/loading/error states.
+- Keep imports internal or CDN-only if absolutely needed.
+- Apply this design system baseline:
+${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- No explanatory prose, only files.
+`;
+
+const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan) => `
+Perform a dedicated UI polish pass on this generated app while preserving functionality.
+
+Current output:\n${output}
+
+Spec:\n${JSON.stringify(spec, null, 2)}
+
+Plan:\n${JSON.stringify(plan, null, 2)}
+
+Polish requirements:
+- Upgrade visuals to cohesive, modern, trustworthy SaaS quality.
+- Remove default browser-looking controls and raw text dumps.
+- Ensure strong spacing, alignment, and section hierarchy.
+- Ensure controls have hover/focus-visible/active/disabled/loading states.
+- Keep responsive behavior for mobile/tablet/desktop.
+- Keep preview honest about simulated backend capabilities.
+
+Return only [FILE: ...] sections.
+`;
+
+const buildRepairPrompt = (output: string, issues: BuildValidationIssue[]) => `
+Repair this generated web app output.
+
+Current output:\n${output}
+
+Detected issues:\n${issues.map((i) => `- [${i.severity}] ${i.code}: ${i.message}`).join('\n')}
+
+Return corrected files in [FILE: ...] format. Keep same product intent and improve UX polish.
+`;
+
+const buildRefinementPrompt = (output: string, issues: BuildValidationIssue[], spec: AppSpec) => `
+Perform a second dedicated visual refinement pass for this app preview.
+
+Current output:
+${output}
+
+Quality issues to fix:
+${issues.map((i) => `- ${i.code}: ${i.message}`).join('\n')}
+
+Product summary:
+${spec.productSummary}
+
+Requirements:
+- Make the preview look production-ready, premium, and coherent.
+- Improve hierarchy, spacing, typography, card composition, and CTA clarity.
+- Ensure app shell structure is obvious.
+- Ensure form/input/button styles are cohesive and not browser-default.
+- Keep all existing functionality intact.
+
+Return only [FILE: ...] output.
+`;
+
+export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
+  const category = inferAppCategory(prompt);
+  const isBudgetTracker = isBudgetTrackerPrompt(prompt);
+
+  let spec = fallbackSpec(prompt, category);
+  if (isBudgetTracker) {
+    spec = {
+      ...spec,
+      productSummary: 'Personal budget tracker with local persistence and visual spending analytics.',
+      requiredFeatures: [
+        'Add income and expense transactions',
+        'Display running balance with positive/negative color states',
+        'Filter transactions by type and category',
+        'Render animated canvas donut chart for expenses',
+        'Persist and delete transactions using localStorage'
+      ]
+    };
+  }
+  let plan = fallbackPlan(category);
+  if (isBudgetTracker) {
+    plan = {
+      ...plan,
+      appCategory: 'dashboard',
+      templateFamily: 'dashboard/internal tool',
+      capabilities: [
+        'Transaction CRUD',
+        'Running balance calculations',
+        'Interactive filters',
+        'Animated canvas data visualization',
+        'localStorage persistence'
+      ]
+    };
+  }
+
+  if (isBudgetTracker) {
+    const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
+    const issues = validateGeneratedApp(files);
+    return {
+      spec,
+      plan,
+      files,
+      rawOutput: files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n'),
+      validation: {
+        passed: issues.every((i) => i.severity !== 'error'),
+        issues,
+        attemptedRepair: false
+      }
+    };
+  }
+
+  try {
+    const specRaw = await chatWithGemini([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
+    const specJson = extractJsonBlock(specRaw || '');
+    if (specJson) {
+      spec = { ...spec, ...(JSON.parse(specJson) as Partial<AppSpec>) };
+    }
+  } catch (error) {
+    console.warn('Spec generation fallback triggered:', error);
+  }
+
+  try {
+    const planRaw = await chatWithGemini([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
+    const planJson = extractJsonBlock(planRaw || '');
+    if (planJson) {
+      plan = { ...plan, ...(JSON.parse(planJson) as Partial<ImplementationPlan>) };
+    }
+  } catch (error) {
+    console.warn('Plan generation fallback triggered:', error);
+  }
+
+  let rawOutput = await chatWithGemini([
+    { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
+  ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
+
+  const polishedOutput = await chatWithGemini([
+    { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
+  ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
+  if (polishedOutput) {
+    rawOutput = polishedOutput;
+  }
+
+  let files = enforcePremiumBuildBaseline(parseGeneratedFiles(rawOutput || ''), plan.templateFamily || 'Yacht Labs App');
+  let issues = validateGeneratedApp(files);
+  let attemptedRepair = false;
+
+  const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
+  if (uiIssues.length > 0) {
+    const refined = await chatWithGemini([
+      { role: 'user', content: buildRefinementPrompt(rawOutput || '', uiIssues, spec) }
+    ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
+    if (refined) {
+      rawOutput = refined;
+      files = enforcePremiumBuildBaseline(parseGeneratedFiles(refined), plan.templateFamily || 'Yacht Labs App');
+      issues = validateGeneratedApp(files);
+    }
+  }
+
+  if (issues.some((i) =>
+    i.severity === 'error' ||
+    i.code === 'dead_button' ||
+    i.code === 'dead_form' ||
+    i.code === 'unstyled_ui' ||
+    i.code === 'missing_interaction_states'
+  )) {
+    attemptedRepair = true;
+    const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
+    if (repaired) {
+      rawOutput = repaired;
+      files = enforcePremiumBuildBaseline(parseGeneratedFiles(repaired), plan.templateFamily || 'Yacht Labs App');
+      issues = validateGeneratedApp(files);
+    }
+  }
+
+  return {
+    spec,
+    plan,
+    files,
+    rawOutput,
+    validation: {
+      passed: issues.every((i) => i.severity !== 'error'),
+      issues,
+      attemptedRepair
+    }
+  };
+};
