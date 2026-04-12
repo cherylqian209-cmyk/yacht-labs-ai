@@ -11,6 +11,10 @@ test('inferAppCategory maps representative prompts', () => {
 
 test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
   const raw = `[FILE: app.js]\nconsole.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
+  const raw = `[FILE: app.js]\n\
+\
+\
+console.log('ok');\n[FILE: index.html]\n<!doctype html><html><body>Hi</body></html>`;
   const files = parseGeneratedFiles(raw);
   assert.equal(files[0].name.toLowerCase(), 'index.html');
   assert.equal(files.length, 2);

@@ -111,11 +111,13 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   productSummary: prompt.slice(0, 280),
   targetUsers: ['End users described in the prompt'],
   requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
+  requiredFeatures: ['Core workflow', 'Primary call-to-action', 'Data listing and detail interaction'],
   routes: [
     { path: '/', purpose: 'Primary app experience' },
     { path: '/settings', purpose: 'Preferences and account controls' }
   ],
   components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
+  components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners'],
   actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
   dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
   frontendState: ['Active route', 'Form values', 'Loading and error flags', 'Current filters'],
@@ -134,6 +136,7 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
   templateFamily: TEMPLATE_GUIDANCE[category],
   qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
+  qualityDefaults: BASELINE_QUALITY_DEFAULTS
 });
 
 export const parseGeneratedFiles = (text: string): ParsedFile[] => {
@@ -307,6 +310,9 @@ Polish requirements:
 Return only [FILE: ...] sections.
 `;
 
+- No explanatory prose, only files.
+`;
+
 const buildRepairPrompt = (output: string, issues: BuildValidationIssue[]) => `
 Repair this generated web app output.
 
@@ -364,6 +370,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.code === 'unstyled_ui' ||
     i.code === 'missing_interaction_states'
   )) {
+  if (issues.some((i) => i.severity === 'error' || i.code === 'dead_button' || i.code === 'dead_form')) {
     attemptedRepair = true;
     const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
