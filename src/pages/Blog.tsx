@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { auth, googleProvider, signInWithPopup, signInWithRedirect } from '../firebase';
+import { auth, googleProvider, signInWithRedirect } from '../firebase';
 import { BLOG_DATA } from '../lib/blogData';
 
 export default function Blog() {
@@ -10,13 +10,8 @@ export default function Blog() {
   const handleGetStarted = async () => {
     if (!auth.currentUser) {
       try {
-        await signInWithPopup(auth, googleProvider);
-        navigate('/studio');
+        await signInWithRedirect(auth, googleProvider);
       } catch (error: any) {
-        if (error.code === 'auth/popup-blocked') {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        }
         console.error("Error signing in:", error);
       }
     } else {

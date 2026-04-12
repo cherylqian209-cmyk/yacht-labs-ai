@@ -141,7 +141,7 @@ export default function App() {
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
 
   useEffect(() => {
-    // Process any pending redirect sign-in result (popup-blocked fallback).
+    // Process any pending redirect sign-in result on page load.
     getRedirectResult(auth).catch((err) => {
       if (err.code !== 'auth/no-current-user') {
         console.error('Redirect sign-in error:', err);
