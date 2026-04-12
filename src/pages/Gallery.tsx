@@ -5,10 +5,17 @@ import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+const isQuotaExceededError = (err: unknown) => {
+  const firestoreError = err as { code?: string; message?: string };
+  const errorText = `${firestoreError?.code || ''} ${firestoreError?.message || ''}`.toLowerCase();
+  return firestoreError?.code === 'resource-exhausted' || errorText.includes('quota');
+};
+
 export default function Gallery() {
   const [deployments, setDeployments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isQuotaError, setIsQuotaError] = useState(false);
 
   useEffect(() => {
     const fetchDeployments = async () => {
@@ -23,7 +30,13 @@ export default function Gallery() {
         setDeployments(deps);
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);
-        setError(err.message || 'Failed to fetch deployments');
+        const quotaExceeded = isQuotaExceededError(err);
+        setIsQuotaError(quotaExceeded);
+        setError(
+          quotaExceeded
+            ? 'The public gallery is temporarily unavailable because the Firestore free daily read quota has been reached. Please try again after the quota reset window.'
+            : err.message || 'Failed to fetch deployments'
+        );
       } finally {
         setIsLoading(false);
       }
@@ -82,8 +95,15 @@ export default function Gallery() {
             </div>
           ) : error ? (
             <div className="text-center py-32 border border-dashed border-red-900/50 rounded-3xl bg-red-950/20">
-              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">Error Loading Builds</h3>
+              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">
+                {isQuotaError ? 'Gallery Temporarily Unavailable' : 'Error Loading Builds'}
+              </h3>
               <p className="text-red-500/70 font-light max-w-md mx-auto">{error}</p>
+              {isQuotaError && (
+                <p className="text-xs text-red-400/70 font-mono uppercase tracking-[0.2em] mt-6">
+                  Quota reset required by Firestore free tier limits
+                </p>
+              )}
             </div>
           ) : deployments.length === 0 ? (
             <div className="text-center py-32 border border-dashed border-zinc-800 rounded-3xl">
