@@ -26,7 +26,7 @@ BUILD_ARTIFACT_END`;
   assert.equal(result.files[0].name, 'index.html');
 });
 
-test('parseGeneratedArtifactsStrict rejects commentary around tagged payload', () => {
+test('parseGeneratedArtifactsStrict recovers tagged payload wrapped with prose', () => {
   const raw = `### Changes Made
 BUILD_ARTIFACT_START
 [FILE: index.html]
@@ -34,13 +34,16 @@ BUILD_ARTIFACT_START
 BUILD_ARTIFACT_END
 - Added updates`;
   const result = parseGeneratedArtifactsStrict(raw);
-  assert.ok(result.error);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files[0].name, 'index.html');
 });
 
-test('parseGeneratedArtifactsStrict rejects markdown fenced response', () => {
-  const raw = '```html\\n<!doctype html><html><body>Hi</body></html>\\n```';
+test('parseGeneratedArtifactsStrict recovers markdown fenced html response', () => {
+  const raw = '```html\n<!doctype html><html><body>Hi<script>console.log(1)</script></body></html>\n```';
   const result = parseGeneratedArtifactsStrict(raw);
-  assert.ok(result.error);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files.length, 1);
+  assert.equal(result.files[0].name, 'index.html');
 });
 
 test('parseGeneratedArtifactsStrict rejects malformed markers', () => {
@@ -58,6 +61,34 @@ test('parseGeneratedArtifactsStrict accepts valid json schema', () => {
   const result = parseGeneratedArtifactsStrict(raw);
   assert.equal(result.error, undefined);
   assert.equal(result.files.length, 1);
+});
+
+test('parseGeneratedArtifactsStrict recovers html with prose before document', () => {
+  const raw = `Summary:
+<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files[0].name, 'index.html');
+});
+
+test('parseGeneratedArtifactsStrict recovers html with prose after document', () => {
+  const raw = `<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>
+Notes: deployed`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files[0].name, 'index.html');
+});
+
+test('parseGeneratedArtifactsStrict rejects prose interwoven in html body', () => {
+  const raw = '<!doctype html><html><body><main>Here is the changelog for this build</main><script>console.log(1)</script></body></html>';
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.ok(result.error);
+});
+
+test('parseGeneratedArtifactsStrict rejects completely invalid mixed response', () => {
+  const raw = 'Summary:\n```html\n<html><body><h1>Hi</h1>\n```\nAdditional notes: parser should fail.';
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.ok(result.error);
 });
 
 test('normalizeGeneratedHtml repairs malformed doctype/comment syntax', () => {
