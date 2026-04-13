@@ -420,6 +420,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     try {
         // 1. Run staged build pipeline
         const pipeline = await runBuildPipeline(`${prompt}\n\nPreferred output type: ${targetOutput}`);
+        const artifactViolation = pipeline.validation.issues.find((issue: any) => issue.code === 'artifact_contract_violation');
+        if (artifactViolation || !pipeline.files?.length || !pipeline.validation.passed) {
+          throw new Error(artifactViolation?.message || 'Generated build output was invalid. Please retry generation.');
+        }
         let designPrompt = pipeline.rawOutput;
         
         if (controller.signal.aborted) return;
