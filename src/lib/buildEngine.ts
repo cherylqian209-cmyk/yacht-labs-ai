@@ -233,58 +233,10 @@ const PREMIUM_BASELINE_STYLES = `
 `;
 
 const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
-const BUILD_ARTIFACT_START = 'BUILD_ARTIFACT_START';
-const BUILD_ARTIFACT_END = 'BUILD_ARTIFACT_END';
-const BUILD_ARTIFACT_ERROR = 'BUILD_ARTIFACT_ERROR';
 const SAFE_BOOTSTRAP_SCRIPT = `
 <script id="${SAFE_BOOTSTRAP_MARKER}">
 (() => {
   const root = document.getElementById('app') || document.body;
-  const safeStorageFactory = (kind) => {
-    const readStore = () => {
-      try {
-        return window[kind];
-      } catch {
-        return null;
-      }
-    };
-    return {
-      getItem(key) {
-        try {
-          const store = readStore();
-          if (!store) return null;
-          return store.getItem(key);
-        } catch {
-          return null;
-        }
-      },
-      setItem(key, value) {
-        try {
-          const store = readStore();
-          if (!store) return false;
-          store.setItem(key, value);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      removeItem(key) {
-        try {
-          const store = readStore();
-          if (!store) return false;
-          store.removeItem(key);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-    };
-  };
-  window.__ylSafeStorage = {
-    local: safeStorageFactory('localStorage'),
-    session: safeStorageFactory('sessionStorage')
-  };
-
   const fallback = (message) => {
     try {
       const existing = document.getElementById('yl-runtime-fallback');
@@ -299,14 +251,6 @@ const SAFE_BOOTSTRAP_SCRIPT = `
       console.error('Fallback UI failed', err);
     }
   };
-  window.addEventListener('error', (event) => {
-    fallback('Runtime recovered: ' + (event.message || 'Unknown error'));
-  });
-  window.addEventListener('unhandledrejection', (event) => {
-    const reason = event.reason;
-    const message = typeof reason === 'string' ? reason : reason?.message || 'Unhandled promise rejection';
-    fallback('Runtime recovered: ' + message);
-  });
 
   const normalizeRoute = (candidate) => {
     if (!candidate) return '/';
@@ -351,27 +295,10 @@ const SAFE_BOOTSTRAP_SCRIPT = `
   };
 
   document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest('a[href],a[data-route]') : null;
-    if (!target) return;
-    const href = (target.getAttribute('href') || '').trim();
-    if (!href || href === '#' || href.startsWith('#') || /^javascript:/i.test(href)) {
-      event.preventDefault();
-      return;
-    }
-    if (target.getAttribute('target') === '_blank') return;
-    try {
-      const resolved = new URL(href, window.location.href);
-      if (/^https?:$/i.test(resolved.protocol) && resolved.origin !== window.location.origin) {
-        event.preventDefault();
-        window.open(resolved.toString(), '_blank', 'noopener,noreferrer');
-        return;
-      }
-    } catch {
-      event.preventDefault();
-      return;
-    }
-    const route = target.getAttribute('data-route') || href;
-    if (!route || /^https?:\/\//i.test(route)) return;
+    const target = event.target instanceof Element ? event.target.closest('a[data-route],a[href^="/"]') : null;
+    if (!target || target.getAttribute('target') === '_blank') return;
+    const route = target.getAttribute('data-route') || target.getAttribute('href');
+    if (!route) return;
     event.preventDefault();
     window.__ylSafeNavigate(route);
   });
@@ -795,7 +722,9 @@ const parseFileBlocks = (text: string): ParsedFile[] => {
   const files: ParsedFile[] = [];
   const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
 
-  if (parts.length === 1) return [];
+  if (parts.length === 1) {
+    return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
+  }
 
   for (let i = 1; i < parts.length; i += 2) {
     const name = parts[i]?.trim();
@@ -1266,7 +1195,6 @@ Output format rules:
 - Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
-- Design direction: minimal but intentional, spacious typography and layout, subtle depth, premium startup-grade visual language.
 - Must include static-hosting-safe client routing:
   - resolve unknown paths and "/index.html" to "/"
   - use client-side navigation interception for internal routes

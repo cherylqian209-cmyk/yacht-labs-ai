@@ -1,397 +1,337 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, ExternalLink, Loader2, Lock, PlayCircle, Sparkles, Store, TrendingUp, Users2 } from 'lucide-react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { toast, Toaster } from 'sonner';
-import {
-  auth,
-  createUserWithEmailAndPassword,
-  db,
-  googleProvider,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect,
-} from '../firebase';
-import { createCheckoutSession } from '../lib/stripe';
-import { createPreviewSrcDoc } from '../lib/previewRuntime';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Sparkles, Layers, Zap } from 'lucide-react';
+import { auth, googleProvider, signInWithPopup, signInWithRedirect } from '../firebase';
+import Hero from '../components/Hero';
 
-export default function LandingPage() {
-  const [showEmailForm, setShowEmailForm] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(true);
-  const [isResetPassword, setIsResetPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isUpgrading, setIsUpgrading] = useState(false);
-  const [deployments, setDeployments] = useState<any[]>([]);
-  const [isLoadingDeployments, setIsLoadingDeployments] = useState(true);
-  const [deploymentsError, setDeploymentsError] = useState<string | null>(null);
-  const location = useLocation();
+// ─── Data ─────────────────────────────────────────────────────────────────────
 
-  useEffect(() => {
-    if (location.hash === '#auth') {
-      const element = document.getElementById('auth');
-      if (element) element.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [location]);
+const GALLERY_ITEMS = [
+  { title: 'Pomodoro App', date: 'April 10, 2026' },
+  { title: 'Project Management', date: 'April 9, 2026' },
+  { title: 'Creator CRM', date: 'April 8, 2026' },
+];
 
-  useEffect(() => {
-    const fetchDeployments = async () => {
-      try {
-        const q = query(collection(db, 'deployments'), orderBy('deployedAt', 'desc'), limit(3));
-        const snapshot = await getDocs(q);
-        setDeployments(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
-      } catch (err: any) {
-        setDeploymentsError(err.message || 'Failed to fetch deployments');
-      } finally {
-        setIsLoadingDeployments(false);
-      }
-    };
+const WORKFLOW_STEPS = [
+  {
+    label: 'THINK',
+    Icon: Sparkles,
+    description:
+      'Describe your idea in plain language. AI structures it into a product plan — features, user stories, and architecture.',
+  },
+  {
+    label: 'BUILD',
+    Icon: Layers,
+    description:
+      'Generate working HTML, CSS, and JavaScript from your plan. Preview and iterate live in a browser sandbox.',
+  },
+  {
+    label: 'SHIP',
+    Icon: Zap,
+    description:
+      'Deploy with one click. Get a live public URL and a launch kit ready to share immediately.',
+  },
+];
 
-    fetchDeployments();
-  }, []);
-
-  const handleUpgrade = async () => {
-    if (!auth.currentUser) {
-      toast.error('Please sign in to upgrade.');
-      return;
-    }
-
-    setIsUpgrading(true);
-    try {
-      await createCheckoutSession('', auth.currentUser.uid, 'pro');
-    } catch (error: any) {
-      toast.error('Checkout failed', {
-        description: error.message || 'Please ensure STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are set in secrets.',
-      });
-    } finally {
-      setIsUpgrading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setLoginError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (error: any) {
-      if (error.code === 'auth/popup-closed-by-user') return;
-      if (error.code === 'auth/popup-blocked') {
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      }
-      if (error.code === 'auth/unauthorized-domain') {
-        setLoginError('Domain not authorized. Please add your domain in Firebase Auth settings.');
-      } else {
-        setLoginError('Login failed. Please check your connection or try again.');
-      }
-    }
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    setIsLoading(true);
-
-    if (!email) {
-      setLoginError('Please enter your email address.');
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      await sendPasswordResetEmail(auth, email);
-      toast.success('Password reset email sent. Please check your inbox.');
-      setIsResetPassword(false);
-    } catch (error: any) {
-      setLoginError(error.message || 'Failed to send password reset email.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    setIsLoading(true);
-
-    if (!email || !password) {
-      setLoginError('Please enter both email and password.');
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      if (isSignUp) await createUserWithEmailAndPassword(auth, email, password);
-      else await signInWithEmailAndPassword(auth, email, password);
-    } catch (error: any) {
-      switch (error.code) {
-        case 'auth/email-already-in-use':
-          setLoginError('This email is already in use. Try signing in instead.');
-          break;
-        case 'auth/invalid-email':
-          setLoginError('Invalid email address.');
-          break;
-        case 'auth/weak-password':
-          setLoginError('Password should be at least 6 characters.');
-          break;
-        default:
-          setLoginError('Authentication failed. Please try again.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const primaryBtn =
-    'inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950';
-  const secondaryBtn =
-    'inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950';
-
-  const metrics = useMemo(
-    () => [
-      { label: 'Activation uplift', value: '+34%', note: 'after onboarding flows replaced static docs' },
-      { label: 'CS handoffs reduced', value: '-41%', note: 'via signal-based triage queues' },
-      { label: 'Ops response time', value: '6 min', note: 'median for launch-critical incidents' },
+const PRICING_TIERS: {
+  name: string;
+  price: string;
+  period: string;
+  features: string[];
+  cta: string;
+  plan: string | null;
+  highlighted: boolean;
+}[] = [
+  {
+    name: 'FREE',
+    price: '$0',
+    period: 'forever',
+    features: ['1 active project', 'Think & Build', 'Manual Ship'],
+    cta: 'Start for Free',
+    plan: null,
+    highlighted: false,
+  },
+  {
+    name: 'FOUNDER',
+    price: '$29',
+    period: 'lifetime',
+    features: [
+      'Unlimited projects',
+      'Full Think → Build → Ship',
+      'Early Repeat access',
+      'Founder certificate',
+      'Code: YACHT29',
     ],
-    [],
-  );
+    cta: 'Unlock Founder Access',
+    plan: 'founder',
+    highlighted: true,
+  },
+  {
+    name: 'PRO',
+    price: '$99',
+    period: 'per month',
+    features: [
+      'Unlimited projects',
+      'Advanced Build engine',
+      'Full Ship automation',
+      'Priority support',
+    ],
+    cta: 'Start Pro Lab',
+    plan: 'pro',
+    highlighted: false,
+  },
+];
+
+// ─── Auth helper ───────────────────────────────────────────────────────────────
+
+async function triggerSignIn(redirectTo: string = '/studio'): Promise<void> {
+  try {
+    await signInWithPopup(auth, googleProvider);
+    // App.tsx's onAuthStateChanged picks up the new user and redirects to /studio.
+    // The sessionStorage key is only used by signInWithRedirect flows.
+  } catch (error: any) {
+    if (error.code === 'auth/popup-blocked') {
+      sessionStorage.setItem('authRedirectTo', redirectTo);
+      signInWithRedirect(auth, googleProvider);
+    } else if (
+      error.code !== 'auth/cancelled-popup-request' &&
+      error.code !== 'auth/popup-closed-by-user'
+    ) {
+      console.error('Sign-in error:', error);
+    }
+  }
+}
+
+// ─── Shared sign-in button ─────────────────────────────────────────────────────
+
+function SignInButton({ label = 'Sign In' }: { label?: string }) {
+  const [loading, setLoading] = useState(false);
+
+  const handleClick = async () => {
+    setLoading(true);
+    try {
+      await triggerSignIn('/studio');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <Toaster position="top-right" theme="dark" />
+    <button
+      onClick={handleClick}
+      disabled={loading}
+      className="tech-button"
+    >
+      {loading ? 'Signing in…' : label}
+    </button>
+  );
+}
 
-      <nav className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10">
+// ─── Pricing CTA button ────────────────────────────────────────────────────────
+
+function PricingButton({
+  plan,
+  cta,
+  highlighted,
+}: {
+  plan: string | null;
+  cta: string;
+  highlighted: boolean;
+}) {
+  const [loading, setLoading] = useState(false);
+  const redirectTo = plan ? `/studio/settings?upgrade=${plan}` : '/studio';
+
+  const handleClick = async () => {
+    setLoading(true);
+    try {
+      await triggerSignIn(redirectTo);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      disabled={loading}
+      className={`w-full mt-6 py-3 ${highlighted ? 'tech-button' : 'tech-button-secondary'}`}
+    >
+      {loading ? 'Signing in…' : cta}
+    </button>
+  );
+}
+
+// ─── Page ──────────────────────────────────────────────────────────────────────
+
+export default function LandingPage() {
+  return (
+    <div className="bg-[#050505] text-white">
+
+      {/* ── Navbar ──────────────────────────────────────────────────────────── */}
+      <nav className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-[#222222] bg-[#050505]/95 backdrop-blur-sm flex items-center">
+        <div className="mx-auto w-full max-w-6xl px-6 flex items-center justify-between">
+
+          {/* Logo */}
           <div className="flex items-center gap-3">
-            <div className="grid h-8 w-8 grid-cols-2 gap-1 rounded-lg border border-white/15 p-1">
-              <div className="rounded-sm bg-cyan-300" />
-              <div className="rounded-sm bg-blue-500" />
-              <div className="rounded-sm bg-white/80" />
-              <div className="rounded-sm bg-purple-500" />
+            <div className="grid grid-cols-3 gap-0.5 w-[18px] h-[18px] flex-shrink-0">
+              {[...Array(9)].map((_, i) => (
+                <div
+                  key={i}
+                  className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`}
+                />
+              ))}
             </div>
-            <p className="text-base font-semibold tracking-tight">Yacht Labs Orbit</p>
+            <span className="font-mono text-sm tracking-[0.2em] uppercase">Yacht Labs</span>
           </div>
-          <div className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
-            <a href="#platform" className="hover:text-white">Platform</a>
-            <a href="#workflow" className="hover:text-white">Workflow</a>
-            <Link to="/gallery" className="hover:text-white">Showcase</Link>
-            <Link to="/marketplace" className="hover:text-white">Marketplace</Link>
+
+          {/* Links + CTA */}
+          <div className="flex items-center gap-6">
+            <Link
+              to="/gallery"
+              className="hidden sm:block font-mono text-[11px] uppercase tracking-[0.16em] text-[#888888] hover:text-white transition-colors"
+            >
+              Gallery
+            </Link>
+            <Link
+              to="/docs"
+              className="hidden sm:block font-mono text-[11px] uppercase tracking-[0.16em] text-[#888888] hover:text-white transition-colors"
+            >
+              Docs
+            </Link>
+            <a
+              href="#pricing"
+              className="hidden sm:block font-mono text-[11px] uppercase tracking-[0.16em] text-[#888888] hover:text-white transition-colors"
+            >
+              Pricing
+            </a>
+            <SignInButton />
           </div>
-          <button onClick={handleGoogleLogin} className={secondaryBtn}>Sign in</button>
         </div>
       </nav>
 
-      <main>
-        <section className="relative overflow-hidden border-b border-white/10">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(34,211,238,0.22),transparent_45%),radial-gradient(circle_at_80%_10%,rgba(168,85,247,0.2),transparent_42%)]" />
-          <div className="relative mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:py-24">
-            <div className="space-y-8">
-              <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-4 py-1 text-xs font-medium text-cyan-200">
-                <Sparkles size={14} /> Built for post-launch product teams
-              </span>
-              <div className="space-y-5">
-                <h1 className="max-w-xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                  Run launch operations from one command surface.
-                </h1>
-                <p className="max-w-xl text-lg leading-8 text-slate-300">
-                  Yacht Labs Orbit unifies onboarding drop-offs, support escalations, and deployment telemetry into a single workflow board so growth, product, and engineering ship as one team.
+      {/* ── Hero (full-viewport, existing component) ─────────────────────── */}
+      <Hero />
+
+      {/* ── Content sections ─────────────────────────────────────────────── */}
+      <div className="mx-auto max-w-6xl px-6 pb-24 space-y-24">
+
+        {/* Workflow */}
+        <section>
+          <p className="tech-label mb-8">How it works</p>
+          <div className="grid gap-4 md:grid-cols-3">
+            {WORKFLOW_STEPS.map((step) => (
+              <div key={step.label} className="tech-panel p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <step.Icon size={16} className="text-[#0074D9] flex-shrink-0" />
+                  <span className="font-mono text-[11px] uppercase tracking-[0.15em] font-semibold text-white">
+                    {step.label}
+                  </span>
+                </div>
+                <p className="text-sm text-[#888888] leading-relaxed">
+                  {step.description}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-3">
-                <button onClick={handleGoogleLogin} className={primaryBtn}>
-                  Start 14-day pilot <ArrowRight size={16} />
-                </button>
-                <Link to="/docs" className={secondaryBtn}>
-                  <PlayCircle size={16} /> See implementation guide
-                </Link>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {metrics.map((metric) => (
-                  <div key={metric.label} className="rounded-2xl border border-white/10 bg-white/5 p-4 shadow-[0_10px_40px_rgba(5,10,30,0.35)]">
-                    <p className="text-2xl font-semibold text-white">{metric.value}</p>
-                    <p className="mt-2 text-xs uppercase tracking-[0.12em] text-slate-400">{metric.label}</p>
-                    <p className="mt-2 text-xs text-slate-300">{metric.note}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-white/15 bg-slate-900/70 p-4 shadow-2xl shadow-cyan-950/20 backdrop-blur">
-              <div className="rounded-2xl border border-white/10 bg-slate-950 p-4">
-                <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-                  <p className="text-sm font-medium text-slate-200">Launch Control Board</p>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-emerald-300">Live sync</span>
-                </div>
-                <div className="space-y-3">
-                  {[
-                    { label: 'Onboarding friction > 18%', owner: 'Growth', state: 'Investigating' },
-                    { label: 'Stripe webhook retries rising', owner: 'Platform', state: 'Mitigating' },
-                    { label: 'Trial-to-paid copy experiment', owner: 'Lifecycle', state: 'Shipping today' },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm text-slate-100">{item.label}</p>
-                        <span className="rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-300">{item.state}</span>
-                      </div>
-                      <p className="mt-2 text-xs text-slate-400">Owner · {item.owner}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="workflow" className="mx-auto max-w-7xl px-6 py-20 lg:px-10">
-          <div className="grid gap-6 lg:grid-cols-3">
-            {[
-              { icon: Users2, title: 'Signal intake', text: 'Route app events, support conversations, and revenue anomalies into one triage queue with role-based ownership.' },
-              { icon: TrendingUp, title: 'Decision context', text: 'Every alert includes cohort impact, latest deploy metadata, and historical baseline so teams avoid guesswork.' },
-              { icon: CheckCircle2, title: 'Execution loop', text: 'Turn decisions into assigned runs, launch checklists, and postmortems with completion tracking by squad.' },
-            ].map((step) => (
-              <article key={step.title} className="rounded-2xl border border-white/10 bg-slate-900/40 p-6">
-                <step.icon className="text-cyan-300" size={22} />
-                <h3 className="mt-4 text-xl font-semibold text-white">{step.title}</h3>
-                <p className="mt-3 text-sm leading-7 text-slate-300">{step.text}</p>
-              </article>
             ))}
           </div>
         </section>
 
-        <section id="platform" className="border-y border-white/10 bg-slate-900/40 px-6 py-20 lg:px-10">
-          <div className="mx-auto max-w-7xl">
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h2 className="text-3xl font-semibold text-white">Analytics + execution in one view</h2>
-                <p className="mt-3 max-w-2xl text-slate-300">Replace disconnected dashboards with operational context that links metrics to active work.</p>
-              </div>
-              <button
-                onClick={() => {
-                  if (!auth.currentUser) handleGoogleLogin();
-                  else handleUpgrade();
-                }}
-                disabled={isUpgrading}
-                className={primaryBtn}
+        {/* Gallery */}
+        <section>
+          <div className="flex items-center justify-between mb-8">
+            <p className="tech-label">Built with Yacht Labs</p>
+            <Link
+              to="/gallery"
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#888888] hover:text-white transition-colors"
+            >
+              View all →
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {GALLERY_ITEMS.map((item) => (
+              <Link
+                to="/gallery"
+                key={item.title}
+                className="tech-panel p-4 block hover:border-[#333333] transition-colors group"
               >
-                {isUpgrading ? <Loader2 size={16} className="animate-spin" /> : 'Upgrade to Orbit Pro'}
-              </button>
-            </div>
-            <div className="overflow-hidden rounded-3xl border border-white/10">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-900 text-slate-300">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">Initiative</th>
-                    <th className="px-5 py-3 font-medium">Impact score</th>
-                    <th className="px-5 py-3 font-medium">Squad</th>
-                    <th className="px-5 py-3 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/10 bg-slate-950/80">
-                  {[
-                    ['Pricing page onboarding test', '+12.4% activation', 'Lifecycle', 'In review'],
-                    ['Invoice recovery workflow', '$28.2k MRR retained', 'Revenue Ops', 'Shipped'],
-                    ['Failed job triage autopilot', '-39% incidents', 'Platform', 'Deploying'],
-                  ].map((row) => (
-                    <tr key={row[0]} className="hover:bg-white/[0.03]">
-                      {row.map((cell) => (
-                        <td key={cell} className="px-5 py-4 text-slate-200">{cell}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                <div className="h-32 rounded-lg bg-[#0A0A0A] border border-[#222222] group-hover:border-[#333333] transition-colors mb-4" />
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-white font-semibold">
+                  {item.title}
+                </p>
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="font-mono text-[10px] text-[#555555]">{item.date}</span>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#0074D9] border border-[#0074D9]/30 bg-[#0074D9]/10 px-2 py-0.5 rounded">
+                    LIVE
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-6 py-20 lg:px-10">
-          <div className="mb-8 flex items-center justify-between">
-            <h2 className="text-2xl font-semibold text-white">Recent community deployments</h2>
-            <Link to="/gallery" className="inline-flex items-center gap-2 text-sm text-cyan-300 hover:text-cyan-200">Browse gallery <ExternalLink size={14} /></Link>
-          </div>
-          {isLoadingDeployments ? (
-            <p className="rounded-2xl border border-white/10 bg-slate-900/50 p-8 text-slate-400">Loading latest deployments…</p>
-          ) : deploymentsError ? (
-            <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-8 text-red-200">{deploymentsError}</p>
-          ) : (
-            <div className="grid gap-6 md:grid-cols-3">
-              {deployments.map((deployment, index) => (
-                <motion.article
-                  key={deployment.id}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: index * 0.06 }}
-                  className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/50"
-                >
-                  <div className="relative aspect-video overflow-hidden border-b border-white/10 bg-white">
-                    {deployment.content ? (
-                      <iframe
-                        srcDoc={createPreviewSrcDoc(deployment.content || '')}
-                        title={deployment.title}
-                        className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25]"
-                        sandbox="allow-scripts"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="grid h-full place-items-center bg-slate-950 text-slate-500">Preview unavailable</div>
-                    )}
-                  </div>
-                  <div className="space-y-3 p-4">
-                    <h3 className="truncate text-sm font-medium text-slate-100">{deployment.title || 'Untitled Build'}</h3>
-                    <p className="line-clamp-2 text-xs text-slate-400">{deployment.description || 'No description provided.'}</p>
-                    <a className="inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200" href={`/pub/${deployment.id}`} target="_blank" rel="noreferrer">
-                      Open public build <ArrowRight size={13} />
-                    </a>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section id="auth" className="border-t border-white/10 bg-slate-900/50 px-6 py-20 lg:px-10">
-          <div className="mx-auto grid max-w-5xl gap-8 rounded-3xl border border-white/10 bg-slate-950/70 p-8 lg:grid-cols-[1.2fr_1fr]">
-            <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-xs text-slate-300"><Lock size={12} /> SOC2-ready controls</p>
-              <h2 className="mt-4 text-3xl font-semibold text-white">Start with your production workflow, not a blank canvas.</h2>
-              <p className="mt-4 text-slate-300">Connect your stack, import your incident queues, and launch your first orchestration within the same week.</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button onClick={handleGoogleLogin} className={primaryBtn}>Continue with Google</button>
-                <Link to="/marketplace" className={secondaryBtn}><Store size={16} /> Explore templates</Link>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-5">
-              {!showEmailForm ? (
-                <button onClick={() => setShowEmailForm(true)} className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-slate-100 hover:bg-white/10">Use work email instead</button>
-              ) : isResetPassword ? (
-                <form className="space-y-3" onSubmit={handleResetPassword}>
-                  <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="name@company.com" className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none" />
-                  <button disabled={isLoading} className={`${primaryBtn} w-full`}>{isLoading ? 'Sending…' : 'Send reset link'}</button>
-                </form>
-              ) : (
-                <form className="space-y-3" onSubmit={handleEmailAuth}>
-                  <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="name@company.com" className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none" />
-                  <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="Password" className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-300 focus:outline-none" />
-                  <button disabled={isLoading} className={`${primaryBtn} w-full`}>{isLoading ? 'Working…' : isSignUp ? 'Create account' : 'Sign in'}</button>
-                </form>
-              )}
-
-              <div className="mt-4 space-y-2 text-xs text-slate-400">
-                {!isResetPassword && (
-                  <button onClick={() => setIsSignUp(!isSignUp)} className="hover:text-slate-200">{isSignUp ? 'Already have an account? Sign in.' : 'Need an account? Create one.'}</button>
+        {/* Pricing */}
+        <section id="pricing">
+          <p className="tech-label mb-8">Pricing</p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {PRICING_TIERS.map((tier) => (
+              <div
+                key={tier.name}
+                className={`tech-panel p-6 flex flex-col ${
+                  tier.highlighted ? 'border-[#0074D9]/40 bg-[#0074D9]/5' : ''
+                }`}
+              >
+                {tier.highlighted && (
+                  <span className="founder-badge self-start mb-5">FOUNDER</span>
                 )}
-                <button onClick={() => setIsResetPassword(!isResetPassword)} className="block hover:text-slate-200">{isResetPassword ? 'Back to sign in' : 'Forgot your password?'}</button>
-                {loginError ? <p className="text-red-300">{loginError}</p> : null}
+                <p className="tech-label">{tier.name}</p>
+                <div className="mt-3 mb-6 flex items-baseline gap-1.5">
+                  <span className="font-mono text-3xl font-bold text-white">{tier.price}</span>
+                  <span className="font-mono text-[11px] text-[#555555]">/ {tier.period}</span>
+                </div>
+                <ul className="space-y-2.5 flex-1">
+                  {tier.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <span className="font-mono text-[#0074D9] text-[11px] mt-0.5 flex-shrink-0">–</span>
+                      <span className="font-mono text-[11px] text-[#888888]">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <PricingButton
+                  plan={tier.plan}
+                  cta={tier.cta}
+                  highlighted={tier.highlighted}
+                />
               </div>
-            </div>
+            ))}
           </div>
         </section>
-      </main>
+
+        {/* Final CTA */}
+        <section className="tech-panel p-10 md:p-16 text-center">
+          <p className="font-mono text-2xl md:text-3xl font-bold uppercase tracking-tight mb-3">
+            Idea to working app.
+          </p>
+          <p className="font-mono text-sm text-[#888888] mb-8">
+            Start for free. No credit card required.
+          </p>
+          <SignInButton label="Start Building" />
+        </section>
+      </div>
+
+      {/* ── Footer ──────────────────────────────────────────────────────────── */}
+      <footer className="border-t border-[#222222]">
+        <div className="mx-auto max-w-6xl px-6 py-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <p className="font-mono text-[11px] text-[#555555]">© 2026 Yacht Labs</p>
+          <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] uppercase tracking-[0.16em]">
+            <Link to="/gallery" className="text-[#888888] hover:text-white transition-colors">Gallery</Link>
+            <Link to="/docs" className="text-[#888888] hover:text-white transition-colors">Docs</Link>
+            <Link to="/marketplace" className="text-[#888888] hover:text-white transition-colors">Marketplace</Link>
+            <Link to="/blog" className="text-[#888888] hover:text-white transition-colors">Blog</Link>
+            <Link to="/privacy" className="text-[#888888] hover:text-white transition-colors">Privacy</Link>
+            <Link to="/terms" className="text-[#888888] hover:text-white transition-colors">Terms</Link>
+          </div>
+        </div>
+      </footer>
+
     </div>
   );
 }

@@ -169,6 +169,7 @@ const parseBuildJournalEntries = (content: string | undefined): JournalEntry[] =
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
+  const thinkSpecId = searchParams.get('thinkSpec');
 
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -265,6 +266,33 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     });
     return unsubscribe;
   }, [projectId]);
+
+  useEffect(() => {
+    const hydratePromptFromThink = async () => {
+      if (!projectId || prompt.trim()) return;
+
+      const cachedSpec = sessionStorage.getItem(`thinkBuildSpec:${projectId}`);
+      if (cachedSpec) {
+        setPrompt(cachedSpec);
+        return;
+      }
+
+      if (!thinkSpecId) return;
+      try {
+        const ref = doc(db, `projects/${projectId}/documents/${thinkSpecId}`);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return;
+        const data = snap.data() as { content?: string; type?: string };
+        if (data.type === 'build_spec' && data.content) {
+          setPrompt(data.content);
+        }
+      } catch (error) {
+        console.error('Failed to hydrate Think build spec:', error);
+      }
+    };
+
+    hydratePromptFromThink();
+  }, [projectId, prompt, thinkSpecId]);
 
   const handlePublish = async () => {
     if (!projectId || !generatedFiles.length || isPublishing) return;
