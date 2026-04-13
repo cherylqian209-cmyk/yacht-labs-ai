@@ -66,7 +66,11 @@ export interface BuildValidationIssue {
     | 'low_content_density'
     | 'leaked_builder_notes'
     | 'shallow_fullstack'
-    | 'deploy_blocker';
+    | 'deploy_blocker'
+    | 'direct_storage_access'
+    | 'unsafe_location_navigation'
+    | 'unsafe_anchor_navigation'
+    | 'unguarded_runtime_boot';
   severity: 'error' | 'warning';
   message: string;
 }
@@ -228,6 +232,51 @@ const SAFE_BOOTSTRAP_SCRIPT = `
 <script id="${SAFE_BOOTSTRAP_MARKER}">
 (() => {
   const root = document.getElementById('app') || document.body;
+  const safeStorageFactory = (kind) => {
+    const readStore = () => {
+      try {
+        return window[kind];
+      } catch {
+        return null;
+      }
+    };
+    return {
+      getItem(key) {
+        try {
+          const store = readStore();
+          if (!store) return null;
+          return store.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+      setItem(key, value) {
+        try {
+          const store = readStore();
+          if (!store) return false;
+          store.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      removeItem(key) {
+        try {
+          const store = readStore();
+          if (!store) return false;
+          store.removeItem(key);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    };
+  };
+  window.__ylSafeStorage = {
+    local: safeStorageFactory('localStorage'),
+    session: safeStorageFactory('sessionStorage')
+  };
+
   const fallback = (message) => {
     try {
       const existing = document.getElementById('yl-runtime-fallback');
@@ -242,6 +291,14 @@ const SAFE_BOOTSTRAP_SCRIPT = `
       console.error('Fallback UI failed', err);
     }
   };
+  window.addEventListener('error', (event) => {
+    fallback('Runtime recovered: ' + (event.message || 'Unknown error'));
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    const message = typeof reason === 'string' ? reason : reason?.message || 'Unhandled promise rejection';
+    fallback('Runtime recovered: ' + message);
+  });
 
   const normalizeRoute = (candidate) => {
     if (!candidate) return '/';
@@ -286,10 +343,27 @@ const SAFE_BOOTSTRAP_SCRIPT = `
   };
 
   document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest('a[data-route],a[href^="/"]') : null;
-    if (!target || target.getAttribute('target') === '_blank') return;
-    const route = target.getAttribute('data-route') || target.getAttribute('href');
-    if (!route) return;
+    const target = event.target instanceof Element ? event.target.closest('a[href],a[data-route]') : null;
+    if (!target) return;
+    const href = (target.getAttribute('href') || '').trim();
+    if (!href || href === '#' || href.startsWith('#') || /^javascript:/i.test(href)) {
+      event.preventDefault();
+      return;
+    }
+    if (target.getAttribute('target') === '_blank') return;
+    try {
+      const resolved = new URL(href, window.location.href);
+      if (/^https?:$/i.test(resolved.protocol) && resolved.origin !== window.location.origin) {
+        event.preventDefault();
+        window.open(resolved.toString(), '_blank', 'noopener,noreferrer');
+        return;
+      }
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    const route = target.getAttribute('data-route') || href;
+    if (!route || /^https?:\/\//i.test(route)) return;
     event.preventDefault();
     window.__ylSafeNavigate(route);
   });
@@ -401,7 +475,7 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   seedDataNeeds: ['3-5 realistic sample records for first-run preview'],
   monetization: 'Free preview with upgrade CTA if applicable',
   deploymentAssumptions: ['Runs as a static web app in modern browsers'],
-  fallbackBehavior: ['If backend is unavailable, simulate with localStorage and disclose limitations in UI'],
+  fallbackBehavior: ['If backend is unavailable, simulate with safe storage wrappers and disclose limitations in UI'],
   risks: ['Prompt ambiguity can create over-scoped requirements'],
   assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
 });
@@ -499,7 +573,7 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
     <header class="header">
       <div>
         <h1 class="title">Personal Budget Tracker</h1>
-        <p class="muted">Track income and expenses with localStorage persistence.</p>
+        <p class="muted">Track income and expenses with resilient client-side persistence.</p>
       </div>
     </header>
 
@@ -570,6 +644,10 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
 
   <script>
     const STORAGE_KEY = 'yacht_budget_transactions_v1';
+    const safeStorage = window.__ylSafeStorage?.local || {
+      getItem: () => null,
+      setItem: () => false
+    };
     const form = document.getElementById('transactionForm');
     const balanceEl = document.getElementById('balance');
     const listEl = document.getElementById('transactionList');
@@ -579,11 +657,11 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
     const ctx = document.getElementById('donutChart').getContext('2d');
 
     const readTransactions = () => {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+      try { return JSON.parse(safeStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
     };
     let transactions = readTransactions();
 
-    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    const save = () => safeStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
     const currency = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
 
     const drawDonut = (expenseByCategory) => {
@@ -894,6 +972,30 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
   }
 
   const scriptContent = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join('\n');
+  if (/(?:window\.)?(?:localStorage|sessionStorage)\s*\./.test(scriptContent)) {
+    issues.push({
+      code: 'direct_storage_access',
+      severity: 'error',
+      message: 'Direct localStorage/sessionStorage access detected. Use safe storage wrappers.'
+    });
+  }
+  if (/(?:window\.)?location\.(?:replace|assign)\s*\(|(?:window\.)?location\s*=/.test(scriptContent)) {
+    issues.push({
+      code: 'unsafe_location_navigation',
+      severity: 'error',
+      message: 'Unsafe location replacement/assignment detected in runtime code.'
+    });
+  }
+  if (/<script[\s\S]*?>[\s\S]*<\/script>/i.test(html)) {
+    const hasGlobalErrorGuards = /addEventListener\(\s*['"]error['"]/.test(scriptContent) && /addEventListener\(\s*['"]unhandledrejection['"]/.test(scriptContent);
+    if (!hasGlobalErrorGuards) {
+      issues.push({
+        code: 'unguarded_runtime_boot',
+        severity: 'error',
+        message: 'Runtime boot code is missing global error/unhandledrejection guards.'
+      });
+    }
+  }
   const unresolvedLoadingPattern = />\s*(loading|loading\.\.\.|loading…)\s*</i;
   if (unresolvedLoadingPattern.test(html) && !/(settimeout|fetch|async|await|addEventListener|DOMContentLoaded|Promise)/i.test(scriptContent)) {
     issues.push({
@@ -909,6 +1011,14 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
     const href = hrefMatch?.[1];
     if (!href || /^https?:\/\//i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:') || href === '#') continue;
+    if (href.startsWith('#')) continue;
+    if (!/data-route=/i.test(attrs) && !/target=["']_blank["']/i.test(attrs)) {
+      issues.push({
+        code: 'unsafe_anchor_navigation',
+        severity: 'error',
+        message: `Anchor "${href}" is missing safe routing metadata.`
+      });
+    }
     const dataRouteMatch = attrs.match(/data-route=["']([^"']+)["']/i);
     const targetRoute = dataRouteMatch?.[1] || href;
     const safeRoute = targetRoute.replace(/^#/, '');
@@ -1084,7 +1194,7 @@ Output format rules:
   - use client-side navigation interception for internal routes
   - support back/forward navigation without blank screens
 - Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
-- If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
+- If backend is unavailable, simulate with safe storage wrappers/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
 - Build a minimum complete product: at least one end-to-end user workflow must work on first launch without code edits.
 - All visible tabs/nav links/dropdowns/buttons must be wired to real state transitions, route changes, or data actions.

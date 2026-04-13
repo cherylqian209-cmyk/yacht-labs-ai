@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Zap, Layers, Share2, Copy, Check, FileText, ChevronRight, MessageSquare, Send, User, Download, Eye, Code, Smartphone, Tablet, Monitor, Layout, Maximize2, X as CloseIcon, Activity, AlertCircle, ShieldAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { normalizeGeneratedHtml, parseGeneratedFiles } from '../lib/buildEngine';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 const DEVICE_PRESETS = [
   { id: 'iphone', name: 'iPhone (iOS)', width: 390, height: 844, icon: Smartphone, category: 'Mobile' },
@@ -525,7 +526,7 @@ export default function PublicView() {
                   >
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={createPreviewSrcDoc(files[activeFileIndex]?.content || '')}
                         className="w-full h-full bg-white border-none"
                         title="Prototype Preview"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"
@@ -567,7 +568,7 @@ export default function PublicView() {
                   <div className="flex-1 bg-white">
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={createPreviewSrcDoc(files[activeFileIndex]?.content || '')}
                         className="w-full h-full border-none"
                         title="Prototype Presentation"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"
