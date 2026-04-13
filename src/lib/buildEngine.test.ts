@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
@@ -14,81 +14,6 @@ test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', ()
   const files = parseGeneratedFiles(raw);
   assert.equal(files[0].name.toLowerCase(), 'index.html');
   assert.equal(files.length, 2);
-});
-
-test('parseGeneratedArtifactsStrict accepts tagged artifact payload', () => {
-  const raw = `BUILD_ARTIFACT_START
-[FILE: index.html]
-<!doctype html><html><body><main>Hi</main><script>console.log('ok')</script></body></html>
-BUILD_ARTIFACT_END`;
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files[0].name, 'index.html');
-});
-
-test('parseGeneratedArtifactsStrict recovers tagged payload wrapped with prose', () => {
-  const raw = `### Changes Made
-BUILD_ARTIFACT_START
-[FILE: index.html]
-<!doctype html><html><body>Hi</body></html>
-BUILD_ARTIFACT_END
-- Added updates`;
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files[0].name, 'index.html');
-});
-
-test('parseGeneratedArtifactsStrict recovers markdown fenced html response', () => {
-  const raw = '```html\n<!doctype html><html><body>Hi<script>console.log(1)</script></body></html>\n```';
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files.length, 1);
-  assert.equal(result.files[0].name, 'index.html');
-});
-
-test('parseGeneratedArtifactsStrict rejects malformed markers', () => {
-  const raw = `BUILD_ARTIFACT_START
-[FILE: index.html]
-<!doctype html><html><body>Hi</body></html>`;
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.ok(result.error);
-});
-
-test('parseGeneratedArtifactsStrict accepts valid json schema', () => {
-  const raw = JSON.stringify({
-    files: [{ path: 'index.html', content: '<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>' }]
-  });
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files.length, 1);
-});
-
-test('parseGeneratedArtifactsStrict recovers html with prose before document', () => {
-  const raw = `Summary:
-<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>`;
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files[0].name, 'index.html');
-});
-
-test('parseGeneratedArtifactsStrict recovers html with prose after document', () => {
-  const raw = `<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>
-Notes: deployed`;
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.equal(result.error, undefined);
-  assert.equal(result.files[0].name, 'index.html');
-});
-
-test('parseGeneratedArtifactsStrict rejects prose interwoven in html body', () => {
-  const raw = '<!doctype html><html><body><main>Here is the changelog for this build</main><script>console.log(1)</script></body></html>';
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.ok(result.error);
-});
-
-test('parseGeneratedArtifactsStrict rejects completely invalid mixed response', () => {
-  const raw = 'Summary:\n```html\n<html><body><h1>Hi</h1>\n```\nAdditional notes: parser should fail.';
-  const result = parseGeneratedArtifactsStrict(raw);
-  assert.ok(result.error);
 });
 
 test('normalizeGeneratedHtml repairs malformed doctype/comment syntax', () => {

@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Zap, Layers, Share2, Copy, Check, FileText, ChevronRight, MessageSquare, Send, User, Download, Eye, Code, Smartphone, Tablet, Monitor, Layout, Maximize2, X as CloseIcon, Activity, AlertCircle, ShieldAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { normalizeGeneratedHtml, parseGeneratedFiles } from '../lib/buildEngine';
-import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 const DEVICE_PRESETS = [
   { id: 'iphone', name: 'iPhone (iOS)', width: 390, height: 844, icon: Smartphone, category: 'Mobile' },
