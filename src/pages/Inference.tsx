@@ -191,7 +191,13 @@ export default function Inference({ profile }: { profile: any }) {
       setSuggestedDirections(nextDirections);
     } catch (error: any) {
       console.error('Think turn failed:', error);
-      toast.error('Think failed to respond', { description: error.message || 'Please retry.' });
+      const rawMessage = error?.message || 'Please retry.';
+      const isPermissionError = String(rawMessage).includes('INSUFFICIENT_PERMISSIONS');
+      toast.error('Think failed to respond', {
+        description: isPermissionError
+          ? 'LLM credentials lack access to the configured model/provider. Check server env: LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.'
+          : rawMessage,
+      });
     } finally {
       setIsTyping(false);
     }
