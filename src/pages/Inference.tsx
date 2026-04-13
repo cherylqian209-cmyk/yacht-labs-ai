@@ -3,9 +3,9 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch } from '../firebase';
 import { chatWithGemini } from '../lib/gemini';
 import { motion } from 'framer-motion';
-import { 
-  Send, 
-  Plus, 
+import {
+  Send,
+  Plus,
   Sparkles,
   Loader2,
   ArrowLeft,
@@ -17,33 +17,51 @@ import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 
-const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) => void, isTyping: boolean }) => {
-  const [input, setInput] = useState('');
+const EXAMPLE_CHIPS = [
+  'A habit tracker for remote teams',
+  'A B2B invoicing tool for freelancers',
+  'A waitlist page for a dev tool',
+];
+
+const ChatInput = ({
+  onSendMessage,
+  isTyping,
+  value,
+  onChange,
+}: {
+  onSendMessage: (msg: string) => void;
+  isTyping: boolean;
+  value: string;
+  onChange: (val: string) => void;
+}) => {
+  const isReady = value.trim().length >= 20;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isTyping) return;
-    onSendMessage(input);
-    setInput('');
+    if (!isReady || isTyping) return;
+    onSendMessage(value);
+    onChange('');
   };
 
   return (
     <form onSubmit={handleSubmit} className="relative flex gap-2 w-full">
       <div className="relative flex-1">
-        <input 
-          type="text" 
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Enter your product idea to accelerate..."
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Describe your product — who it's for, what it does, and why it's different."
           className="tech-input pl-6 pr-16 py-4"
         />
-        <button 
-          type="submit"
-          disabled={!input.trim() || isTyping}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-white text-black rounded flex items-center justify-center hover:bg-[#E0E0E0] disabled:opacity-50 transition-all"
-        >
-          <Send size={16} />
-        </button>
+        <div className="absolute right-2 top-1/2 -translate-y-1/2" title={!isReady ? 'Add a description first' : undefined}>
+          <button
+            type="submit"
+            disabled={!isReady || isTyping}
+            className="w-10 h-10 bg-white text-black rounded flex items-center justify-center hover:bg-[#E0E0E0] disabled:opacity-50 transition-all"
+          >
+            <Send size={16} />
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -53,13 +71,14 @@ export default function Inference({ profile }: { profile: any }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const projectId = searchParams.get('project');
-  
+
   const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [isAccelerating, setIsAccelerating] = useState(false);
   const [generationTime, setGenerationTime] = useState(0);
   const [cooldown, setCooldown] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
+  const [input, setInput] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -101,9 +120,9 @@ export default function Inference({ profile }: { profile: any }) {
       setTimeLeft(60); // 60s cooldown for free tier
     }
 
-    const prompt = `You are a world-class GTM (Go-To-Market) strategist. 
+    const prompt = `You are a world-class GTM (Go-To-Market) strategist.
     Generate a complete "Launch Package" for this product idea: "${idea}".
-    
+
     The package MUST include:
     1. **Landing Page Copy**: A high-converting H1, sub-headline, 3 core features with benefits, and a primary CTA.
     2. **Social Media Strategy**: 3 viral-style X (Twitter) posts and 1 professional LinkedIn announcement.
@@ -155,9 +174,9 @@ export default function Inference({ profile }: { profile: any }) {
       toast.success("Launch Package Generated", {
         description: "Your GTM assets are ready in the Asset Vault."
       });
-      
+
       trackEvent('launch_package_generated', { projectId });
-      
+
       // Removed automatic navigation - stay on page to review output as requested
     } catch (error: any) {
       console.error('Acceleration failed:', error);
@@ -200,7 +219,7 @@ export default function Inference({ profile }: { profile: any }) {
     const unsubMessages = onSnapshot(qMessages, (snap) => {
       const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setMessages(msgs);
-      
+
       // Only trigger if no messages exist and draft is present
       if (draft && msgs.length === 0 && !isAccelerating) {
         handleGenerateLaunchPackage(draft);
@@ -252,7 +271,7 @@ export default function Inference({ profile }: { profile: any }) {
       {/* Module Header */}
       <header className="tech-header">
         <div className="flex items-center gap-6">
-          <Link 
+          <Link
             to="/studio"
             className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
           >
@@ -270,7 +289,7 @@ export default function Inference({ profile }: { profile: any }) {
         </div>
 
         {messages.length > 0 && (
-          <button 
+          <button
             onClick={handleClearChat}
             className="tech-button-secondary text-[#FF4444] hover:text-[#FF4444] hover:border-[#FF4444]/50"
           >
@@ -293,26 +312,16 @@ export default function Inference({ profile }: { profile: any }) {
                   <h2 className="text-2xl font-mono uppercase tracking-tighter text-white">Ready to ship?</h2>
                   <p className="text-sm text-[#888888] leading-relaxed font-sans">Enter your product idea below and I'll generate a complete Launch Package including landing copy, social strategy, and a technical roadmap.</p>
                 </div>
-                <div className="w-full space-y-3">
-                  <button 
-                    onClick={() => handleGenerateLaunchPackage("A high-performance SaaS for builders")}
-                    disabled={!profile?.isPro && cooldown}
-                    className="tech-button w-full py-4"
-                  >
-                    {!profile?.isPro && cooldown ? `Cooldown: ${timeLeft}s` : 'Generate Launch Package'}
-                  </button>
-                  {!profile?.isPro && (
-                    <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">
-                      Free Tier: 60s cooldown between generations. <Link to="/studio?upgrade=true" className="text-[#0074D9] hover:underline">Upgrade</Link>
-                    </p>
-                  )}
-                  <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">Or start a custom conversation below</p>
-                </div>
+                {!profile?.isPro && (
+                  <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">
+                    Free Tier: 60s cooldown between generations. <Link to="/studio?upgrade=true" className="text-[#0074D9] hover:underline">Upgrade</Link>
+                  </p>
+                )}
               </div>
             )}
             {messages.map((msg, i) => (
-              <motion.div 
-                key={i} 
+              <motion.div
+                key={i}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -324,12 +333,12 @@ export default function Inference({ profile }: { profile: any }) {
                     </span>
                   </div>
                   <div className={`p-6 md:p-8 rounded-xl relative group/msg ${
-                    msg.role === 'user' 
-                      ? 'bg-white text-black shadow-xl' 
+                    msg.role === 'user'
+                      ? 'bg-white text-black shadow-xl'
                       : 'bg-[#111111] text-[#CCCCCC] border border-[#222222]'
                   }`}>
                     {msg.role === 'model' && (
-                      <button 
+                      <button
                         onClick={() => {
                           navigator.clipboard.writeText(msg.content);
                           toast.success("Copied to clipboard");
@@ -363,9 +372,26 @@ export default function Inference({ profile }: { profile: any }) {
             )}
           </div>
           <div className="p-6 md:p-12 pt-0 border-t border-[#222222] bg-[#050505]">
-            <div className="max-w-4xl mx-auto w-full mt-6">
-              <ChatInput onSendMessage={handleGenerateLaunchPackage} isTyping={isTyping || isAccelerating} />
-              <p className="mt-4 text-[9px] text-[#555555] text-center font-mono uppercase tracking-widest">
+            <div className="max-w-4xl mx-auto w-full mt-6 space-y-3">
+              <ChatInput
+                onSendMessage={handleGenerateLaunchPackage}
+                isTyping={isTyping || isAccelerating}
+                value={input}
+                onChange={setInput}
+              />
+              {/* Example prompt chips */}
+              <div className="flex flex-wrap gap-2">
+                {EXAMPLE_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    onClick={() => setInput(chip)}
+                    className="px-3 py-1.5 bg-[#111111] border border-[#222222] rounded-full text-[11px] text-[#888888] hover:text-white hover:border-[#333333] transition-all font-sans"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[9px] text-[#555555] text-center font-mono uppercase tracking-widest">
                 Accelerator Engine generates high-value GTM assets. Verify critical architecture.
               </p>
             </div>
