@@ -11,6 +11,7 @@ import remarkGfm from 'remark-gfm';
 import { trackEvent } from '../lib/analytics';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -1016,7 +1017,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           >
                             {isHtml(generatedFiles[activeFileIndex]?.name || '', generatedFiles[activeFileIndex]?.content || '') ? (
                               <iframe
-                                srcDoc={generatedFiles[activeFileIndex]?.content}
+                                srcDoc={createPreviewSrcDoc(generatedFiles[activeFileIndex]?.content || '')}
                                 className="w-full h-full border-none"
                                 title="Prototype Preview"
                                 sandbox="allow-scripts allow-forms allow-popups allow-modals"

@@ -7,6 +7,7 @@ import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, 
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -219,7 +220,7 @@ export default function LandingPage() {
                   <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
                     {deployment.content ? (
                       <iframe
-                        srcDoc={deployment.content}
+                        srcDoc={createPreviewSrcDoc(deployment.content || '')}
                         title={deployment.title}
                         className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
                         sandbox="allow-scripts"

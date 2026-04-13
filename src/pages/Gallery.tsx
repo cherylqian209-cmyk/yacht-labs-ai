@@ -4,6 +4,7 @@ import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 const isQuotaExceededError = (err: unknown) => {
   const firestoreError = err as { code?: string; message?: string };
@@ -124,7 +125,7 @@ export default function Gallery() {
                   <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
                     {deployment.content ? (
                       <iframe
-                        srcDoc={deployment.content}
+                        srcDoc={createPreviewSrcDoc(deployment.content || '')}
                         title={deployment.title}
                         className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
                         sandbox="allow-scripts"

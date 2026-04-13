@@ -28,6 +28,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 /** Strip markdown syntax so content renders as clean plain text. */
 const stripMarkdown = (text: string): string => {
@@ -421,7 +422,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                   if (isHtml) {
                     return (
                       <iframe 
-                        srcDoc={activeFile.content}
+                        srcDoc={createPreviewSrcDoc(activeFile.content || '')}
                         className="w-full h-[600px] border-none relative z-0"
                         title="Deployment Preview"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"
