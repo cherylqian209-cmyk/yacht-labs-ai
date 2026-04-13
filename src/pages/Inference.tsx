@@ -237,13 +237,16 @@ export default function Inference({ profile }: { profile: any }) {
     } catch (error: any) {
       console.error('Think turn failed:', error);
       const rawMessage = error?.message || 'Please retry.';
+      const isMissingKey = String(rawMessage).includes('MISSING_API_KEY');
       const isPermissionError = String(rawMessage).includes('INSUFFICIENT_PERMISSIONS');
       toast.error('Think failed to respond', {
-        description: isPermissionError
-          ? 'LLM credentials lack access to the configured model/provider. Check server env: LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.'
-          : realtimeUnavailable && isPermissionDenied(error)
-            ? 'Firestore permissions are blocking cloud persistence. Think is running local-only right now.'
-          : rawMessage,
+        description: isMissingKey
+          ? 'No API key found for the configured LLM provider. Set OPENAI_API_KEY or GEMINI_API_KEY in your environment.'
+          : isPermissionError
+            ? 'LLM credentials lack access to the configured model/provider. Check server env: LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.'
+            : realtimeUnavailable && isPermissionDenied(error)
+              ? 'Firestore permissions are blocking cloud persistence. Think is running local-only right now.'
+              : rawMessage,
       });
     } finally {
       setIsTyping(false);
