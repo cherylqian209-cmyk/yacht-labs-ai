@@ -92,6 +92,12 @@ interface ArtifactContractParseResult {
   error?: string;
 }
 
+interface ArtifactRecoveryResult {
+  files: ParsedFile[];
+  error?: string;
+  source: 'strict_json' | 'tagged_artifact' | 'standalone_html' | 'none';
+}
+
 export const normalizeGeneratedHtml = (content: string): string => {
   let normalized = content.trim().replace(/^\uFEFF/, '');
   normalized = normalized.replace(/^@+\s*doctype\b/i, '<!doctype');
@@ -830,35 +836,86 @@ const parseJsonArtifacts = (text: string): ParsedFile[] => {
   }
 };
 
-export const parseGeneratedArtifactsStrict = (text: string): ArtifactContractParseResult => {
+const stripMarkdownFences = (text: string): string => {
   const trimmed = (text || '').trim();
-  if (!trimmed) return { files: [], error: 'Empty model output.' };
-  if (trimmed.includes(BUILD_ARTIFACT_ERROR)) return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.' };
+  const fencedMatch = trimmed.match(/^```(?:json|html|txt|text)?\s*([\s\S]*?)\s*```$/i);
+  if (fencedMatch) return fencedMatch[1].trim();
+  return trimmed
+    .replace(/^\s*```(?:json|html|txt|text)?\s*\n?/i, '')
+    .replace(/\n?\s*```\s*$/i, '')
+    .trim();
+};
 
-  const startIdx = trimmed.indexOf(BUILD_ARTIFACT_START);
-  const endIdx = trimmed.lastIndexOf(BUILD_ARTIFACT_END);
+const stripWrapperHeadings = (text: string): string =>
+  text
+    .replace(/^\s*(?:#{1,6}\s*(?:changelog|summary|notes?|what changed|changes made|final summary).*?)\s*$/gim, '')
+    .replace(/^\s*(?:[-*]\s*)?(?:changelog|summary|notes?|what changed|changes made)\s*:.*$/gim, '')
+    .trim();
+
+const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
+  const source = (text || '').trim();
+  if (!source) return [];
+  const doctypeIdx = source.search(/<!doctype\s+html/i);
+  const htmlIdx = source.search(/<html\b/i);
+  const startIdx = doctypeIdx >= 0 ? doctypeIdx : htmlIdx;
+  if (startIdx < 0) return [];
+
+  const tail = source.slice(startIdx);
+  const closingMatch = tail.match(/<\/html\s*>/i);
+  if (!closingMatch || typeof closingMatch.index !== 'number') return [];
+  const endIdx = startIdx + closingMatch.index + closingMatch[0].length;
+  const before = source.slice(0, startIdx).trim();
+  const after = source.slice(endIdx).trim();
+  const wrapperNoisePattern = /^(?:[#>*\-\s]*[a-z][\w\s:.,'"`()/-]{0,200})?$/i;
+  if ((before && !wrapperNoisePattern.test(before)) || (after && !wrapperNoisePattern.test(after))) return [];
+
+  const html = normalizeGeneratedHtml(source.slice(startIdx, endIdx));
+  const looksLikeInterwovenProse = /(here(?:'s| is)\b|summary\b|changelog\b|changes made|explanation\b|i (?:added|updated|fixed))/i.test(html);
+  if (looksLikeInterwovenProse) return [];
+
+  return [{ name: 'index.html', content: html }];
+};
+
+const recoverArtifactFiles = (raw: string): ArtifactRecoveryResult => {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { files: [], error: 'Empty model output.', source: 'none' };
+  if (trimmed.includes(BUILD_ARTIFACT_ERROR)) {
+    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none' };
+  }
+
+  const normalized = stripWrapperHeadings(stripMarkdownFences(trimmed));
+  const strictJson = parseJsonArtifacts(normalized);
+  if (strictJson.length) return { files: strictJson, source: 'strict_json' };
+
+  const startIdx = normalized.indexOf(BUILD_ARTIFACT_START);
+  const endIdx = normalized.lastIndexOf(BUILD_ARTIFACT_END);
   if (startIdx >= 0 || endIdx >= 0) {
     if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
-      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.' };
+      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none' };
     }
-    const before = trimmed.slice(0, startIdx).trim();
-    const after = trimmed.slice(endIdx + BUILD_ARTIFACT_END.length).trim();
-    if (before || after) {
-      return { files: [], error: 'Unexpected freeform text outside BUILD_ARTIFACT markers.' };
-    }
-    const payload = trimmed.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
-    const files = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
-    if (!files.length) return { files: [], error: 'Artifact payload did not contain valid files.' };
-    return { files };
+    const payload = normalized.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
+    const taggedFiles = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
+    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact' };
+    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none' };
   }
 
-  if (trimmed.startsWith('{')) {
-    const files = parseJsonArtifacts(trimmed);
-    if (!files.length) return { files: [], error: 'Invalid artifact JSON schema. Expected { files: [{ path|name, content }] }.' };
-    return { files };
-  }
+  const tagged = parseFileBlocks(normalized);
+  if (tagged.length) return { files: tagged, source: 'tagged_artifact' };
 
-  return { files: [], error: 'Missing strict artifact contract. Expected BUILD_ARTIFACT markers or structured JSON.' };
+  const standaloneHtml = extractStandaloneHtmlArtifact(normalized);
+  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html' };
+
+  return {
+    files: [],
+    error: 'Missing recoverable artifact content. Expected structured JSON, tagged artifacts, or a standalone HTML document.',
+    source: 'none'
+  };
+};
+
+export const parseGeneratedArtifactsStrict = (text: string): ArtifactContractParseResult => {
+  const recovered = recoverArtifactFiles(text);
+  if (recovered.error) return { files: [], error: recovered.error };
+  return { files: recovered.files };
 };
 
 export const parseGeneratedFiles = (text: string): ParsedFile[] => {
@@ -1120,12 +1177,12 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
 
 const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
-  const strict = parseGeneratedArtifactsStrict(raw);
-  if (strict.error) {
+  const recovered = recoverArtifactFiles(raw);
+  if (recovered.error) {
     issues.push({
       code: 'artifact_contract_violation',
       severity: 'error',
-      message: strict.error
+      message: recovered.error
     });
     return issues;
   }
@@ -1275,6 +1332,23 @@ Repair rules:
 Return corrected files in [FILE: ...] format.
 `;
 
+const buildStructuredOutputCorrectionPrompt = (output: string) => `
+Your previous response could not be recovered into a clean deployable artifact.
+
+Previous response:
+${output}
+
+Return ONLY one of:
+1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections
+2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}
+
+Hard constraints:
+- No markdown fences
+- No commentary, summaries, changelogs, or freeform prose
+- Include index.html
+- Return BUILD_ARTIFACT_ERROR if you cannot comply
+`;
+
 const buildRefinementPrompt = (output: string, issues: BuildValidationIssue[], spec: AppSpec) => `
 Perform a second dedicated visual refinement pass for this app preview.
 
@@ -1394,6 +1468,20 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
   let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
+
+  if (strictParsed.error) {
+    attemptedRepair = true;
+    const corrected = await chatWithGemini([
+      { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
+    ], 'You are a strict artifact serializer. Output structured artifacts only.');
+    if (corrected) {
+      rawOutput = corrected;
+      contractIssues = validateArtifactContract(corrected);
+      strictParsed = parseGeneratedArtifactsStrict(corrected);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+    }
+  }
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
   if (uiIssues.length > 0) {
