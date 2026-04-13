@@ -37,6 +37,11 @@ const QUICK_ACTIONS = [
   { label: 'Decide for me', value: 'Decide for me based on strongest GTM path and continue.' },
 ];
 
+const isPermissionDenied = (error: unknown) => {
+  const message = String((error as any)?.message || '').toLowerCase();
+  return message.includes('missing or insufficient permissions') || message.includes('insufficient permissions');
+};
+
 const ChatInput = ({
   onSendMessage,
   isTyping,
@@ -91,29 +96,47 @@ export default function Inference({ profile }: { profile: any }) {
   const [input, setInput] = useState('');
   const [productState, setProductState] = useState<ProductState>(createEmptyProductState());
   const [suggestedDirections, setSuggestedDirections] = useState<string[]>([]);
+  const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const stateDocRef = useMemo(() => (projectId ? doc(db, `projects/${projectId}/thinkState/current`) : null), [projectId]);
 
   useEffect(() => {
     if (!stateDocRef) return;
-    const unsubState = onSnapshot(stateDocRef, (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data() as ProductState;
-      setProductState(mergeProductState(createEmptyProductState(data.rawIdea || ''), data));
-      const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
-      setSuggestedDirections(dirs.slice(0, 4));
-    });
+    const unsubState = onSnapshot(
+      stateDocRef,
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data() as ProductState;
+        setProductState(mergeProductState(createEmptyProductState(data.rawIdea || ''), data));
+        const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
+        setSuggestedDirections(dirs.slice(0, 4));
+      },
+      (error) => {
+        if (isPermissionDenied(error)) {
+          setRealtimeUnavailable(true);
+        }
+      }
+    );
     return () => unsubState();
   }, [stateDocRef]);
 
   useEffect(() => {
     if (!projectId) return;
     const qMessages = query(collection(db, `projects/${projectId}/thinkMessages`), orderBy('timestamp', 'asc'));
-    const unsubMessages = onSnapshot(qMessages, (snap) => {
-      const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setMessages(msgs);
-    });
+    const unsubMessages = onSnapshot(
+      qMessages,
+      (snap) => {
+        const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setMessages(msgs);
+      },
+      (error) => {
+        if (isPermissionDenied(error)) {
+          setRealtimeUnavailable(true);
+          toast.error('Realtime sync unavailable', { description: 'Firestore permissions blocked. Running in local-only mode for this session.' });
+        }
+      }
+    );
 
     return () => unsubMessages();
   }, [projectId]);
@@ -148,14 +171,25 @@ export default function Inference({ profile }: { profile: any }) {
     });
 
     try {
-      await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
-        role: 'user',
-        content: userMessage,
-        mode: 'explore',
-        timestamp: serverTimestamp(),
-        projectId,
-      });
-      await persistState(normalizedState);
+      try {
+        await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
+          role: 'user',
+          content: userMessage,
+          mode: 'explore',
+          timestamp: serverTimestamp(),
+          projectId,
+        });
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+        setRealtimeUnavailable(true);
+        setMessages((prev) => [...prev, { id: `local-user-${Date.now()}`, role: 'user', content: userMessage, mode: 'explore' }]);
+      }
+      try {
+        await persistState(normalizedState);
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+        setRealtimeUnavailable(true);
+      }
       setProductState(normalizedState);
 
       const conversation = [...messages, { role: 'user', content: userMessage }]
@@ -178,20 +212,39 @@ export default function Inference({ profile }: { profile: any }) {
       const nextState = mergeProductState(normalizedState, parsed.statePatch);
       const nextDirections = parsed.suggestedDirections.length ? parsed.suggestedDirections : suggestedDirections;
 
-      await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
-        role: 'model',
-        content: parsed.assistantMessage,
-        mode: 'explore',
-        timestamp: serverTimestamp(),
-        projectId,
-      });
+      try {
+        await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
+          role: 'model',
+          content: parsed.assistantMessage,
+          mode: 'explore',
+          timestamp: serverTimestamp(),
+          projectId,
+        });
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+        setRealtimeUnavailable(true);
+        setMessages((prev) => [...prev, { id: `local-model-${Date.now()}`, role: 'model', content: parsed.assistantMessage, mode: 'explore' }]);
+      }
 
-      await persistState(nextState, nextDirections);
+      try {
+        await persistState(nextState, nextDirections);
+      } catch (error) {
+        if (!isPermissionDenied(error)) throw error;
+        setRealtimeUnavailable(true);
+      }
       setProductState(nextState);
       setSuggestedDirections(nextDirections);
     } catch (error: any) {
       console.error('Think turn failed:', error);
-      toast.error('Think failed to respond', { description: error.message || 'Please retry.' });
+      const rawMessage = error?.message || 'Please retry.';
+      const isPermissionError = String(rawMessage).includes('INSUFFICIENT_PERMISSIONS');
+      toast.error('Think failed to respond', {
+        description: isPermissionError
+          ? 'LLM credentials lack access to the configured model/provider. Check server env: LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.'
+          : realtimeUnavailable && isPermissionDenied(error)
+            ? 'Firestore permissions are blocking cloud persistence. Think is running local-only right now.'
+          : rawMessage,
+      });
     } finally {
       setIsTyping(false);
     }

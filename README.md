@@ -18,3 +18,18 @@ View your app in AI Studio: https://ai.studio/apps/c7880c17-d4cd-49ec-af62-65c82
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Firestore permissions troubleshooting (Think / Build)
+
+This app uses a named Firestore database (`firestoreDatabaseId`) instead of only `(default)`.
+
+- Config source: [`firebase-applet-config.json`](./firebase-applet-config.json)
+- Named DB used by app: `ai-studio-c7880c17-d4cd-49ec-af62-65c820645dfa`
+
+If you see **"Missing or insufficient permissions"** in Think or Build, make sure rules are deployed to the named DB, not just `(default)`:
+
+```bash
+firebase deploy --only firestore --project gen-lang-client-0420641394
+```
+
+This repository includes a `firebase.json` mapping so the deploy command targets the named Firestore database with `firestore.rules`.

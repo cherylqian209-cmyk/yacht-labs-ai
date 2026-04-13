@@ -100,6 +100,11 @@ const REQUIRED_BUILD_STAGES = [
   'Finalization'
 ] as const;
 
+const isPermissionDenied = (error: unknown) => {
+  const message = String((error as any)?.message || '').toLowerCase();
+  return message.includes('missing or insufficient permissions') || message.includes('insufficient permissions');
+};
+
 type BuildStage = typeof REQUIRED_BUILD_STAGES[number];
 
 type JournalEntry = {
@@ -481,24 +486,34 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
           const parsed = pipeline.files?.length ? pipeline.files : parseFiles(designPrompt);
           
-          // 3. Save to Firestore as a new document
-          const docRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
-            title: generatedTitle.slice(0, 50),
-            content: designPrompt,
-            projectId,
-            ownerId: auth.currentUser?.uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-            folderId: null, // Ensure it goes to Uncategorized
-            buildSpec: pipeline.spec,
-            implementationPlan: pipeline.plan,
-            buildValidation: pipeline.validation
-          });
+          // 3. Save to Firestore as a new document (fallback to local preview if permissions block writes)
+          let savedDocId: string | null = null;
+          try {
+            const docRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
+              title: generatedTitle.slice(0, 50),
+              content: designPrompt,
+              projectId,
+              ownerId: auth.currentUser?.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+              folderId: null, // Ensure it goes to Uncategorized
+              buildSpec: pipeline.spec,
+              implementationPlan: pipeline.plan,
+              buildValidation: pipeline.validation
+            });
+            savedDocId = docRef.id;
+          } catch (error) {
+            if (!isPermissionDenied(error)) throw error;
+            toast.warning('Build generated but not saved', {
+              description: 'Firestore permissions blocked saving this build. You can still preview and copy the files below.',
+              id: toastId
+            });
+          }
 
         setLastBuild({
           brief: designPrompt,
           files: parsed,
-          docId: docRef.id,
+          docId: savedDocId,
           title: generatedTitle.slice(0, 50)
         });
         setActiveFileIndex(0);
@@ -512,13 +527,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           setLastBuild({
             brief: designPrompt,
             files: parsed,
-            docId: docRef.id,
+            docId: savedDocId,
             title: generatedTitle.slice(0, 50)
           });
           setActiveFileIndex(0);
 
           toast.success("Synthesis Complete", {
-            description: `Your ${OUTPUT_LABELS[targetOutput] ?? targetOutput} has been generated and saved.`,
+            description: savedDocId
+              ? `Your ${OUTPUT_LABELS[targetOutput] ?? targetOutput} has been generated and saved.`
+              : `Your ${OUTPUT_LABELS[targetOutput] ?? targetOutput} has been generated (not saved due to Firestore permissions).`,
             id: toastId
           });
           
