@@ -1,4 +1,4 @@
-export const SETTINGS_SECTIONS = ['profile', 'billing', 'security'] as const;
+export const SETTINGS_SECTIONS = ['profile', 'billing', 'api-keys', 'usage', 'security'] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
