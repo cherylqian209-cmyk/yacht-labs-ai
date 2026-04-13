@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { auth, googleProvider, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { auth, googleProvider, signInWithPopup, signInWithRedirect, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from '../firebase';
 import { motion } from 'framer-motion';
 import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
-import { createPreviewSrcDoc } from '../lib/previewRuntime';
+import { fetchPublicGalleryPage, createGalleryPreviewSrcDoc, formatGalleryDate, type PublicGalleryItem } from '../lib/publicGallery';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -19,9 +18,10 @@ export default function LandingPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [deployments, setDeployments] = useState<any[]>([]);
+  const [deployments, setDeployments] = useState<PublicGalleryItem[]>([]);
   const [isLoadingDeployments, setIsLoadingDeployments] = useState(true);
   const [deploymentsError, setDeploymentsError] = useState<string | null>(null);
+  const [isUsingCachedGallery, setIsUsingCachedGallery] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -36,14 +36,9 @@ export default function LandingPage() {
   useEffect(() => {
     const fetchDeployments = async () => {
       try {
-        const q = query(
-          collection(db, 'deployments'),
-          orderBy('deployedAt', 'desc'),
-          limit(6)
-        );
-        const snapshot = await getDocs(q);
-        const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setDeployments(deps);
+        const page = await fetchPublicGalleryPage({ limit: 6 });
+        setDeployments(page.items);
+        setIsUsingCachedGallery(Boolean(page.stale));
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);
         setDeploymentsError(err.message || 'Failed to fetch deployments');
@@ -207,20 +202,26 @@ export default function LandingPage() {
               <p className="text-red-500/70 font-light max-w-md mx-auto">{deploymentsError}</p>
             </div>
           ) : deployments.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-              {deployments.map((deployment, index) => (
-                <motion.div
-                  key={deployment.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: index * 0.05 }}
-                  className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
-                >
+            <>
+              {isUsingCachedGallery && (
+                <p className="text-center text-xs font-mono uppercase tracking-[0.2em] text-amber-300/80 mb-8">
+                  Showing cached builds while live gallery data is unavailable
+                </p>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
+                {deployments.map((deployment, index) => (
+                  <motion.div
+                    key={deployment.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: index * 0.05 }}
+                    className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
+                  >
                   <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
-                    {deployment.content ? (
+                    {deployment.previewContent ? (
                       <iframe
-                        srcDoc={createPreviewSrcDoc(deployment.content || '')}
+                        srcDoc={createGalleryPreviewSrcDoc(deployment.previewContent || '') || undefined}
                         title={deployment.title}
                         className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
                         sandbox="allow-scripts"
@@ -259,16 +260,17 @@ export default function LandingPage() {
                     
                     <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
                       <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
-                        {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
+                        {formatGalleryDate(deployment.deployedAtMs)}
                       </span>
                       <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
                         {deployment.status || 'Live'}
                       </span>
                     </div>
                   </div>
-                </motion.div>
-              ))}
-            </div>
+                  </motion.div>
+                ))}
+              </div>
+            </>
           ) : (
             <div className="text-center py-16 border border-dashed border-zinc-800 rounded-3xl mb-16">
               <Layers className="mx-auto text-zinc-600 mb-4" size={32} />

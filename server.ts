@@ -7,7 +7,7 @@ import crypto from "crypto";
 import Stripe from "stripe";
 import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc, getDocs, query, where, orderBy, updateDoc } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc, getDocs, query, orderBy, limit, startAfter, Timestamp } from 'firebase/firestore';
 import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,6 +18,21 @@ const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+const PUBLIC_GALLERY_CACHE_MS = 10 * 60 * 1000;
+
+type PublicGalleryPayload = {
+  items: Array<{
+    id: string;
+    title: string;
+    description: string;
+    status: string;
+    deployedAtMs: number | null;
+    previewContent: string;
+  }>;
+  nextCursor: string | null;
+};
+
+const publicGalleryCache = new Map<string, { expiresAt: number; payload: PublicGalleryPayload }>();
 
 let stripeClient: Stripe | null = null;
 
@@ -175,6 +190,70 @@ function getStripe(): Stripe {
   }
   return stripeClient;
 }
+
+const parseGalleryLimit = (raw: unknown) => {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 6;
+  return Math.max(1, Math.min(24, Math.floor(parsed)));
+};
+
+const mapGalleryDoc = (id: string, raw: Record<string, any>) => {
+  const deployedAt = raw?.deployedAt;
+  const deployedAtMs =
+    deployedAt && typeof deployedAt.toMillis === 'function'
+      ? deployedAt.toMillis()
+      : typeof raw?.deployedAtMs === 'number'
+      ? raw.deployedAtMs
+      : null;
+
+  return {
+    id,
+    title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Untitled Build',
+    description:
+      typeof raw?.description === 'string' && raw.description.trim()
+        ? raw.description
+        : 'No description provided for this build.',
+    status: typeof raw?.status === 'string' && raw.status.trim() ? raw.status : 'Live',
+    deployedAtMs,
+    previewContent:
+      typeof raw?.previewContent === 'string'
+        ? raw.previewContent
+        : typeof raw?.content === 'string'
+        ? raw.content
+        : '',
+  };
+};
+
+const readPublicGallery = async (cursorMs: number | null, pageSize: number): Promise<PublicGalleryPayload> => {
+  const galleryCollection = collection(db, 'public_gallery');
+  const deploymentsCollection = collection(db, 'deployments');
+
+  const buildQuery = (sourceCollection: ReturnType<typeof collection>) =>
+    cursorMs
+      ? query(sourceCollection, orderBy('deployedAt', 'desc'), startAfter(Timestamp.fromMillis(cursorMs)), limit(pageSize + 1))
+      : query(sourceCollection, orderBy('deployedAt', 'desc'), limit(pageSize + 1));
+
+  let snapshot = await getDocs(buildQuery(galleryCollection));
+
+  // Migration-safe fallback until public_gallery is fully populated.
+  if (snapshot.empty && cursorMs === null) {
+    snapshot = await getDocs(buildQuery(deploymentsCollection));
+  }
+
+  const docs = snapshot.docs.slice(0, pageSize);
+  const items = docs.map((item) => mapGalleryDoc(item.id, item.data() as Record<string, any>));
+  const tail = docs[docs.length - 1];
+  const tailTimestamp = tail?.get('deployedAt');
+  const nextCursor =
+    snapshot.docs.length > pageSize && tailTimestamp && typeof tailTimestamp.toMillis === 'function'
+      ? String(tailTimestamp.toMillis())
+      : null;
+
+  return {
+    items,
+    nextCursor,
+  };
+};
 
 async function startServer() {
   const app = express();
@@ -351,246 +430,28 @@ async function startServer() {
     }
   });
 
-  app.post('/api/settings/billing/manage', async (req, res) => {
-    const { userId } = req.body || {};
-    if (!userId) {
-      return res.status(400).json({ error: 'Missing userId' });
+  app.get('/api/public-gallery', async (req, res) => {
+    const pageSize = parseGalleryLimit(req.query.limit);
+    const cursorMs = req.query.cursor ? Number(req.query.cursor) : null;
+    const normalizedCursor = Number.isFinite(cursorMs as number) ? (cursorMs as number) : null;
+    const cacheKey = `${pageSize}:${normalizedCursor ?? 'first'}`;
+    const now = Date.now();
+    const cached = publicGalleryCache.get(cacheKey);
+
+    if (cached && cached.expiresAt > now) {
+      return res.json(cached.payload);
     }
 
     try {
-      const userDoc = await getDoc(doc(db, 'users', userId));
-      if (!userDoc.exists()) {
-        return res.status(404).json({ error: 'User profile not found' });
-      }
-      const stripeCustomerId = userDoc.data()?.stripeCustomerId;
-      if (!stripeCustomerId) {
-        return res.status(400).json({ error: 'No Stripe customer found for this account' });
-      }
-
-      const stripe = getStripe();
-      const origin = req.headers.origin || process.env.APP_URL || `http://localhost:${PORT}`;
-      const session = await stripe.billingPortal.sessions.create({
-        customer: stripeCustomerId,
-        return_url: `${origin}/studio/settings?section=billing`,
+      const payload = await readPublicGallery(normalizedCursor, pageSize);
+      publicGalleryCache.set(cacheKey, {
+        payload,
+        expiresAt: now + PUBLIC_GALLERY_CACHE_MS,
       });
-      return res.json({ ok: true, url: session.url });
+      return res.json(payload);
     } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to open billing portal' });
-    }
-  });
-
-  app.post('/api/settings/billing/cancel', async (req, res) => {
-    const { userId } = req.body || {};
-    if (!userId) {
-      return res.status(400).json({ error: 'Missing userId' });
-    }
-
-    try {
-      const userRef = doc(db, 'users', userId);
-      const userDoc = await getDoc(userRef);
-      if (!userDoc.exists()) {
-        return res.status(404).json({ error: 'User profile not found' });
-      }
-      const stripeSubscriptionId = userDoc.data()?.stripeSubscriptionId;
-      if (!stripeSubscriptionId) {
-        return res.status(400).json({ error: 'No active Stripe subscription found' });
-      }
-
-      const stripe = getStripe();
-      await stripe.subscriptions.update(stripeSubscriptionId, { cancel_at_period_end: true });
-      await setDoc(userRef, { cancelAtPeriodEnd: true, updatedAt: new Date().toISOString() }, { merge: true });
-      return res.json({ ok: true, message: 'Your subscription will cancel at the end of the current billing period.' });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to cancel subscription' });
-    }
-  });
-
-  app.get('/api/settings/api-keys', async (req, res) => {
-    const userId = String(req.query.userId || '');
-    if (!userId) {
-      return res.status(400).json({ error: 'Missing userId' });
-    }
-    try {
-      const keysQuery = query(collection(db, 'api_keys'), where('uid', '==', userId), orderBy('createdAt', 'desc'));
-      const snapshot = await getDocs(keysQuery);
-      const keys = snapshot.docs.map((item) => {
-        const data = item.data();
-        return {
-          id: item.id,
-          label: data.label || 'Key',
-          prefix: data.prefix || 'yl_',
-          createdAt: timestampToIso(data.createdAt),
-          lastUsedAt: timestampToIso(data.lastUsedAt),
-          status: data.status || 'active',
-          revokedAt: timestampToIso(data.revokedAt),
-        };
-      });
-      return res.json({ ok: true, keys });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to load API keys' });
-    }
-  });
-
-  app.post('/api/settings/api-keys', async (req, res) => {
-    const { userId, label } = req.body || {};
-    if (!userId || !label) {
-      return res.status(400).json({ error: 'Missing userId or label' });
-    }
-    try {
-      const secret = `yl_${crypto.randomBytes(24).toString('hex')}`;
-      const prefix = secret.slice(0, 10);
-      const hash = crypto.createHash('sha256').update(secret).digest('hex');
-      const createdAt = new Date();
-      const docRef = await addDoc(collection(db, 'api_keys'), {
-        uid: userId,
-        label: String(label).trim(),
-        prefix,
-        keyHash: hash,
-        status: 'active',
-        createdAt,
-        revokedAt: null,
-        lastUsedAt: null,
-      });
-      return res.json({
-        ok: true,
-        key: secret,
-        record: {
-          id: docRef.id,
-          label: String(label).trim(),
-          prefix,
-          createdAt: createdAt.toISOString(),
-          lastUsedAt: null,
-          status: 'active',
-          revokedAt: null,
-        },
-      });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to create API key' });
-    }
-  });
-
-  app.post('/api/settings/api-keys/:keyId/revoke', async (req, res) => {
-    const { userId } = req.body || {};
-    const { keyId } = req.params;
-    if (!userId || !keyId) {
-      return res.status(400).json({ error: 'Missing userId or keyId' });
-    }
-    try {
-      const keyRef = doc(db, 'api_keys', keyId);
-      const keyDoc = await getDoc(keyRef);
-      if (!keyDoc.exists()) {
-        return res.status(404).json({ error: 'API key not found' });
-      }
-      if (keyDoc.data()?.uid !== userId) {
-        return res.status(403).json({ error: 'Forbidden' });
-      }
-      await updateDoc(keyRef, {
-        status: 'revoked',
-        revokedAt: new Date(),
-      });
-      return res.json({ ok: true });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to revoke API key' });
-    }
-  });
-
-  app.post('/api/settings/api-keys/:keyId/rotate', async (req, res) => {
-    const { userId, label } = req.body || {};
-    const { keyId } = req.params;
-    if (!userId || !keyId) {
-      return res.status(400).json({ error: 'Missing userId or keyId' });
-    }
-    try {
-      const keyRef = doc(db, 'api_keys', keyId);
-      const keyDoc = await getDoc(keyRef);
-      if (!keyDoc.exists()) {
-        return res.status(404).json({ error: 'API key not found' });
-      }
-      if (keyDoc.data()?.uid !== userId) {
-        return res.status(403).json({ error: 'Forbidden' });
-      }
-      await updateDoc(keyRef, {
-        status: 'revoked',
-        revokedAt: new Date(),
-      });
-
-      const secret = `yl_${crypto.randomBytes(24).toString('hex')}`;
-      const prefix = secret.slice(0, 10);
-      const hash = crypto.createHash('sha256').update(secret).digest('hex');
-      const createdAt = new Date();
-      const docRef = await addDoc(collection(db, 'api_keys'), {
-        uid: userId,
-        label: String(label || keyDoc.data()?.label || 'Rotated key').trim(),
-        prefix,
-        keyHash: hash,
-        status: 'active',
-        createdAt,
-        revokedAt: null,
-        lastUsedAt: null,
-      });
-
-      return res.json({
-        ok: true,
-        key: secret,
-        record: {
-          id: docRef.id,
-          label: String(label || keyDoc.data()?.label || 'Rotated key').trim(),
-          prefix,
-          createdAt: createdAt.toISOString(),
-          lastUsedAt: null,
-          status: 'active',
-          revokedAt: null,
-        },
-      });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to rotate API key' });
-    }
-  });
-
-  app.get('/api/settings/usage', async (req, res) => {
-    const userId = String(req.query.userId || '');
-    if (!userId) {
-      return res.status(400).json({ error: 'Missing userId' });
-    }
-    try {
-      const [projectsSnap, deploymentsSnap, acousticsSnap, supportSnap] = await Promise.all([
-        getDocs(query(collection(db, 'projects'), where('ownerId', '==', userId))),
-        getDocs(query(collection(db, 'deployments'), where('userId', '==', userId))),
-        getDocs(query(collection(db, 'acoustics_logs'), where('ownerId', '==', userId))),
-        getDocs(query(collection(db, 'support_tickets'), where('uid', '==', userId))),
-      ]);
-
-      return res.json({
-        ok: true,
-        usage: {
-          projects: projectsSnap.size,
-          deployments: deploymentsSnap.size,
-          acousticsEvents: acousticsSnap.size,
-          supportTickets: supportSnap.size,
-        },
-      });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to fetch usage summary' });
-    }
-  });
-
-  app.post('/api/settings/security/delete-account', async (req, res) => {
-    const { userId, email } = req.body || {};
-    if (!userId) {
-      return res.status(400).json({ error: 'Missing userId' });
-    }
-    try {
-      await addDoc(collection(db, 'support_tickets'), {
-        uid: userId,
-        email: email || null,
-        type: 'account_deletion',
-        status: 'pending',
-        message: 'User requested permanent account deletion.',
-        createdAt: new Date(),
-      });
-      return res.json({ ok: true, message: 'Deletion request submitted. We will process this request within 48 hours.' });
-    } catch (error: any) {
-      return res.status(500).json({ error: error?.message || 'Unable to submit deletion request' });
+      console.error('Public gallery fetch failed:', error);
+      return sendApiError(res, 500, 'PUBLIC_GALLERY_FETCH_FAILED', error?.message || 'Failed to fetch gallery');
     }
   });
 

@@ -1,43 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { createPreviewSrcDoc } from '../lib/previewRuntime';
+import { fetchPublicGalleryPage, createGalleryPreviewSrcDoc, formatGalleryDate, type PublicGalleryItem } from '../lib/publicGallery';
 
-const isQuotaExceededError = (err: unknown) => {
-  const firestoreError = err as { code?: string; message?: string };
-  const errorText = `${firestoreError?.code || ''} ${firestoreError?.message || ''}`.toLowerCase();
-  return firestoreError?.code === 'resource-exhausted' || errorText.includes('quota');
-};
+const PAGE_SIZE = 12;
 
 export default function Gallery() {
-  const [deployments, setDeployments] = useState<any[]>([]);
+  const [deployments, setDeployments] = useState<PublicGalleryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isQuotaError, setIsQuotaError] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isStaleData, setIsStaleData] = useState(false);
+
+  const loadPage = async (cursor: string | null, append: boolean) => {
+    const page = await fetchPublicGalleryPage({ limit: PAGE_SIZE, cursor });
+    setDeployments((current) => (append ? [...current, ...page.items] : page.items));
+    setNextCursor(page.nextCursor);
+    setIsStaleData(Boolean(page.stale));
+  };
 
   useEffect(() => {
     const fetchDeployments = async () => {
       try {
-        const q = query(
-          collection(db, 'deployments'),
-          orderBy('deployedAt', 'desc'),
-          limit(50)
-        );
-        const snapshot = await getDocs(q);
-        const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setDeployments(deps);
+        await loadPage(null, false);
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);
-        const quotaExceeded = isQuotaExceededError(err);
-        setIsQuotaError(quotaExceeded);
-        setError(
-          quotaExceeded
-            ? 'The public gallery is temporarily unavailable because the Firestore free daily read quota has been reached. Please try again after the quota reset window.'
-            : err.message || 'Failed to fetch deployments'
-        );
+        setError(err.message || 'Failed to fetch deployments');
       } finally {
         setIsLoading(false);
       }
@@ -45,6 +35,20 @@ export default function Gallery() {
 
     fetchDeployments();
   }, []);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || isLoadingMore) return;
+
+    setIsLoadingMore(true);
+    try {
+      await loadPage(nextCursor, true);
+    } catch (err: any) {
+      console.error('Failed to load more gallery items:', err);
+      setError(err.message || 'Failed to load additional builds');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-black text-zinc-100 font-sans selection:bg-zinc-800 selection:text-white flex flex-col">
@@ -96,15 +100,8 @@ export default function Gallery() {
             </div>
           ) : error ? (
             <div className="text-center py-32 border border-dashed border-red-900/50 rounded-3xl bg-red-950/20">
-              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">
-                {isQuotaError ? 'Gallery Temporarily Unavailable' : 'Error Loading Builds'}
-              </h3>
+              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">Error Loading Builds</h3>
               <p className="text-red-500/70 font-light max-w-md mx-auto">{error}</p>
-              {isQuotaError && (
-                <p className="text-xs text-red-400/70 font-mono uppercase tracking-[0.2em] mt-6">
-                  Quota reset required by Firestore free tier limits
-                </p>
-              )}
             </div>
           ) : deployments.length === 0 ? (
             <div className="text-center py-32 border border-dashed border-zinc-800 rounded-3xl">
@@ -113,67 +110,85 @@ export default function Gallery() {
               <p className="text-zinc-600 font-light">There are currently no published builds to display.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {deployments.map((deployment, index) => (
-                <motion.div
-                  key={deployment.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: index * 0.05 }}
-                  className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
-                >
-                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
-                    {deployment.content ? (
-                      <iframe
-                        srcDoc={createPreviewSrcDoc(deployment.content || '')}
-                        title={deployment.title}
-                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
-                        sandbox="allow-scripts"
-                        tabIndex={-1}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
-                          <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+            <>
+              {isStaleData && (
+                <p className="text-center text-xs font-mono uppercase tracking-[0.2em] text-amber-300/80 mb-8">
+                  Showing cached gallery data while live updates are unavailable
+                </p>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {deployments.map((deployment, index) => (
+                  <motion.div
+                    key={deployment.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: index * 0.05 }}
+                    className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
+                  >
+                    <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
+                      {deployment.previewContent ? (
+                        <iframe
+                          srcDoc={createGalleryPreviewSrcDoc(deployment.previewContent || '') || undefined}
+                          title={deployment.title}
+                          className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
+                          sandbox="allow-scripts"
+                          tabIndex={-1}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
+                            <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+                          </div>
+                          <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
                         </div>
-                        <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
+                      )}
+                      <div className="absolute inset-0 z-10" />
+                    </div>
+                    
+                    <div className="p-6 flex-1 flex flex-col">
+                      <div className="flex items-start justify-between mb-4">
+                        <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4">
+                          {deployment.title || 'Untitled Build'}
+                        </h3>
+                        <a 
+                          href={`/pub/${deployment.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-zinc-500 hover:text-white transition-colors shrink-0 z-20 relative"
+                        >
+                          <ExternalLink size={18} />
+                        </a>
                       </div>
-                    )}
-                    <div className="absolute inset-0 z-10" />
-                  </div>
-                  
-                  <div className="p-6 flex-1 flex flex-col">
-                    <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4">
-                        {deployment.title || 'Untitled Build'}
-                      </h3>
-                      <a 
-                        href={`/pub/${deployment.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-zinc-500 hover:text-white transition-colors shrink-0 z-20 relative"
-                      >
-                        <ExternalLink size={18} />
-                      </a>
+                      
+                      <p className="text-sm text-zinc-500 font-light line-clamp-2 mb-6 flex-1">
+                        {deployment.description || 'No description provided for this build.'}
+                      </p>
+                      
+                      <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                          {formatGalleryDate(deployment.deployedAtMs)}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
+                          {deployment.status || 'Live'}
+                        </span>
+                      </div>
                     </div>
-                    
-                    <p className="text-sm text-zinc-500 font-light line-clamp-2 mb-6 flex-1">
-                      {deployment.description || 'No description provided for this build.'}
-                    </p>
-                    
-                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
-                        {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
-                      </span>
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
-                        {deployment.status || 'Live'}
-                      </span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+                  </motion.div>
+                ))}
+              </div>
+              {nextCursor && (
+                <div className="text-center mt-12">
+                  <button
+                    onClick={handleLoadMore}
+                    disabled={isLoadingMore}
+                    className="inline-flex items-center justify-center px-6 py-3 border border-zinc-700 rounded-xl text-xs font-mono uppercase tracking-[0.2em] text-zinc-300 hover:text-white hover:border-zinc-500 transition-colors disabled:opacity-50"
+                  >
+                    {isLoadingMore ? 'Loading...' : 'Load More'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>
