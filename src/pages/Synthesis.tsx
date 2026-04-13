@@ -679,15 +679,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
             <div className="space-y-8">
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
+                <h3 className="section-label mb-4">Target output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'app',        label: 'Web App',       icon: Rocket   },
-                    { id: 'game',       label: 'Game',          icon: Play     },
-                    { id: 'simulator',  label: 'Simulator',     icon: Zap      },
-                    { id: 'dashboard',  label: 'Dashboard',     icon: Layers   },
-                    { id: 'creative',   label: 'Creative Tool', icon: Palette  },
-                    { id: 'experience', label: 'Experience',    icon: Sparkles, pro: true },
+                    { id: 'app',        label: 'Web App',       desc: 'Deployable HTML/CSS/JS application',       icon: Rocket   },
+                    { id: 'game',       label: 'Game',          desc: 'Playable browser game with a game loop',   icon: Play     },
+                    { id: 'simulator',  label: 'Simulator',     desc: 'Interactive system with real-time controls', icon: Zap    },
+                    { id: 'dashboard',  label: 'Dashboard',     desc: 'Data display with live metrics',           icon: Layers   },
+                    { id: 'creative',   label: 'Creative Tool', desc: 'Canvas-based creation environment',        icon: Palette  },
+                    { id: 'experience', label: 'Experience',    desc: 'Immersive single-page interaction',         icon: Sparkles, pro: true },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -704,9 +704,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         }
                         setTargetOutput(opt.id as any);
                       }}
-                      className={`flex flex-col items-center justify-center gap-3 p-4 rounded-lg border transition-all relative ${
-                        targetOutput === opt.id 
-                          ? 'bg-[#111111] border-[#0074D9] text-white' 
+                      className={`flex flex-col items-start gap-2 p-4 rounded-lg border transition-all relative ${
+                        targetOutput === opt.id
+                          ? 'bg-[#111111] border-[#0074D9] text-white'
                           : 'bg-[#050505] border-[#222222] text-[#555555] hover:text-[#888888] hover:border-[#333333]'
                       }`}
                     >
@@ -715,15 +715,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           <Zap size={10} className="text-[#0074D9] fill-[#0074D9]" />
                         </div>
                       )}
-                      <opt.icon size={20} />
-                      <span className="text-[9px] font-mono uppercase tracking-widest text-center">{opt.label}</span>
+                      <opt.icon size={18} />
+                      <div className="space-y-0.5 text-left">
+                        <p className="text-[10px] font-mono uppercase tracking-widest leading-none">{opt.label}</p>
+                        <p className="text-[9px] font-sans leading-snug text-[#555555]">{opt.desc}</p>
+                      </div>
                     </button>
                   ))}
                 </div>
               </section>
 
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Template Library</h3>
+                <h3 className="section-label mb-4">Template library</h3>
                 <div className="space-y-3">
                   {TEMPLATES.map((template) => (
                     <button
@@ -744,7 +747,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section className="space-y-4">
-                <h3 className="tech-label text-[#555555]">Raw Input & Research</h3>
+                <h3 className="section-label">Raw input & research</h3>
                 <textarea 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
@@ -766,28 +769,30 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </button>
                 </div>
               ) : (
-                <button 
-                  onClick={handleGenerate}
-                  disabled={isGenerating || !prompt.trim()}
-                  className="tech-button w-full py-5 flex items-center justify-center gap-3"
-                >
-                  {isGenerating ? (
-                    <>
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                      >
+                <div title={prompt.trim().length < 20 && !isGenerating ? 'Add a description first' : undefined}>
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating || prompt.trim().length < 20}
+                    className="tech-button w-full py-5 flex items-center justify-center gap-3"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <motion.div
+                          animate={{ rotate: 360 }}
+                          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        >
+                          <Zap size={16} />
+                        </motion.div>
+                        Synthesizing...
+                      </>
+                    ) : (
+                      <>
                         <Zap size={16} />
-                      </motion.div>
-                      Synthesizing...
-                    </>
-                  ) : (
-                    <>
-                      <Zap size={16} />
-                      Build Product
-                    </>
-                  )}
-                </button>
+                        Build Product
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1064,40 +1069,62 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             </div>
             <aside className="hidden xl:flex w-[340px] border-l border-[#222222] bg-[#090909] p-5 overflow-y-auto no-scrollbar flex-col gap-5">
               <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
-                <p className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555]">Builder Shell</p>
+                <p className="section-label text-[#555555]">Builder shell</p>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase text-[#888888]">Current Phase</span>
+                  <span className="text-[10px] font-sans text-[#888888]">Current phase</span>
                   <span className="text-[10px] font-mono uppercase text-white">{currentStage}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase text-[#888888]">Build Status</span>
-                  <span className="text-[10px] font-mono uppercase text-[#2ECC40]">{Math.round(currentProgressValue)}%</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-[#141414] border border-[#202020] overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#39CCCC] transition-all duration-500" style={{ width: `${currentProgressValue}%` }} />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
-                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Active Agents</h3>
-                <div className="space-y-2">
-                  {activeAgents.map((agent) => (
-                    <div key={agent.agent} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b] space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">{agent.agent}</p>
-                        <span className={`text-[8px] font-mono uppercase tracking-widest ${agent.status === 'complete' ? 'text-[#2ECC40]' : agent.status === 'active' ? 'text-[#39CCCC]' : 'text-[#555555]'}`}>
-                          {agent.status === 'active' ? 'Running' : agent.status === 'complete' ? 'Complete' : 'Queued'}
-                        </span>
-                      </div>
-                      <p className="text-[9px] text-[#888888]">Task: {agent.task}</p>
-                      <p className="text-[9px] text-[#555555]">Output: {agent.output}</p>
+                {isGenerating ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-sans text-[#888888]">Build status</span>
+                      <span className="text-[10px] font-mono uppercase text-[#2ECC40]">{Math.round(currentProgressValue)}%</span>
                     </div>
-                  ))}
+                    <div className="w-full h-2 rounded-full bg-[#141414] border border-[#202020] overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#39CCCC] transition-all duration-500" style={{ width: `${currentProgressValue}%` }} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[10px] font-sans text-[#555555]">
+                    {generatedFiles.length > 0 ? 'Build complete' : 'Ready to start'}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="section-label text-[#888888]">Active agents</h3>
+                <div className="space-y-2">
+                  {(() => {
+                    const visible = activeAgents.filter((a) => a.status !== 'pending');
+                    const queuedCount = activeAgents.filter((a) => a.status === 'pending').length;
+                    return (
+                      <>
+                        {visible.map((agent) => (
+                          <div key={agent.agent} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">{agent.agent}</p>
+                              <span className={`text-[8px] font-mono uppercase tracking-widest ${agent.status === 'complete' ? 'text-[#2ECC40]' : 'text-[#39CCCC]'}`}>
+                                {agent.status === 'active' ? 'Running' : 'Complete'}
+                              </span>
+                            </div>
+                            <p className="text-[9px] text-[#888888]">Task: {agent.task}</p>
+                            <p className="text-[9px] text-[#555555]">Output: {agent.output}</p>
+                          </div>
+                        ))}
+                        {queuedCount > 0 && (
+                          <div className="rounded-lg border border-[#1f1f1f] px-3 py-2 bg-[#0b0b0b] flex items-center justify-between">
+                            <span className="text-[9px] font-sans text-[#555555]">{queuedCount} agent{queuedCount !== 1 ? 's' : ''} queued</span>
+                            <span className="text-[8px] font-mono uppercase tracking-widest text-[#333333]">Waiting</span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
               <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
-                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Files Being Generated</h3>
+                <h3 className="section-label text-[#888888]">Files being generated</h3>
                 <div className="space-y-2 max-h-40 overflow-y-auto no-scrollbar">
                   {(generatedFileNames.length ? generatedFileNames : ['index.html', 'db/schema.sql', 'api/routes.ts', 'seed/initial-data.json']).map((name) => (
                     <div key={name} className="text-[10px] font-mono text-[#888888] bg-[#0b0b0b] border border-[#1f1f1f] rounded px-2 py-1.5">
@@ -1108,7 +1135,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </div>
 
               <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
-                <h3 className="text-[10px] font-mono uppercase tracking-[0.18em] text-white">Build Journal</h3>
+                <h3 className="section-label text-[#888888]">Build journal</h3>
                 <div className="space-y-2 max-h-[360px] overflow-y-auto no-scrollbar pr-1">
                   {journalEntries.map((entry) => (
                     <div key={entry.stage} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b]">
