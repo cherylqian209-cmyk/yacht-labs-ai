@@ -120,6 +120,14 @@ service cloud.firestore {
                       (!('ownerId' in request.resource.data) || request.resource.data.ownerId == resource.data.ownerId);
         allow delete: if isProjectOwner(projectId) || isAdmin();
       }
+
+      match /thinkMessages/{messageId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
+
+      match /thinkState/{stateId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
       
       match /chats/{chatId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
