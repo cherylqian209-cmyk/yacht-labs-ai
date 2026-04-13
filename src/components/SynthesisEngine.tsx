@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { getGeminiKey, callGeminiWithRetry, chatWithGemini } from '../lib/gemini';
+import { chatWithGemini } from '../lib/gemini';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, Ship, RefreshCw, Terminal, Check, AlertCircle } from 'lucide-react';
