@@ -28,8 +28,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import OpenAI from 'openai';
-import { getGeminiKey, callGeminiWithRetry } from '../lib/gemini';
+import { chatWithGemini } from '../lib/gemini';
 import { createCheckoutSession } from '../lib/stripe';
 
 enum OperationType {
@@ -313,9 +312,6 @@ export default function OutreachTracker({ profile }: { profile: any }) {
     setIsGenerating(true);
 
     try {
-      const openai = new OpenAI({ apiKey: getGeminiKey(), dangerouslyAllowBrowser: true });
-      const model = "gpt-4o-mini";
-      
       const prompt = `
         Generate a highly personalized outreach message for the following lead:
         Name: ${selectedLead.name}
@@ -327,16 +323,11 @@ export default function OutreachTracker({ profile }: { profile: any }) {
         The product is "Yacht Labs", an AI-powered SaaS synthesis and deployment engine.
         Tone: Professional, helpful, concise, and slightly provocative (brutalist/modern vibe).
         Platform specific: If X, keep it short (DM style). If LinkedIn, more professional.
-        
+
         Return ONLY the message text.
       `;
 
-      const response = await callGeminiWithRetry(() => openai.chat.completions.create({
-        model,
-        messages: [{ role: "user", content: prompt }]
-      }));
-
-      const message = response.choices[0].message.content || "Failed to generate message.";
+      const message = await chatWithGemini([{ role: 'user', content: prompt }], 'You generate concise, high-conversion outreach messages.');
       await handleUpdateLead({ personalizedMessage: message });
       toast.success('Personalized message generated.');
     } catch (error) {

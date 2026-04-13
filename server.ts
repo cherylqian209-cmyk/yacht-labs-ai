@@ -4,6 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
 import Stripe from "stripe";
+import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
 import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
 import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
@@ -11,7 +12,6 @@ import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shou
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load Firebase Config
 const firebaseConfigPath = path.join(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 
@@ -19,6 +19,116 @@ const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
 
 let stripeClient: Stripe | null = null;
+
+type Provider = 'openai' | 'gemini';
+
+type ThinkRequest = {
+  messages?: { role: string; content: string }[];
+  systemInstruction?: string;
+  provider?: Provider;
+  model?: string;
+};
+
+const log = (scope: string, message: string, details: Record<string, unknown> = {}) => {
+  console.info(`[${scope}] ${message}`, details);
+};
+
+const sendApiError = (res: express.Response, status: number, code: string, message: string, details: Record<string, unknown> = {}) => {
+  return res.status(status).json({
+    ok: false,
+    error: {
+      code,
+      message,
+      details,
+      timestamp: new Date().toISOString(),
+    },
+  });
+};
+
+const resolveLlmConfig = () => {
+  const rawProvider = (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai').toLowerCase();
+  const provider = (rawProvider === 'gemini' ? 'gemini' : rawProvider === 'openai' ? 'openai' : null) as Provider | null;
+
+  const openaiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+
+  log('llm-config', 'resolved provider env', {
+    provider: rawProvider,
+    hasOpenAIKey: Boolean(openaiKey),
+    hasGeminiKey: Boolean(geminiKey),
+    nodeEnv: process.env.NODE_ENV || 'development',
+    vercelEnv: process.env.VERCEL_ENV || 'local',
+  });
+
+  if (!provider) {
+    throw new Error(`Unsupported provider '${rawProvider}'. Set LLM_PROVIDER to 'openai' or 'gemini'.`);
+  }
+
+  if (provider === 'openai') {
+    if (!openaiKey) {
+      throw new Error('OPENAI_API_KEY is required when LLM_PROVIDER=openai.');
+    }
+
+    return {
+      provider,
+      apiKey: openaiKey,
+      baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    };
+  }
+
+  if (!geminiKey) {
+    throw new Error('GEMINI_API_KEY is required when LLM_PROVIDER=gemini.');
+  }
+
+  return {
+    provider,
+    apiKey: geminiKey,
+    baseURL: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+  };
+};
+
+const callThinkLlm = async ({ messages = [], systemInstruction, provider, model }: ThinkRequest) => {
+  const config = resolveLlmConfig();
+
+  if (provider && provider !== config.provider) {
+    const error = new Error(`Provider mismatch: requested=${provider} configured=${config.provider}`);
+    (error as any).code = 'PROVIDER_MISMATCH';
+    throw error;
+  }
+
+  const openai = new OpenAI({
+    apiKey: config.apiKey,
+    baseURL: config.baseURL,
+  });
+
+  const formattedMessages = [
+    ...(systemInstruction ? [{ role: 'system', content: systemInstruction }] : []),
+    ...messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
+  ];
+
+  log('think-llm', 'executing llm call', {
+    provider: config.provider,
+    model: model || config.model,
+    messageCount: formattedMessages.length,
+    baseURL: config.baseURL,
+  });
+
+  const response = await openai.chat.completions.create({
+    model: model || config.model,
+    messages: formattedMessages as any,
+    temperature: 0.7,
+    max_tokens: 4096,
+  });
+
+  const content = response.choices[0]?.message?.content;
+  if (!content) {
+    throw new Error('LLM returned empty content');
+  }
+
+  return content;
+};
 
 function getStripe(): Stripe {
   if (!stripeClient) {
@@ -35,7 +145,6 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  // Stripe webhook needs raw body
   app.post("/api/webhooks/stripe", express.raw({ type: 'application/json' }), async (req, res) => {
     const sig = req.headers['stripe-signature'] as string;
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -69,15 +178,6 @@ async function startServer() {
           }, { merge: true });
           console.log(`Upgraded user ${userId} to ${plan} via webhook`);
         }
-      } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
-        const subscription = event.data.object as Stripe.Subscription;
-        const status = subscription.status;
-        // Find user by stripeSubscriptionId or stripeCustomerId
-        // Since we are using client SDK for most things, we might need to query the user
-        // But we can just use the admin SDK or query if we have it.
-        // Wait, we don't have admin SDK here, we are using client SDK.
-        // Client SDK can't query all users securely without rules, but server is running it.
-        // Actually, we can just let checkout.session.completed handle the initial upgrade.
       }
     } catch (error) {
       console.error('Error processing webhook:', error);
@@ -89,9 +189,81 @@ async function startServer() {
 
   app.use(express.json());
 
-  // API routes FIRST
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+  app.get("/api/health", async (_req, res) => {
+    try {
+      const content = await callThinkLlm({
+        messages: [{ role: 'user', content: 'Reply with OK' }],
+        systemInstruction: 'You are a healthcheck assistant. Reply with exactly: OK',
+      });
+
+      return res.json({
+        ok: true,
+        status: 'ok',
+        provider: (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai').toLowerCase(),
+        hasOpenAIKey: Boolean(process.env.OPENAI_API_KEY),
+        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+        llmCall: content,
+      });
+    } catch (error: any) {
+      const message = error?.message || 'Health check failed';
+      log('health', 'failed', { message });
+      if (message.includes('required')) {
+        return sendApiError(res, 500, 'MISSING_API_KEY', message, {
+          required: 'OPENAI_API_KEY or GEMINI_API_KEY based on provider',
+          provider: process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai',
+        });
+      }
+      return sendApiError(res, 500, 'HEALTHCHECK_FAILED', message);
+    }
+  });
+
+  app.post('/api/think/chat', async (req, res) => {
+    const body = req.body as ThinkRequest;
+
+    if (!Array.isArray(body?.messages) || body.messages.length === 0) {
+      return sendApiError(res, 400, 'INVALID_REQUEST', 'messages must be a non-empty array');
+    }
+
+    try {
+      const content = await callThinkLlm(body);
+      return res.json({ ok: true, content });
+    } catch (error: any) {
+      const message = error?.message || 'Think request failed';
+      log('think-api', 'llm request failed', {
+        message,
+        provider: body?.provider || process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai',
+      });
+
+      if ((error as any)?.code === 'PROVIDER_MISMATCH') {
+        return sendApiError(res, 400, 'PROVIDER_MISMATCH', message);
+      }
+      if (message.includes('required')) {
+        return sendApiError(res, 500, 'MISSING_API_KEY', message);
+      }
+      if (message.includes('401') || message.toLowerCase().includes('invalid api key')) {
+        return sendApiError(res, 401, 'INVALID_API_KEY', 'Invalid API key for configured provider', { provider: process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai' });
+      }
+
+      return sendApiError(res, 500, 'LLM_CALL_FAILED', message);
+    }
+  });
+
+  app.post('/api/think/design-prompt', async (req, res) => {
+    const { target, context } = req.body || {};
+    if (!context || typeof context !== 'string') {
+      return sendApiError(res, 400, 'INVALID_REQUEST', 'context is required');
+    }
+
+    const prompt = `Build a polished ${target || 'web app'} concept and return only one complete [FILE: index.html] with inline CSS/JS. Idea: ${context}`;
+    try {
+      const content = await callThinkLlm({
+        messages: [{ role: 'user', content: prompt }],
+        systemInstruction: 'You are an expert frontend engineer and product designer. Return only final html.',
+      });
+      return res.json({ ok: true, content });
+    } catch (error: any) {
+      return sendApiError(res, 500, 'LLM_CALL_FAILED', error?.message || 'Failed to generate design prompt');
+    }
   });
 
   app.post("/api/create-checkout-session", async (req, res) => {
@@ -135,40 +307,30 @@ async function startServer() {
     }
   });
 
-  // Serve runtime config for the frontend
-  app.get("/config.js", (req, res) => {
+  app.get("/config.js", (_req, res) => {
     res.type("application/javascript");
-    res.send(`
-      window.process = window.process || {};
-      window.process.env = window.process.env || {};
-      window.process.env.GEMINI_API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || "")};
-      window.process.env.OPENAI_API_KEY = ${JSON.stringify(process.env.OPENAI_API_KEY || "")};
-      window.process.env.API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || process.env.API_KEY || "")};
-    `);
+    res.send(`window.process = window.process || {}; window.process.env = window.process.env || {};`);
   });
 
   app.post("/api/acoustics/echo", async (req, res) => {
     const { project_id, event, data, timestamp } = req.body;
-    
+
     if (!project_id || !event) {
       return res.status(400).json({ error: "Missing project_id or event" });
     }
 
     try {
-      // 1. Get Project Owner
       const projectDoc = await getDoc(doc(db, "projects", project_id));
       if (!projectDoc.exists()) {
         return res.status(404).json({ error: "Project not found" });
       }
       const ownerId = projectDoc.data().ownerId;
 
-      // 2. Check if Owner is Pro/Founder
       const userDoc = await getDoc(doc(db, "users", ownerId));
       const userData = userDoc.data();
       const isPro = userData?.isPro || userData?.isFounder;
 
       if (isPro) {
-        // 3. Save to acoustics_logs
         await addDoc(collection(db, "acoustics_logs"), {
           projectId: project_id,
           event,
@@ -186,7 +348,6 @@ async function startServer() {
     }
   });
 
-  // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -194,12 +355,10 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    // In production, serve static files from dist/
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    
-    // SPA fallback: serve index.html for all non-file requests
-    app.get('*', (req, res) => {
+
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
