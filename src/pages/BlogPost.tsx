@@ -11,8 +11,25 @@ export default function BlogPost() {
 
   useEffect(() => {
     if (post) {
-      document.title = `${post.title} | Yacht Labs Blog`;
-      // In a real app, you'd also update meta tags here for SEO
+      document.title = post.metaTitle ?? `${post.title} | Yacht Labs Blog`;
+
+      const upsertMetaTag = (name: string, content: string) => {
+        let tag = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
+        if (!tag) {
+          tag = document.createElement('meta');
+          tag.setAttribute('name', name);
+          document.head.appendChild(tag);
+        }
+        tag.setAttribute('content', content);
+      };
+
+      if (post.metaDescription) {
+        upsertMetaTag('description', post.metaDescription);
+      }
+
+      if (post.keywords?.length) {
+        upsertMetaTag('keywords', post.keywords.join(', '));
+      }
     }
   }, [post]);
 
