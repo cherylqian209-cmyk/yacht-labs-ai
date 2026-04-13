@@ -63,6 +63,17 @@ test('parseGeneratedArtifactsStrict accepts valid json schema', () => {
   assert.equal(result.files.length, 1);
 });
 
+test('parseGeneratedArtifactsStrict falls back to marker payload when json parse fails', () => {
+  const raw = `{"files":[{"path":"index.html","content":"<!doctype html><html><body>Broken json"}
+BUILD_ARTIFACT_START
+[FILE: index.html]
+<!doctype html><html><body>From markers</body></html>
+BUILD_ARTIFACT_END`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.match(result.files[0].content, /From markers/);
+});
+
 test('parseGeneratedArtifactsStrict recovers html with prose before document', () => {
   const raw = `Summary:
 <!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>`;
