@@ -87,6 +87,19 @@ export interface BuildPipelineResult {
   };
 }
 
+interface ArtifactContractParseResult {
+  files: ParsedFile[];
+  error?: string;
+}
+
+interface ArtifactRecoveryResult {
+  files: ParsedFile[];
+  error?: string;
+  source: 'strict_json' | 'tagged_artifact' | 'standalone_html' | 'none';
+  rawFormat: 'json' | 'tagged' | 'html' | 'markdown_fenced' | 'unknown' | 'empty';
+  strategy: 'strict_json' | 'build_artifact_markers' | 'file_blocks' | 'standalone_html' | 'none';
+}
+
 export const normalizeGeneratedHtml = (content: string): string => {
   let normalized = content.trim().replace(/^\uFEFF/, '');
   normalized = normalized.replace(/^@+\s*doctype\b/i, '<!doctype');
@@ -770,6 +783,16 @@ const stripWrapperHeadings = (text: string): string =>
     .replace(/^\s*(?:[-*]\s*)?(?:changelog|summary|notes?|what changed|changes made)\s*:.*$/gim, '')
     .trim();
 
+const detectRawResponseFormat = (text: string): ArtifactRecoveryResult['rawFormat'] => {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return 'empty';
+  if (/^\s*```/i.test(trimmed)) return 'markdown_fenced';
+  if (/^\s*\{[\s\S]*"files"\s*:/i.test(trimmed)) return 'json';
+  if (trimmed.includes(BUILD_ARTIFACT_START) || trimmed.includes(BUILD_ARTIFACT_END) || /\[\s*FILE:\s*.+?\]/i.test(trimmed)) return 'tagged';
+  if (/<!doctype\s+html/i.test(trimmed) || /<html\b/i.test(trimmed)) return 'html';
+  return 'unknown';
+};
+
 const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
   const source = (text || '').trim();
   if (!source) return [];
@@ -796,37 +819,44 @@ const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
 
 const recoverArtifactFiles = (raw: string): ArtifactRecoveryResult => {
   const trimmed = (raw || '').trim();
-  if (!trimmed) return { files: [], error: 'Empty model output.', source: 'none' };
+  const rawFormat = detectRawResponseFormat(raw);
+  console.info(`[buildEngine] Raw response format detected: ${rawFormat}`);
+
+  if (!trimmed) {
+    return { files: [], error: 'Empty model output.', source: 'none', rawFormat, strategy: 'none' };
+  }
   if (trimmed.includes(BUILD_ARTIFACT_ERROR)) {
-    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none' };
+    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none', rawFormat, strategy: 'none' };
   }
 
   const normalized = stripWrapperHeadings(stripMarkdownFences(trimmed));
   const strictJson = parseJsonArtifacts(normalized);
-  if (strictJson.length) return { files: strictJson, source: 'strict_json' };
+  if (strictJson.length) return { files: strictJson, source: 'strict_json', rawFormat, strategy: 'strict_json' };
 
   const startIdx = normalized.indexOf(BUILD_ARTIFACT_START);
   const endIdx = normalized.lastIndexOf(BUILD_ARTIFACT_END);
   if (startIdx >= 0 || endIdx >= 0) {
     if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
-      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none' };
+      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none', rawFormat, strategy: 'build_artifact_markers' };
     }
     const payload = normalized.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
     const taggedFiles = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
-    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact' };
-    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none' };
+    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact', rawFormat, strategy: 'build_artifact_markers' };
+    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none', rawFormat, strategy: 'build_artifact_markers' };
   }
 
   const tagged = parseFileBlocks(normalized);
-  if (tagged.length) return { files: tagged, source: 'tagged_artifact' };
+  if (tagged.length) return { files: tagged, source: 'tagged_artifact', rawFormat, strategy: 'file_blocks' };
 
   const standaloneHtml = extractStandaloneHtmlArtifact(normalized);
-  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html' };
+  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html', rawFormat, strategy: 'standalone_html' };
 
   return {
     files: [],
     error: 'Missing recoverable artifact content. Expected structured JSON, tagged artifacts, or a standalone HTML document.',
-    source: 'none'
+    source: 'none',
+    rawFormat,
+    strategy: 'none'
   };
 };
 
@@ -1096,7 +1126,9 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
 const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
   const recovered = recoverArtifactFiles(raw);
+  console.info(`[buildEngine] Extraction strategy used: ${recovered.strategy}`);
   if (recovered.error) {
+    console.warn(`[buildEngine] Validation failure reason: ${recovered.error}`);
     issues.push({
       code: 'artifact_contract_violation',
       severity: 'error',
@@ -1255,14 +1287,14 @@ Your previous response could not be recovered into a clean deployable artifact.
 Previous response:
 ${output}
 
-Return ONLY one of:
-1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections
-2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}
+Return ONLY a complete standalone index.html document.
 
 Hard constraints:
+- Response must begin with <!doctype html> (or <html>) and end with </html>
+- Include all CSS/JS inline inside this single document
 - No markdown fences
 - No commentary, summaries, changelogs, or freeform prose
-- Include index.html
+- No text before or after the HTML document
 - Return BUILD_ARTIFACT_ERROR if you cannot comply
 `;
 
@@ -1386,17 +1418,30 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
 
-  if (strictParsed.error) {
+  const hasExtractionOrDeployValidationFailure = (): boolean =>
+    Boolean(strictParsed.error) || issues.some((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
+
+  if (hasExtractionOrDeployValidationFailure()) {
     attemptedRepair = true;
     const corrected = await chatWithGemini([
       { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
-    ], 'You are a strict artifact serializer. Output structured artifacts only.');
+    ], 'You are a strict HTML correction engine. Return only a complete standalone index.html document.');
     if (corrected) {
       rawOutput = corrected;
       contractIssues = validateArtifactContract(corrected);
       strictParsed = parseGeneratedArtifactsStrict(corrected);
       files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
       issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+      const retrySucceeded = !hasExtractionOrDeployValidationFailure();
+      console.info(`[buildEngine] Retry succeeded: ${retrySucceeded ? 'yes' : 'no'}`);
+      if (!retrySucceeded) {
+        const firstFailure = issues.find((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
+        if (firstFailure) {
+          console.warn(`[buildEngine] Validation failure reason: ${firstFailure.message}`);
+        }
+      }
+    } else {
+      console.info('[buildEngine] Retry succeeded: no (empty retry response)');
     }
   }
 
