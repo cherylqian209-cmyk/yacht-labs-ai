@@ -6,6 +6,7 @@ import fs from "fs";
 import Stripe from "stripe";
 import { initializeApp } from 'firebase/app';
 import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
+import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,9 +96,10 @@ async function startServer() {
 
   app.post("/api/create-checkout-session", async (req, res) => {
     const { priceId, userId, plan } = req.body;
-    
-    const finalPriceId = priceId || (plan === 'pro' ? process.env.STRIPE_PRICE_ID_PRO : process.env.STRIPE_PRICE_ID_FREE);
-    
+    const resolvedPlan = resolvePlan(plan);
+
+    const finalPriceId = priceId || (resolvedPlan === 'pro' ? process.env.STRIPE_PRICE_ID_PRO : process.env.STRIPE_PRICE_ID_FREE);
+
     if (!finalPriceId || !userId) {
       return res.status(400).json({ error: "Missing priceId or userId. Please ensure STRIPE_PRICE_ID_PRO is set in secrets." });
     }
@@ -105,23 +107,26 @@ async function startServer() {
     try {
       const stripe = getStripe();
       const origin = req.headers.origin || process.env.APP_URL || `http://localhost:${PORT}`;
-      
-      const session = await stripe.checkout.sessions.create({
-        line_items: [
-          {
-            price: finalPriceId,
-            quantity: 1,
-          },
-        ],
-        mode: 'subscription',
-        success_url: `${origin}/studio/success?plan=${plan || 'pro'}&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/studio`,
-        client_reference_id: userId,
-        metadata: {
-          userId: userId,
-          plan: plan || 'pro'
-        }
+      const sessionParams = buildCheckoutSessionParams({
+        finalPriceId,
+        userId,
+        plan: resolvedPlan,
+        origin,
       });
+
+      const stripeEnvironment = resolveStripeEnvironment(process.env.STRIPE_SECRET_KEY);
+      console.info(`[stripe] Creating checkout session for user=${userId} plan=${resolvedPlan} env=${stripeEnvironment} allowPromotionCodes=${String(shouldAllowPromotionCodes(resolvedPlan))}`);
+
+      if (shouldAllowPromotionCodes(resolvedPlan)) {
+        try {
+          const activePromotionCodes = await stripe.promotionCodes.list({ active: true, limit: 1 });
+          console.info(`[stripe] Active promotion code availability: count=${activePromotionCodes.data.length} env=${stripeEnvironment}`);
+        } catch (promoError) {
+          console.warn('[stripe] Unable to verify active promotion codes for current environment', promoError);
+        }
+      }
+
+      const session = await stripe.checkout.sessions.create(sessionParams);
 
       res.json({ url: session.url });
     } catch (error: any) {
