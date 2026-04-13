@@ -3,10 +3,11 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
+import crypto from "crypto";
 import Stripe from "stripe";
 import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc, getDocs, query, where, orderBy, updateDoc } from 'firebase/firestore';
 import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,6 +44,17 @@ const sendApiError = (res: express.Response, status: number, code: string, messa
       timestamp: new Date().toISOString(),
     },
   });
+};
+
+const timestampToIso = (value: any): string | null => {
+  if (!value) return null;
+  if (typeof value?.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return null;
 };
 
 const resolveLlmConfig = () => {
@@ -336,6 +348,249 @@ async function startServer() {
     } catch (error: any) {
       console.error("Stripe Session Error:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/settings/billing/manage', async (req, res) => {
+    const { userId } = req.body || {};
+    if (!userId) {
+      return res.status(400).json({ error: 'Missing userId' });
+    }
+
+    try {
+      const userDoc = await getDoc(doc(db, 'users', userId));
+      if (!userDoc.exists()) {
+        return res.status(404).json({ error: 'User profile not found' });
+      }
+      const stripeCustomerId = userDoc.data()?.stripeCustomerId;
+      if (!stripeCustomerId) {
+        return res.status(400).json({ error: 'No Stripe customer found for this account' });
+      }
+
+      const stripe = getStripe();
+      const origin = req.headers.origin || process.env.APP_URL || `http://localhost:${PORT}`;
+      const session = await stripe.billingPortal.sessions.create({
+        customer: stripeCustomerId,
+        return_url: `${origin}/studio/settings?section=billing`,
+      });
+      return res.json({ ok: true, url: session.url });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to open billing portal' });
+    }
+  });
+
+  app.post('/api/settings/billing/cancel', async (req, res) => {
+    const { userId } = req.body || {};
+    if (!userId) {
+      return res.status(400).json({ error: 'Missing userId' });
+    }
+
+    try {
+      const userRef = doc(db, 'users', userId);
+      const userDoc = await getDoc(userRef);
+      if (!userDoc.exists()) {
+        return res.status(404).json({ error: 'User profile not found' });
+      }
+      const stripeSubscriptionId = userDoc.data()?.stripeSubscriptionId;
+      if (!stripeSubscriptionId) {
+        return res.status(400).json({ error: 'No active Stripe subscription found' });
+      }
+
+      const stripe = getStripe();
+      await stripe.subscriptions.update(stripeSubscriptionId, { cancel_at_period_end: true });
+      await setDoc(userRef, { cancelAtPeriodEnd: true, updatedAt: new Date().toISOString() }, { merge: true });
+      return res.json({ ok: true, message: 'Your subscription will cancel at the end of the current billing period.' });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to cancel subscription' });
+    }
+  });
+
+  app.get('/api/settings/api-keys', async (req, res) => {
+    const userId = String(req.query.userId || '');
+    if (!userId) {
+      return res.status(400).json({ error: 'Missing userId' });
+    }
+    try {
+      const keysQuery = query(collection(db, 'api_keys'), where('uid', '==', userId), orderBy('createdAt', 'desc'));
+      const snapshot = await getDocs(keysQuery);
+      const keys = snapshot.docs.map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          label: data.label || 'Key',
+          prefix: data.prefix || 'yl_',
+          createdAt: timestampToIso(data.createdAt),
+          lastUsedAt: timestampToIso(data.lastUsedAt),
+          status: data.status || 'active',
+          revokedAt: timestampToIso(data.revokedAt),
+        };
+      });
+      return res.json({ ok: true, keys });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to load API keys' });
+    }
+  });
+
+  app.post('/api/settings/api-keys', async (req, res) => {
+    const { userId, label } = req.body || {};
+    if (!userId || !label) {
+      return res.status(400).json({ error: 'Missing userId or label' });
+    }
+    try {
+      const secret = `yl_${crypto.randomBytes(24).toString('hex')}`;
+      const prefix = secret.slice(0, 10);
+      const hash = crypto.createHash('sha256').update(secret).digest('hex');
+      const createdAt = new Date();
+      const docRef = await addDoc(collection(db, 'api_keys'), {
+        uid: userId,
+        label: String(label).trim(),
+        prefix,
+        keyHash: hash,
+        status: 'active',
+        createdAt,
+        revokedAt: null,
+        lastUsedAt: null,
+      });
+      return res.json({
+        ok: true,
+        key: secret,
+        record: {
+          id: docRef.id,
+          label: String(label).trim(),
+          prefix,
+          createdAt: createdAt.toISOString(),
+          lastUsedAt: null,
+          status: 'active',
+          revokedAt: null,
+        },
+      });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to create API key' });
+    }
+  });
+
+  app.post('/api/settings/api-keys/:keyId/revoke', async (req, res) => {
+    const { userId } = req.body || {};
+    const { keyId } = req.params;
+    if (!userId || !keyId) {
+      return res.status(400).json({ error: 'Missing userId or keyId' });
+    }
+    try {
+      const keyRef = doc(db, 'api_keys', keyId);
+      const keyDoc = await getDoc(keyRef);
+      if (!keyDoc.exists()) {
+        return res.status(404).json({ error: 'API key not found' });
+      }
+      if (keyDoc.data()?.uid !== userId) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      await updateDoc(keyRef, {
+        status: 'revoked',
+        revokedAt: new Date(),
+      });
+      return res.json({ ok: true });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to revoke API key' });
+    }
+  });
+
+  app.post('/api/settings/api-keys/:keyId/rotate', async (req, res) => {
+    const { userId, label } = req.body || {};
+    const { keyId } = req.params;
+    if (!userId || !keyId) {
+      return res.status(400).json({ error: 'Missing userId or keyId' });
+    }
+    try {
+      const keyRef = doc(db, 'api_keys', keyId);
+      const keyDoc = await getDoc(keyRef);
+      if (!keyDoc.exists()) {
+        return res.status(404).json({ error: 'API key not found' });
+      }
+      if (keyDoc.data()?.uid !== userId) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      await updateDoc(keyRef, {
+        status: 'revoked',
+        revokedAt: new Date(),
+      });
+
+      const secret = `yl_${crypto.randomBytes(24).toString('hex')}`;
+      const prefix = secret.slice(0, 10);
+      const hash = crypto.createHash('sha256').update(secret).digest('hex');
+      const createdAt = new Date();
+      const docRef = await addDoc(collection(db, 'api_keys'), {
+        uid: userId,
+        label: String(label || keyDoc.data()?.label || 'Rotated key').trim(),
+        prefix,
+        keyHash: hash,
+        status: 'active',
+        createdAt,
+        revokedAt: null,
+        lastUsedAt: null,
+      });
+
+      return res.json({
+        ok: true,
+        key: secret,
+        record: {
+          id: docRef.id,
+          label: String(label || keyDoc.data()?.label || 'Rotated key').trim(),
+          prefix,
+          createdAt: createdAt.toISOString(),
+          lastUsedAt: null,
+          status: 'active',
+          revokedAt: null,
+        },
+      });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to rotate API key' });
+    }
+  });
+
+  app.get('/api/settings/usage', async (req, res) => {
+    const userId = String(req.query.userId || '');
+    if (!userId) {
+      return res.status(400).json({ error: 'Missing userId' });
+    }
+    try {
+      const [projectsSnap, deploymentsSnap, acousticsSnap, supportSnap] = await Promise.all([
+        getDocs(query(collection(db, 'projects'), where('ownerId', '==', userId))),
+        getDocs(query(collection(db, 'deployments'), where('userId', '==', userId))),
+        getDocs(query(collection(db, 'acoustics_logs'), where('ownerId', '==', userId))),
+        getDocs(query(collection(db, 'support_tickets'), where('uid', '==', userId))),
+      ]);
+
+      return res.json({
+        ok: true,
+        usage: {
+          projects: projectsSnap.size,
+          deployments: deploymentsSnap.size,
+          acousticsEvents: acousticsSnap.size,
+          supportTickets: supportSnap.size,
+        },
+      });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to fetch usage summary' });
+    }
+  });
+
+  app.post('/api/settings/security/delete-account', async (req, res) => {
+    const { userId, email } = req.body || {};
+    if (!userId) {
+      return res.status(400).json({ error: 'Missing userId' });
+    }
+    try {
+      await addDoc(collection(db, 'support_tickets'), {
+        uid: userId,
+        email: email || null,
+        type: 'account_deletion',
+        status: 'pending',
+        message: 'User requested permanent account deletion.',
+        createdAt: new Date(),
+      });
+      return res.json({ ok: true, message: 'Deletion request submitted. We will process this request within 48 hours.' });
+    } catch (error: any) {
+      return res.status(500).json({ error: error?.message || 'Unable to submit deletion request' });
     }
   });
 
