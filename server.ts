@@ -91,6 +91,7 @@ const resolveLlmConfig = () => {
 
 const callThinkLlm = async ({ messages = [], systemInstruction, provider, model }: ThinkRequest) => {
   const config = resolveLlmConfig();
+  const selectedModel = model || config.model;
 
   if (provider && provider !== config.provider) {
     const error = new Error(`Provider mismatch: requested=${provider} configured=${config.provider}`);
@@ -110,17 +111,39 @@ const callThinkLlm = async ({ messages = [], systemInstruction, provider, model 
 
   log('think-llm', 'executing llm call', {
     provider: config.provider,
-    model: model || config.model,
+    model: selectedModel,
     messageCount: formattedMessages.length,
     baseURL: config.baseURL,
   });
 
-  const response = await openai.chat.completions.create({
-    model: model || config.model,
-    messages: formattedMessages as any,
-    temperature: 0.7,
-    max_tokens: 4096,
-  });
+  let response;
+  try {
+    response = await openai.chat.completions.create({
+      model: selectedModel,
+      messages: formattedMessages as any,
+      temperature: 0.7,
+      max_tokens: 4096,
+    });
+  } catch (error: any) {
+    const status = error?.status ?? error?.code;
+    const message = error?.message || 'LLM call failed';
+    const isPermissionError =
+      status === 403 ||
+      String(message).toLowerCase().includes('insufficient permissions') ||
+      String(message).toLowerCase().includes('permission');
+
+    if (isPermissionError) {
+      const mapped = new Error(
+        `Insufficient permissions for configured provider/model. provider=${config.provider} model=${selectedModel}`
+      );
+      (mapped as any).code = 'INSUFFICIENT_PERMISSIONS';
+      (mapped as any).status = 403;
+      (mapped as any).details = { provider: config.provider, model: selectedModel, baseURL: config.baseURL };
+      throw mapped;
+    }
+
+    throw error;
+  }
 
   const content = response.choices[0]?.message?.content;
   if (!content) {
@@ -236,6 +259,15 @@ async function startServer() {
 
       if ((error as any)?.code === 'PROVIDER_MISMATCH') {
         return sendApiError(res, 400, 'PROVIDER_MISMATCH', message);
+      }
+      if ((error as any)?.code === 'INSUFFICIENT_PERMISSIONS') {
+        return sendApiError(
+          res,
+          403,
+          'INSUFFICIENT_PERMISSIONS',
+          'Configured LLM credentials do not have permission for the selected model/provider',
+          (error as any)?.details || {}
+        );
       }
       if (message.includes('required')) {
         return sendApiError(res, 500, 'MISSING_API_KEY', message);

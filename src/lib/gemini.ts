@@ -20,7 +20,9 @@ const postJson = async (path: string, body: Record<string, unknown>) => {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error((payload as any)?.error?.message || 'LLM request failed');
+    const code = (payload as any)?.error?.code;
+    const message = (payload as any)?.error?.message || 'LLM request failed';
+    throw new Error(code ? `${code}: ${message}` : message);
   }
 
   return payload;
