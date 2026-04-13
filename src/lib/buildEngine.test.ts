@@ -67,6 +67,21 @@ test('validateGeneratedApp flags shallow full-stack output when full-stack is re
   assert.ok(issues.some((i) => i.code === 'shallow_fullstack'));
 });
 
+test('validateGeneratedApp catches unresolved loading, unbound nav, and missing route destination', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <header><a href="/reports">Reports</a></header>
+      <main><p>Loading...</p></main>
+      <script>console.log('boot')</script>
+    </body></html>`
+  }];
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'unresolved_loading_state'));
+  assert.ok(issues.some((i) => i.code === 'missing_route_destination'));
+  assert.ok(issues.some((i) => i.code === 'unbound_navigation'));
+});
+
 test('validateGeneratedApp passes on wired interactive app shell', () => {
   const files = [{
     name: 'index.html',
