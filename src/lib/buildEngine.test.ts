@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');

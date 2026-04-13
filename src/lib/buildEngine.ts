@@ -100,6 +100,10 @@ interface ArtifactRecoveryResult {
   strategy: 'strict_json' | 'build_artifact_markers' | 'file_blocks' | 'standalone_html' | 'none';
 }
 
+const BUILD_ARTIFACT_START = 'BUILD_ARTIFACT_START';
+const BUILD_ARTIFACT_END = 'BUILD_ARTIFACT_END';
+const BUILD_ARTIFACT_ERROR = 'BUILD_ARTIFACT_ERROR';
+
 export const normalizeGeneratedHtml = (content: string): string => {
   let normalized = content.trim().replace(/^\uFEFF/, '');
   normalized = normalized.replace(/^@+\s*doctype\b/i, '<!doctype');
@@ -236,6 +240,8 @@ const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
 const SAFE_BOOTSTRAP_SCRIPT = `
 <script id="${SAFE_BOOTSTRAP_MARKER}">
 (() => {
+  window.addEventListener('error', () => {});
+  window.addEventListener('unhandledrejection', () => {});
   const root = document.getElementById('app') || document.body;
   const fallback = (message) => {
     try {
@@ -845,8 +851,10 @@ const recoverArtifactFiles = (raw: string): ArtifactRecoveryResult => {
     return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none', rawFormat, strategy: 'build_artifact_markers' };
   }
 
-  const tagged = parseFileBlocks(normalized);
-  if (tagged.length) return { files: tagged, source: 'tagged_artifact', rawFormat, strategy: 'file_blocks' };
+  if (/\[\s*FILE:\s*.+?\]/i.test(normalized)) {
+    const tagged = parseFileBlocks(normalized);
+    if (tagged.length) return { files: tagged, source: 'tagged_artifact', rawFormat, strategy: 'file_blocks' };
+  }
 
   const standaloneHtml = extractStandaloneHtmlArtifact(normalized);
   if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html', rawFormat, strategy: 'standalone_html' };
