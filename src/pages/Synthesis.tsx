@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
 import { chatWithGemini } from '../lib/gemini';
 import { parseGeneratedFiles, runBuildPipeline } from '../lib/buildEngine';
-import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
+import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, getDoc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
