@@ -6,7 +6,7 @@ import fs from "fs";
 import Stripe from "stripe";
 import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc, getDocs, query, orderBy, limit, startAfter, Timestamp } from 'firebase/firestore';
 import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,6 +17,21 @@ const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+const PUBLIC_GALLERY_CACHE_MS = 10 * 60 * 1000;
+
+type PublicGalleryPayload = {
+  items: Array<{
+    id: string;
+    title: string;
+    description: string;
+    status: string;
+    deployedAtMs: number | null;
+    previewContent: string;
+  }>;
+  nextCursor: string | null;
+};
+
+const publicGalleryCache = new Map<string, { expiresAt: number; payload: PublicGalleryPayload }>();
 
 let stripeClient: Stripe | null = null;
 
@@ -163,6 +178,70 @@ function getStripe(): Stripe {
   }
   return stripeClient;
 }
+
+const parseGalleryLimit = (raw: unknown) => {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 6;
+  return Math.max(1, Math.min(24, Math.floor(parsed)));
+};
+
+const mapGalleryDoc = (id: string, raw: Record<string, any>) => {
+  const deployedAt = raw?.deployedAt;
+  const deployedAtMs =
+    deployedAt && typeof deployedAt.toMillis === 'function'
+      ? deployedAt.toMillis()
+      : typeof raw?.deployedAtMs === 'number'
+      ? raw.deployedAtMs
+      : null;
+
+  return {
+    id,
+    title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Untitled Build',
+    description:
+      typeof raw?.description === 'string' && raw.description.trim()
+        ? raw.description
+        : 'No description provided for this build.',
+    status: typeof raw?.status === 'string' && raw.status.trim() ? raw.status : 'Live',
+    deployedAtMs,
+    previewContent:
+      typeof raw?.previewContent === 'string'
+        ? raw.previewContent
+        : typeof raw?.content === 'string'
+        ? raw.content
+        : '',
+  };
+};
+
+const readPublicGallery = async (cursorMs: number | null, pageSize: number): Promise<PublicGalleryPayload> => {
+  const galleryCollection = collection(db, 'public_gallery');
+  const deploymentsCollection = collection(db, 'deployments');
+
+  const buildQuery = (sourceCollection: ReturnType<typeof collection>) =>
+    cursorMs
+      ? query(sourceCollection, orderBy('deployedAt', 'desc'), startAfter(Timestamp.fromMillis(cursorMs)), limit(pageSize + 1))
+      : query(sourceCollection, orderBy('deployedAt', 'desc'), limit(pageSize + 1));
+
+  let snapshot = await getDocs(buildQuery(galleryCollection));
+
+  // Migration-safe fallback until public_gallery is fully populated.
+  if (snapshot.empty && cursorMs === null) {
+    snapshot = await getDocs(buildQuery(deploymentsCollection));
+  }
+
+  const docs = snapshot.docs.slice(0, pageSize);
+  const items = docs.map((item) => mapGalleryDoc(item.id, item.data() as Record<string, any>));
+  const tail = docs[docs.length - 1];
+  const tailTimestamp = tail?.get('deployedAt');
+  const nextCursor =
+    snapshot.docs.length > pageSize && tailTimestamp && typeof tailTimestamp.toMillis === 'function'
+      ? String(tailTimestamp.toMillis())
+      : null;
+
+  return {
+    items,
+    nextCursor,
+  };
+};
 
 async function startServer() {
   const app = express();
@@ -336,6 +415,31 @@ async function startServer() {
     } catch (error: any) {
       console.error("Stripe Session Error:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/public-gallery', async (req, res) => {
+    const pageSize = parseGalleryLimit(req.query.limit);
+    const cursorMs = req.query.cursor ? Number(req.query.cursor) : null;
+    const normalizedCursor = Number.isFinite(cursorMs as number) ? (cursorMs as number) : null;
+    const cacheKey = `${pageSize}:${normalizedCursor ?? 'first'}`;
+    const now = Date.now();
+    const cached = publicGalleryCache.get(cacheKey);
+
+    if (cached && cached.expiresAt > now) {
+      return res.json(cached.payload);
+    }
+
+    try {
+      const payload = await readPublicGallery(normalizedCursor, pageSize);
+      publicGalleryCache.set(cacheKey, {
+        payload,
+        expiresAt: now + PUBLIC_GALLERY_CACHE_MS,
+      });
+      return res.json(payload);
+    } catch (error: any) {
+      console.error('Public gallery fetch failed:', error);
+      return sendApiError(res, 500, 'PUBLIC_GALLERY_FETCH_FAILED', error?.message || 'Failed to fetch gallery');
     }
   });
 
