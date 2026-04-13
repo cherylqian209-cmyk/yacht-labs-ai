@@ -3,6 +3,7 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
+import crypto from "crypto";
 import Stripe from "stripe";
 import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
@@ -58,6 +59,17 @@ const sendApiError = (res: express.Response, status: number, code: string, messa
       timestamp: new Date().toISOString(),
     },
   });
+};
+
+const timestampToIso = (value: any): string | null => {
+  if (!value) return null;
+  if (typeof value?.toDate === 'function') {
+    return value.toDate().toISOString();
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return null;
 };
 
 const resolveLlmConfig = () => {

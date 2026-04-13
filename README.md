@@ -1,35 +1,69 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Yacht Labs Settings Backend (Next.js + Prisma + Stripe)
 
-# Run and deploy your AI Studio app
+This project provides a production-focused settings surface for Yacht Labs with authenticated API key management, billing, and usage tracking.
 
-This contains everything you need to run your app locally.
+## Stack
 
-View your app in AI Studio: https://ai.studio/apps/c7880c17-d4cd-49ec-af62-65c820645dfa
+- Next.js App Router
+- PostgreSQL + Prisma
+- NextAuth (OAuth)
+- Stripe Billing Portal + Webhooks
 
-## Run Locally
+## Environment variables
 
-**Prerequisites:**  Node.js
+Use `.env.example` as a template.
 
+Required vars:
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+- `DATABASE_URL`
+- `NEXTAUTH_URL`
+- `NEXTAUTH_SECRET`
+- `GITHUB_ID`
+- `GITHUB_SECRET`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_PRO_MONTHLY`
 
-## Firestore permissions troubleshooting (Think / Build)
-
-This app uses a named Firestore database (`firestoreDatabaseId`) instead of only `(default)`.
-
-- Config source: [`firebase-applet-config.json`](./firebase-applet-config.json)
-- Named DB used by app: `ai-studio-c7880c17-d4cd-49ec-af62-65c820645dfa`
-
-If you see **"Missing or insufficient permissions"** in Think or Build, make sure rules are deployed to the named DB, not just `(default)`:
+## Prisma migration steps
 
 ```bash
-firebase deploy --only firestore --project gen-lang-client-0420641394
+npm install
+npx prisma generate
+npx prisma migrate dev --name init_settings_backend
 ```
 
-This repository includes a `firebase.json` mapping so the deploy command targets the named Firestore database with `firestore.rules`.
+For production deployment:
+
+```bash
+npx prisma migrate deploy
+```
+
+## API routes
+
+- `POST /api/keys/create`
+- `GET /api/keys`
+- `POST /api/keys/revoke`
+- `POST /api/keys/rotate`
+- `GET /api/billing/portal`
+- `GET /api/billing/status`
+- `POST /api/webhooks/stripe`
+- `GET /api/usage`
+- `GET /api/settings/bootstrap`
+
+## Security behavior
+
+- API keys generated server-side only.
+- Raw key shown once on create/rotate.
+- Database stores only `prefix` + `hashedKey`.
+- Revoke is soft revoke (`revokedAt`).
+- Free plan: max 1 active key.
+- Pro plan: max 10 active keys.
+- Audit logs for key create/revoke/rotate.
+- In-memory rate limiting by user and key prefix.
+
+## Architecture summary
+
+- Route handlers enforce authentication and plan/rate constraints.
+- Shared server utilities in `lib/*` centralize auth, key security, Stripe, usage, and audit logic.
+- Prisma schema models ownership, subscriptions, usage telemetry, and audit trails.
+- Settings UI in `app/settings/page.tsx` provides a full, responsive, tabbed management experience wired directly to API routes.
