@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
 import { chatWithGemini } from '../lib/gemini';
 import { parseGeneratedFiles, runBuildPipeline } from '../lib/buildEngine';
-import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
+import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, getDoc } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
@@ -169,6 +169,7 @@ const parseBuildJournalEntries = (content: string | undefined): JournalEntry[] =
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
+  const thinkSpecId = searchParams.get('thinkSpec');
 
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -265,6 +266,33 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     });
     return unsubscribe;
   }, [projectId]);
+
+  useEffect(() => {
+    const hydratePromptFromThink = async () => {
+      if (!projectId || prompt.trim()) return;
+
+      const cachedSpec = sessionStorage.getItem(`thinkBuildSpec:${projectId}`);
+      if (cachedSpec) {
+        setPrompt(cachedSpec);
+        return;
+      }
+
+      if (!thinkSpecId) return;
+      try {
+        const ref = doc(db, `projects/${projectId}/documents/${thinkSpecId}`);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return;
+        const data = snap.data() as { content?: string; type?: string };
+        if (data.type === 'build_spec' && data.content) {
+          setPrompt(data.content);
+        }
+      } catch (error) {
+        console.error('Failed to hydrate Think build spec:', error);
+      }
+    };
+
+    hydratePromptFromThink();
+  }, [projectId, prompt, thinkSpecId]);
 
   const handlePublish = async () => {
     if (!projectId || !generatedFiles.length || isPublishing) return;
