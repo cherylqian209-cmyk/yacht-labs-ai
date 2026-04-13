@@ -21,7 +21,7 @@ const postJson = async (path: string, body: Record<string, unknown>) => {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = (payload as any)?.error?.code;
-    const message = (payload as any)?.error?.message || 'LLM request failed';
+    const message = (payload as any)?.error?.message || `LLM request failed (HTTP ${response.status})`;
     throw new Error(code ? `${code}: ${message}` : message);
   }
 
@@ -43,7 +43,9 @@ export async function callGeminiWithRetry<T>(fn: () => Promise<T>, retries = MAX
       message.includes('429') ||
       message.includes('Too Many Requests') ||
       message.includes('timed out') ||
-      message.includes('fetch failed');
+      message.includes('fetch failed') ||
+      message.includes('Failed to fetch') ||
+      message.toLowerCase().includes('network error');
 
     if (retries > 0 && isTransientError) {
       console.warn(`[llm-client] transient error, retrying in ${delay}ms`, { message });

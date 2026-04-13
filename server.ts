@@ -46,11 +46,13 @@ const sendApiError = (res: express.Response, status: number, code: string, messa
 };
 
 const resolveLlmConfig = () => {
-  const rawProvider = (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai').toLowerCase();
-  const provider = (rawProvider === 'gemini' ? 'gemini' : rawProvider === 'openai' ? 'openai' : null) as Provider | null;
-
   const openaiKey = process.env.OPENAI_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
+
+  // Auto-detect provider from available keys when LLM_PROVIDER is not explicitly set
+  const autoProvider = openaiKey ? 'openai' : geminiKey ? 'gemini' : 'openai';
+  const rawProvider = (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || autoProvider).toLowerCase();
+  const provider = (rawProvider === 'gemini' ? 'gemini' : rawProvider === 'openai' ? 'openai' : null) as Provider | null;
 
   log('llm-config', 'resolved provider env', {
     provider: rawProvider,

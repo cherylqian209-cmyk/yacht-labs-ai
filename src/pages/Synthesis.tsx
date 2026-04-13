@@ -557,17 +557,22 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     } catch (error: any) {
       if (error.name === 'AbortError') {
         toast.error("Generation Cancelled", { id: toastId });
-      } else if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
-        console.error('Generation failed (403):', error);
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
+      } else if (error.message?.includes('MISSING_API_KEY')) {
+        console.error('Generation failed (missing key):', error);
+        toast.error("LLM Not Configured", {
+          description: "No API key found for the configured LLM provider. Set OPENAI_API_KEY or GEMINI_API_KEY in your environment.",
+          id: toastId
+        });
+      } else if (error.message?.includes('INSUFFICIENT_PERMISSIONS') || error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
+        console.error('Generation failed (permissions):', error);
+        toast.error("LLM Permission Denied", {
+          description: "The configured API key does not have access to the selected model. Check LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.",
           id: toastId,
           action: {
             label: "Select Key",
             onClick: handleSelectKey
           }
         });
-        handleSelectKey();
       } else {
         console.error('Generation failed:', error);
         toast.error("Synthesis Failed", {
