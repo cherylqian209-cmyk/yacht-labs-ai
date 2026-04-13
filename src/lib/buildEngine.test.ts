@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
@@ -14,6 +14,50 @@ test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', ()
   const files = parseGeneratedFiles(raw);
   assert.equal(files[0].name.toLowerCase(), 'index.html');
   assert.equal(files.length, 2);
+});
+
+test('parseGeneratedArtifactsStrict accepts tagged artifact payload', () => {
+  const raw = `BUILD_ARTIFACT_START
+[FILE: index.html]
+<!doctype html><html><body><main>Hi</main><script>console.log('ok')</script></body></html>
+BUILD_ARTIFACT_END`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files[0].name, 'index.html');
+});
+
+test('parseGeneratedArtifactsStrict rejects commentary around tagged payload', () => {
+  const raw = `### Changes Made
+BUILD_ARTIFACT_START
+[FILE: index.html]
+<!doctype html><html><body>Hi</body></html>
+BUILD_ARTIFACT_END
+- Added updates`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.ok(result.error);
+});
+
+test('parseGeneratedArtifactsStrict rejects markdown fenced response', () => {
+  const raw = '```html\\n<!doctype html><html><body>Hi</body></html>\\n```';
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.ok(result.error);
+});
+
+test('parseGeneratedArtifactsStrict rejects malformed markers', () => {
+  const raw = `BUILD_ARTIFACT_START
+[FILE: index.html]
+<!doctype html><html><body>Hi</body></html>`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.ok(result.error);
+});
+
+test('parseGeneratedArtifactsStrict accepts valid json schema', () => {
+  const raw = JSON.stringify({
+    files: [{ path: 'index.html', content: '<!doctype html><html><body><main>Hello</main><script>console.log(1)</script></body></html>' }]
+  });
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.equal(result.files.length, 1);
 });
 
 test('normalizeGeneratedHtml repairs malformed doctype/comment syntax', () => {

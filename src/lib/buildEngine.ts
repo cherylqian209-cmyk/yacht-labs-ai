@@ -62,6 +62,7 @@ export interface BuildValidationIssue {
     | 'unbound_navigation'
     | 'missing_data_backing'
     | 'missing_seed_data'
+    | 'artifact_contract_violation'
     | 'low_content_density'
     | 'leaked_builder_notes'
     | 'shallow_fullstack'
@@ -80,6 +81,11 @@ export interface BuildPipelineResult {
     issues: BuildValidationIssue[];
     attemptedRepair: boolean;
   };
+}
+
+interface ArtifactContractParseResult {
+  files: ParsedFile[];
+  error?: string;
 }
 
 export const normalizeGeneratedHtml = (content: string): string => {
@@ -215,6 +221,9 @@ const PREMIUM_BASELINE_STYLES = `
 `;
 
 const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
+const BUILD_ARTIFACT_START = 'BUILD_ARTIFACT_START';
+const BUILD_ARTIFACT_END = 'BUILD_ARTIFACT_END';
+const BUILD_ARTIFACT_ERROR = 'BUILD_ARTIFACT_ERROR';
 const SAFE_BOOTSTRAP_SCRIPT = `
 <script id="${SAFE_BOOTSTRAP_MARKER}">
 (() => {
@@ -696,13 +705,11 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
   return [{ name: 'index.html', content: html }];
 };
 
-export const parseGeneratedFiles = (text: string): ParsedFile[] => {
+const parseFileBlocks = (text: string): ParsedFile[] => {
   const files: ParsedFile[] = [];
   const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
 
-  if (parts.length === 1) {
-    return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
-  }
+  if (parts.length === 1) return [];
 
   for (let i = 1; i < parts.length; i += 2) {
     const name = parts[i]?.trim();
@@ -722,6 +729,66 @@ export const parseGeneratedFiles = (text: string): ParsedFile[] => {
   }
 
   return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
+};
+
+const parseJsonArtifacts = (text: string): ParsedFile[] => {
+  try {
+    const parsed = JSON.parse(text) as { files?: Array<{ path?: string; name?: string; content?: string }> };
+    if (!parsed || !Array.isArray(parsed.files)) return [];
+    const files = parsed.files
+      .map((file) => {
+        const name = (file.path || file.name || '').trim();
+        const content = typeof file.content === 'string' ? file.content : '';
+        if (!name) return null;
+        return {
+          name,
+          content: name.toLowerCase().endsWith('.html') ? normalizeGeneratedHtml(content) : content
+        } satisfies ParsedFile;
+      })
+      .filter((file): file is ParsedFile => Boolean(file));
+    return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
+  } catch {
+    return [];
+  }
+};
+
+export const parseGeneratedArtifactsStrict = (text: string): ArtifactContractParseResult => {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return { files: [], error: 'Empty model output.' };
+  if (trimmed.includes(BUILD_ARTIFACT_ERROR)) return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.' };
+
+  const startIdx = trimmed.indexOf(BUILD_ARTIFACT_START);
+  const endIdx = trimmed.lastIndexOf(BUILD_ARTIFACT_END);
+  if (startIdx >= 0 || endIdx >= 0) {
+    if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
+      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.' };
+    }
+    const before = trimmed.slice(0, startIdx).trim();
+    const after = trimmed.slice(endIdx + BUILD_ARTIFACT_END.length).trim();
+    if (before || after) {
+      return { files: [], error: 'Unexpected freeform text outside BUILD_ARTIFACT markers.' };
+    }
+    const payload = trimmed.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
+    const files = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
+    if (!files.length) return { files: [], error: 'Artifact payload did not contain valid files.' };
+    return { files };
+  }
+
+  if (trimmed.startsWith('{')) {
+    const files = parseJsonArtifacts(trimmed);
+    if (!files.length) return { files: [], error: 'Invalid artifact JSON schema. Expected { files: [{ path|name, content }] }.' };
+    return { files };
+  }
+
+  return { files: [], error: 'Missing strict artifact contract. Expected BUILD_ARTIFACT markers or structured JSON.' };
+};
+
+export const parseGeneratedFiles = (text: string): ParsedFile[] => {
+  const strict = parseGeneratedArtifactsStrict(text);
+  if (!strict.error && strict.files.length) return strict.files;
+  const tagged = parseFileBlocks(text);
+  if (tagged.length) return tagged;
+  return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
 };
 
 const ensurePremiumBaseline = (html: string, appTitle: string): string => {
@@ -941,6 +1008,20 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
   return issues;
 };
 
+const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
+  const issues: BuildValidationIssue[] = [];
+  const strict = parseGeneratedArtifactsStrict(raw);
+  if (strict.error) {
+    issues.push({
+      code: 'artifact_contract_violation',
+      severity: 'error',
+      message: strict.error
+    });
+    return issues;
+  }
+  return issues;
+};
+
 const buildSpecPrompt = (prompt: string, category: AppCategory) => `
 Convert this app request into a machine-readable JSON product specification.
 
@@ -988,8 +1069,12 @@ Treat the spec and plan above as a mandatory pre-coding blueprint.
 Do not invent scope that conflicts with the blueprint.
 
 Output format rules:
-- Return files using [FILE: filename] sections.
-- MUST include [FILE: index.html].
+- Return ONLY one of:
+  1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END containing [FILE: filename] sections, OR
+  2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}.
+- NEVER include markdown fences, explanations, summaries, changelog notes, or prose outside the artifact payload.
+- On generation failure, return exactly: BUILD_ARTIFACT_ERROR
+- MUST include index.html in artifact files.
 - Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
@@ -1038,6 +1123,7 @@ Polish requirements:
 - Do not change functionality.
 
 Return only [FILE: ...] sections.
+Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
 const buildVisualSystemPrompt = (output: string) => `
@@ -1055,8 +1141,10 @@ Design directives:
 - Keep visuals calm and supportive (not noisy or overpowering).
 - Upgrade spacing, hierarchy, component depth, and consistency.
 - Do not alter app logic, data flow, event handlers, or routing behavior.
+- Return output only as BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections.
+- No markdown, no summaries, no surrounding prose. If blocked, return BUILD_ARTIFACT_ERROR.
 
-Return only [FILE: ...] sections.
+Return only deployable artifact content.
 `;
 
 const buildRepairPrompt = (output: string, issues: BuildValidationIssue[]) => `
@@ -1071,6 +1159,8 @@ Repair rules:
 - Ensure every visible data module has a real data source (seeded/default/empty with message).
 - Ensure core workflow works immediately on first launch.
 - Preserve product intent while improving UX polish.
+- Return only BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END payload (or strict JSON files schema). No prose.
+- On repair failure, return BUILD_ARTIFACT_ERROR.
 
 Return corrected files in [FILE: ...] format.
 `;
@@ -1097,6 +1187,7 @@ Requirements:
 - Keep all existing functionality intact.
 
 Return only [FILE: ...] output.
+Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
@@ -1188,8 +1279,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   const requireFullStack = shouldRequireFullStack(prompt);
-  let files = enforcePremiumBuildBaseline(parseGeneratedFiles(rawOutput || ''), plan.templateFamily || 'Yacht Labs App');
-  let issues = validateGeneratedApp(files, { requireFullStack });
+  let contractIssues = validateArtifactContract(rawOutput || '');
+  let strictParsed = parseGeneratedArtifactsStrict(rawOutput || '');
+  let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+  let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
@@ -1199,8 +1292,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
     if (refined) {
       rawOutput = refined;
-      files = enforcePremiumBuildBaseline(parseGeneratedFiles(refined), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files, { requireFullStack });
+      contractIssues = validateArtifactContract(refined);
+      strictParsed = parseGeneratedArtifactsStrict(refined);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
     }
   }
 
@@ -1220,16 +1315,20 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
-      files = enforcePremiumBuildBaseline(parseGeneratedFiles(repaired), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files, { requireFullStack });
+      contractIssues = validateArtifactContract(repaired);
+      strictParsed = parseGeneratedArtifactsStrict(repaired);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
     }
   }
+
+  const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
 
   return {
     spec,
     plan,
     files,
-    rawOutput,
+    rawOutput: safeRawOutput,
     validation: {
       passed: issues.every((i) => i.severity !== 'error'),
       issues,
