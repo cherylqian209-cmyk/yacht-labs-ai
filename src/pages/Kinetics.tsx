@@ -23,7 +23,7 @@ import {
   X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithLlm } from '../lib/llm';
 import { useSearchParams, Link } from 'react-router-dom';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
@@ -189,7 +189,7 @@ export default function Kinetics({ profile }: { profile: any }) {
     FORMAT: Output ONLY a JSON object with keys: productHunt, xThread, linkedIn. The values MUST be strings.`;
 
     try {
-      const response = await chatWithGemini([
+      const response = await chatWithLlm([
         { role: 'user', content: prompt }
       ], "SYSTEM: Output ONLY valid JSON.");
       

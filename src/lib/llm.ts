@@ -28,9 +28,7 @@ const postJson = async (path: string, body: Record<string, unknown>) => {
   return payload;
 };
 
-export const getGeminiKey = () => '';
-
-export async function callGeminiWithRetry<T>(fn: () => Promise<T>, retries = MAX_RETRIES, delay = INITIAL_RETRY_DELAY): Promise<T> {
+export async function callLlmWithRetry<T>(fn: () => Promise<T>, retries = MAX_RETRIES, delay = INITIAL_RETRY_DELAY): Promise<T> {
   try {
     return await fn();
   } catch (error: any) {
@@ -50,15 +48,15 @@ export async function callGeminiWithRetry<T>(fn: () => Promise<T>, retries = MAX
     if (retries > 0 && isTransientError) {
       console.warn(`[llm-client] transient error, retrying in ${delay}ms`, { message });
       await new Promise((resolve) => setTimeout(resolve, delay));
-      return callGeminiWithRetry(fn, retries - 1, delay * 2);
+      return callLlmWithRetry(fn, retries - 1, delay * 2);
     }
 
     throw error;
   }
 }
 
-export const chatWithGemini = async (messages: ChatMessage[], systemInstruction?: string) => {
-  const payload = await callGeminiWithRetry(() => postJson('/api/think/chat', {
+export const chatWithLlm = async (messages: ChatMessage[], systemInstruction?: string) => {
+  const payload = await callLlmWithRetry(() => postJson('/api/think/chat', {
     messages,
     systemInstruction,
   }));
@@ -71,7 +69,7 @@ export const generateDesignPrompt = async (
   context: string,
   files?: { data: string; type: string }[]
 ) => {
-  const payload = await callGeminiWithRetry(() => postJson('/api/think/design-prompt', {
+  const payload = await callLlmWithRetry(() => postJson('/api/think/design-prompt', {
     target,
     context,
     files,

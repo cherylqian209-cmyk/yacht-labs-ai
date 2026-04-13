@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithLlm } from '../lib/llm';
 import { parseGeneratedFiles, runBuildPipeline } from '../lib/buildEngine';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, getDoc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
@@ -180,7 +180,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTime, setGenerationTime] = useState(0);
   const [targetOutput, setTargetOutput] = useState<'app' | 'game' | 'simulator' | 'dashboard' | 'creative' | 'experience'>('app');
-  const [hasApiKey, setHasApiKey] = useState<boolean>(true);
+
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
   const [isValidating, setIsValidating] = useState(false);
@@ -386,24 +386,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   };
   const isMarkdown = (filename: string) => filename.toLowerCase().endsWith('.md') || filename.toLowerCase().endsWith('.markdown');
 
-  React.useEffect(() => {
-    const checkKey = async () => {
-      if ((window as any).aistudio) {
-        const selected = await (window as any).aistudio.hasSelectedApiKey();
-        setHasApiKey(selected);
-      }
-    };
-    checkKey();
-  }, []);
-
-  const handleSelectKey = async () => {
-    if ((window as any).aistudio) {
-      await (window as any).aistudio.openSelectKey();
-      setHasApiKey(true);
-    }
-  };
-
-
 
   const [abortController, setAbortController] = useState<AbortController | null>(null);
 
@@ -466,7 +448,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           // Generate a unique title based on the content
           let generatedTitle = `${OUTPUT_LABELS[targetOutput] ?? targetOutput} Build - ${new Date().toLocaleDateString()}`;
           try {
-            const titleResponseText = await chatWithGemini([
+            const titleResponseText = await chatWithLlm([
               { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do not include quotes or special characters. Prompt: ${prompt.slice(0, 500)}` }
             ]);
             if (titleResponseText) {
@@ -560,18 +542,14 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       } else if (error.message?.includes('MISSING_API_KEY')) {
         console.error('Generation failed (missing key):', error);
         toast.error("LLM Not Configured", {
-          description: "No API key found for the configured LLM provider. Set OPENAI_API_KEY or GEMINI_API_KEY in your environment.",
+          description: "No API key found for the configured LLM provider. Set OPENAI_API_KEY in your environment.",
           id: toastId
         });
       } else if (error.message?.includes('INSUFFICIENT_PERMISSIONS') || error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
         console.error('Generation failed (permissions):', error);
         toast.error("LLM Permission Denied", {
-          description: "The configured API key does not have access to the selected model. Check LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.",
-          id: toastId,
-          action: {
-            label: "Select Key",
-            onClick: handleSelectKey
-          }
+          description: "The configured API key does not have access to the selected model. Check OPENAI_API_KEY and OPENAI_MODEL in your environment.",
+          id: toastId
         });
       } else {
         console.error('Generation failed:', error);
@@ -811,20 +789,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 />
               </section>
 
-              {!hasApiKey ? (
-                <div className="p-4 bg-[#FF851B]/10 border border-[#FF851B]/30 rounded-lg space-y-3">
-                  <p className="text-[9px] text-[#FF851B] font-mono uppercase tracking-widest text-center">
-                    Gemini API Key Required
-                  </p>
-                  <button 
-                    onClick={handleSelectKey}
-                    className="w-full py-3 bg-[#FF851B] text-black rounded font-mono uppercase text-[10px] font-bold tracking-widest hover:bg-[#FF851B]/90 transition-all"
-                  >
-                    Select API Key
-                  </button>
-                </div>
-              ) : (
-                <div title={prompt.trim().length < 20 && !isGenerating ? 'Add a description first' : undefined}>
+              <div title={prompt.trim().length < 20 && !isGenerating ? 'Add a description first' : undefined}>
                   <button
                     onClick={handleGenerate}
                     disabled={isGenerating || prompt.trim().length < 20}
@@ -848,7 +813,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     )}
                   </button>
                 </div>
-              )}
             </div>
           </div>
         </div>

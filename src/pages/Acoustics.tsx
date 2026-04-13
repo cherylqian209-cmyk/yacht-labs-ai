@@ -103,7 +103,7 @@ const mockEchoes: SentimentEcho[] = [
 ];
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithLlm } from '../lib/llm';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 
@@ -202,7 +202,7 @@ export default function Acoustics({ profile }: { profile: any }) {
     FORMAT: Output ONLY a JSON object with keys: sentiment, painPoints (array), resonanceScore (number), echoes (array of { content, sentiment, action, author }).`;
 
     try {
-      const response = await chatWithGemini([
+      const response = await chatWithLlm([
         { role: 'user', content: prompt }
       ], "SYSTEM: Output ONLY valid JSON.");
       
