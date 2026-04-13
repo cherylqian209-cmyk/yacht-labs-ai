@@ -57,6 +57,11 @@ export interface BuildValidationIssue {
     | 'missing_app_shell'
     | 'missing_interaction_states'
     | 'placeholder_content'
+    | 'unresolved_loading_state'
+    | 'missing_route_destination'
+    | 'unbound_navigation'
+    | 'missing_data_backing'
+    | 'missing_seed_data'
     | 'low_content_density'
     | 'leaked_builder_notes'
     | 'shallow_fullstack'
@@ -98,6 +103,7 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'missing_app_shell',
   'missing_interaction_states',
   'placeholder_content',
+  'unresolved_loading_state',
   'low_content_density',
   'leaked_builder_notes'
 ];
@@ -799,7 +805,6 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
   if (placeholderPattern.test(html)) {
     issues.push({ code: 'placeholder_content', severity: 'warning', message: 'Generated app contains placeholder content.' });
   }
-
   const leakedNotesPattern = /(in this version|added a click event|simulated a backend call|build-journal|implementation notes|changelog|```|^\s*[-*]\s)/im;
   if (leakedNotesPattern.test(html)) {
     issues.push({ code: 'leaked_builder_notes', severity: 'warning', message: 'Rendered UI appears to include builder/debug/changelog notes.' });
@@ -822,6 +827,43 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
   }
 
   const scriptContent = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join('\n');
+  const unresolvedLoadingPattern = />\s*(loading|loading\.\.\.|loading…)\s*</i;
+  if (unresolvedLoadingPattern.test(html) && !/(settimeout|fetch|async|await|addEventListener|DOMContentLoaded|Promise)/i.test(scriptContent)) {
+    issues.push({
+      code: 'unresolved_loading_state',
+      severity: 'warning',
+      message: 'Unresolved loading UI detected without supporting runtime transitions.'
+    });
+  }
+  const anchorRegex = /<a\b([^>]*)>/gi;
+  let anchorMatch: RegExpExecArray | null;
+  while ((anchorMatch = anchorRegex.exec(html))) {
+    const attrs = anchorMatch[1] || '';
+    const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+    const href = hrefMatch?.[1];
+    if (!href || /^https?:\/\//i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:') || href === '#') continue;
+    const dataRouteMatch = attrs.match(/data-route=["']([^"']+)["']/i);
+    const targetRoute = dataRouteMatch?.[1] || href;
+    const safeRoute = targetRoute.replace(/^#/, '');
+    const hasPageDestination = new RegExp(`data-page=["']${safeRoute.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(html);
+    const routedByScript = new RegExp(`(safeNavigate|navigate|router|routes|data-page|location\\.hash|pushState)`, 'i').test(scriptContent);
+    if (!hasPageDestination && !routedByScript) {
+      issues.push({
+        code: 'missing_route_destination',
+        severity: 'warning',
+        message: `Route "${targetRoute}" does not appear to resolve to a page destination.`
+      });
+    }
+  }
+
+  const navItems = (html.match(/<(a|button)\b[^>]*\b(data-route|href=|aria-controls=|role=["']tab["'])/gi) || []).length;
+  if (navItems > 0 && !/(addEventListener\(['"]click['"]|safeNavigate|location\.hash|pushState|popstate|hashchange)/i.test(scriptContent)) {
+    issues.push({
+      code: 'unbound_navigation',
+      severity: 'warning',
+      message: 'Navigation controls detected without route/state binding logic.'
+    });
+  }
 
   const buttonRegex = /<button\b([^>]*)>/gi;
   let buttonMatch: RegExpExecArray | null;
@@ -866,6 +908,22 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
       message: 'App appears sparse. Expected multiple functional sections and realistic seeded content on first render.'
     });
   }
+  const dataSurfaceCount = (html.match(/<(table|tbody|ul|ol|canvas)\b/gi) || []).length;
+  if (dataSurfaceCount > 0 && dataItemCount === 0 && !/(seed|localStorage|mock|sample|dataset|records|rows|items)/i.test(scriptContent)) {
+    issues.push({
+      code: 'missing_data_backing',
+      severity: 'warning',
+      message: 'Data-oriented UI surfaces found without obvious seeded/default data source.'
+    });
+  }
+
+  if (!/(seed|localstorage|sample data|default data|initial data|fixture)/i.test(html + scriptContent)) {
+    issues.push({
+      code: 'missing_seed_data',
+      severity: 'warning',
+      message: 'No seeded/default data strategy detected for first-run experience.'
+    });
+  }
 
   if (context.requireFullStack) {
     const hasBackendArtifact = files.some((file) =>
@@ -893,12 +951,13 @@ Return STRICT JSON with keys:
 productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
 
 Requirements:
+- This is the Planning phase. Architecture and code generation will happen later.
 - routes: array of { path, purpose }
 - workflows: array of { name, steps[] }
 - entities: array of { name, purpose, relationships[] }
 - dataModel: array of { entity, fields, relationships[] }
 - apiRequirements: array of { name, method, path, purpose }
-- Include backend requirements, UI states, seed data needs, risks, and assumptions.
+- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core workflow.
 - Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
 - Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
 `;
@@ -913,6 +972,7 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
 executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
 subagents must include: Synthesis Agent, UX/UI Design Agent, Frontend Agent, Backend Agent, Database Agent, API Agent, Seed Data Agent, QA and Repair Agent.
+Ensure plan includes architecture-first sequencing: schema/persistence and API contracts before decorative UI polish.
 `;
 
 const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
@@ -941,6 +1001,10 @@ Output format rules:
 - Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
 - If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
+- Build a minimum complete product: at least one end-to-end user workflow must work on first launch without code edits.
+- All visible tabs/nav links/dropdowns/buttons must be wired to real state transitions, route changes, or data actions.
+- Include explicit backend artifacts for frontend data dependencies: schema, seed data, API routes, and service/state modules.
+- Route map must be complete: no broken links, no blank routes, no dead destinations.
 - Keep imports internal or CDN-only if absolutely needed.
 - For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
 - Apply this design system baseline:
@@ -1002,7 +1066,13 @@ Current output:\n${output}
 
 Detected issues:\n${issues.map((i) => `- [${i.severity}] ${i.code}: ${i.message}`).join('\n')}
 
-Return corrected files in [FILE: ...] format. Keep same product intent and improve UX polish.
+Repair rules:
+- Fix dead or unbound controls, missing submit handlers, broken navigation, and unresolved loading placeholders.
+- Ensure every visible data module has a real data source (seeded/default/empty with message).
+- Ensure core workflow works immediately on first launch.
+- Preserve product intent while improving UX polish.
+
+Return corrected files in [FILE: ...] format.
 `;
 
 const buildRefinementPrompt = (output: string, issues: BuildValidationIssue[], spec: AppSpec) => `
@@ -1138,6 +1208,11 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.severity === 'error' ||
     i.code === 'dead_button' ||
     i.code === 'dead_form' ||
+    i.code === 'missing_route_destination' ||
+    i.code === 'unbound_navigation' ||
+    i.code === 'missing_data_backing' ||
+    i.code === 'missing_seed_data' ||
+    i.code === 'unresolved_loading_state' ||
     i.code === 'unstyled_ui' ||
     i.code === 'missing_interaction_states'
   )) {
