@@ -139,6 +139,26 @@ export default function App() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
+  const AUTH_BOOT_TIMEOUT_MS = 8000;
+  const PROFILE_BOOT_TIMEOUT_MS = 10000;
+  const PROFILE_CACHE_KEY_PREFIX = 'yl_profile_cache';
+
+  const getCachedProfile = (uid: string) => {
+    try {
+      const raw = localStorage.getItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const setCachedProfile = (uid: string, nextProfile: any) => {
+    try {
+      localStorage.setItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`, JSON.stringify(nextProfile));
+    } catch {
+      // Ignore storage failures.
+    }
+  };
 
   useEffect(() => {
     // Process any pending redirect sign-in result, then subscribe to auth state.
@@ -150,14 +170,23 @@ export default function App() {
       }
     });
 
+    const authBootTimeout = setTimeout(() => {
+      // Avoid infinite splash-screen if auth bootstrap gets stuck.
+      setLoading(false);
+    }, AUTH_BOOT_TIMEOUT_MS);
+
     const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       if (!u) {
         setProfile(null);
         setLoading(false);
       }
+      clearTimeout(authBootTimeout);
     });
-    return unsubscribeAuth;
+    return () => {
+      clearTimeout(authBootTimeout);
+      unsubscribeAuth();
+    };
   }, []);
 
   // Check for pending surveys (deployments > 24h old)
@@ -198,20 +227,35 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
+      const profileBootTimeout = setTimeout(() => {
+        console.warn('Profile fetch timeout: continuing with onboarding-safe defaults.');
+        setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
+        setLoading(false);
+      }, PROFILE_BOOT_TIMEOUT_MS);
+
       const unsubscribeProfile = onSnapshot(
         doc(db, 'users', user.uid),
         (snap) => {
-          setProfile(snap.exists() ? snap.data() : { onboarded: false });
+          const nextProfile = snap.exists() ? snap.data() : { onboarded: false };
+          setProfile(nextProfile);
+          if (snap.exists()) {
+            setCachedProfile(user.uid, nextProfile);
+          }
           setLoading(false);
+          clearTimeout(profileBootTimeout);
         },
         (err) => {
           // Firestore error (e.g. permission denied) — still unblock the UI.
           console.error('Profile fetch error:', err);
-          setProfile({ onboarded: false });
+          setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
           setLoading(false);
+          clearTimeout(profileBootTimeout);
         }
       );
-      return unsubscribeProfile;
+      return () => {
+        clearTimeout(profileBootTimeout);
+        unsubscribeProfile();
+      };
     }
   }, [user]);
 
@@ -245,6 +289,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
   const navigate = useNavigate();
   const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
+  const hasOnboardingSessionBypass = sessionStorage.getItem('onboardingComplete') === 'true';
 
   // After a redirect sign-in, honour the destination that was saved before the redirect.
   useEffect(() => {
@@ -288,7 +333,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
           path="/studio/*" 
           element={
             user ? (
-              profile?.onboarded ? (
+              (profile?.onboarded || hasOnboardingSessionBypass) ? (
                 <div className="flex bg-[#050505] min-h-screen">
                   <Sidebar user={user} />
                   <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">

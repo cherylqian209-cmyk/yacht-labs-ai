@@ -525,7 +525,7 @@ export default function PublicView() {
                   >
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={createPreviewSrcDoc(files[activeFileIndex]?.content || '')}
                         className="w-full h-full bg-white border-none"
                         title="Prototype Preview"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"
@@ -567,7 +567,7 @@ export default function PublicView() {
                   <div className="flex-1 bg-white">
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={createPreviewSrcDoc(files[activeFileIndex]?.content || '')}
                         className="w-full h-full border-none"
                         title="Prototype Presentation"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"

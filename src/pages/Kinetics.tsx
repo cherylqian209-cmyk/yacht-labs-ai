@@ -28,12 +28,41 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
+
+/** Strip markdown syntax so content renders as clean plain text. */
+const stripMarkdown = (text: string): string => {
+  return text
+    // Remove fenced code blocks
+    .replace(/```[\s\S]*?```/g, '')
+    // Remove inline code
+    .replace(/`([^`]+)`/g, '$1')
+    // Remove bold/italic (**, __, *, _)
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/_(.+?)_/g, '$1')
+    // Remove heading hashes
+    .replace(/^#{1,6}\s+/gm, '')
+    // Remove blockquote markers
+    .replace(/^>\s*/gm, '')
+    // Remove horizontal rules
+    .replace(/^[-*_]{3,}\s*$/gm, '')
+    // Normalise bullet dashes/asterisks to nothing (preserve the text)
+    .replace(/^[-*+]\s+/gm, '')
+    // Remove numbered list markers
+    .replace(/^\d+\.\s+/gm, '')
+    // Collapse multiple blank lines
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
 
 const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content: string, icon: any }) => {
   const [copied, setCopied] = useState(false);
+  const clean = stripMarkdown(content);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(content);
+    navigator.clipboard.writeText(clean);
     setCopied(true);
     toast.success(`${title} copied`);
     setTimeout(() => setCopied(false), 2000);
@@ -46,9 +75,9 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
           <div className="w-8 h-8 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888]">
             <Icon size={16} />
           </div>
-          <h3 className="tech-label text-white">{title}</h3>
+          <h3 className="text-sm font-medium text-white font-sans">{title}</h3>
         </div>
-        <button 
+        <button
           onClick={handleCopy}
           className="p-2 hover:bg-[#111111] rounded text-[#555555] hover:text-white transition-all"
         >
@@ -56,7 +85,7 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
         </button>
       </div>
       <div className="bg-[#050505] rounded p-4 border border-[#222222]">
-        <p className="text-xs text-[#CCCCCC] font-sans leading-relaxed whitespace-pre-wrap">{content}</p>
+        <p className="text-xs text-[#CCCCCC] font-sans leading-relaxed whitespace-pre-wrap">{clean}</p>
       </div>
     </div>
   );
@@ -80,6 +109,7 @@ export default function Kinetics({ profile }: { profile: any }) {
   const [showSupportChat, setShowSupportChat] = useState(false);
   const [supportMessage, setSupportMessage] = useState('');
   const [isSendingSupport, setIsSendingSupport] = useState(false);
+  const [isReviewed, setIsReviewed] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -392,7 +422,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                   if (isHtml) {
                     return (
                       <iframe 
-                        srcDoc={activeFile.content}
+                        srcDoc={createPreviewSrcDoc(activeFile.content || '')}
                         className="w-full h-[600px] border-none relative z-0"
                         title="Deployment Preview"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals"
@@ -413,39 +443,51 @@ export default function Kinetics({ profile }: { profile: any }) {
           {/* Hero Section */}
           <section className="flex flex-col md:flex-row items-center justify-between gap-12">
             <div className="space-y-6 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
-                <Sparkles size={12} className="text-[#0074D9]" />
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9]">Distribution Ready</span>
-              </div>
+              {isReviewed ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
+                  <Sparkles size={12} className="text-[#0074D9]" />
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9]">Distribution Ready</span>
+                </div>
+              ) : launchKit && (
+                <button
+                  onClick={() => setIsReviewed(true)}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#111111] border border-[#222222] rounded-full hover:border-[#0074D9]/50 transition-all"
+                >
+                  <ShieldCheck size={12} className="text-[#555555]" />
+                  <span className="text-[10px] font-sans text-[#888888] hover:text-white transition-colors">Mark as reviewed</span>
+                </button>
+              )}
               <h2 className="text-4xl font-sans font-bold tracking-tight text-white leading-tight">
                 Your Launch Kit is one click away.
               </h2>
               <p className="text-[#888888] leading-relaxed">
                 We take your project architecture and synthesize high-converting distribution assets for Product Hunt, X, and LinkedIn.
               </p>
-              <button 
-                onClick={handleGenerateLaunchKit}
-                disabled={!launchPackage || isGenerating}
-                className="tech-button flex items-center gap-3 px-8 py-4"
-              >
-                {isGenerating ? (
-                  <div className="flex items-center gap-3">
-                    <Loader2 className="animate-spin" size={18} />
-                    <span>Generating ({generationTime}s)</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <Rocket size={18} />
-                    <span>{launchKit ? 'Regenerate Launch Kit' : 'Generate Launch Kit'}</span>
-                  </div>
-                )}
-              </button>
+              <div title={!launchPackage && !isGenerating ? 'Add a description first' : undefined}>
+                <button
+                  onClick={handleGenerateLaunchKit}
+                  disabled={!launchPackage || isGenerating}
+                  className="tech-button flex items-center gap-3 px-8 py-4"
+                >
+                  {isGenerating ? (
+                    <div className="flex items-center gap-3">
+                      <Loader2 className="animate-spin" size={18} />
+                      <span>Generating ({generationTime}s)</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <Rocket size={18} />
+                      <span>{launchKit ? 'Regenerate Launch Kit' : 'Generate Launch Kit'}</span>
+                    </div>
+                  )}
+                </button>
+              </div>
             </div>
-            
+
             <div className="tech-panel w-full md:w-80 p-8 space-y-6">
               <div className="space-y-1">
-                <h3 className="tech-label text-[#555555]">Source Asset</h3>
-                <p className="text-sm font-medium text-white truncate">{launchPackage?.title || 'No Launch Package Found'}</p>
+                <h3 className="text-[13px] font-medium text-[#555555] font-sans">Source asset</h3>
+                <p className="text-sm font-medium text-white truncate">{launchPackage?.title || 'No launch package found'}</p>
               </div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
@@ -453,7 +495,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                   <span className={launchPackage ? 'text-[#2ECC40]' : 'text-[#FF4444]'}>{launchPackage ? '100%' : '0%'}</span>
                 </div>
                 <div className="w-full h-1.5 bg-[#111111] rounded-full overflow-hidden">
-                  <motion.div 
+                  <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: launchPackage ? '100%' : '0%' }}
                     className="h-full bg-[#2ECC40]"
@@ -461,11 +503,11 @@ export default function Kinetics({ profile }: { profile: any }) {
                 </div>
               </div>
               {!launchPackage && (
-                <Link 
+                <Link
                   to={`/studio/think?project=${projectId}`}
-                  className="block text-center py-3 bg-[#111111] text-[#888888] rounded text-[10px] font-mono uppercase tracking-widest hover:text-white transition-colors"
+                  className="block text-center py-3 bg-[#111111] text-[#888888] rounded text-[11px] font-sans font-medium hover:text-white transition-colors"
                 >
-                  Go to Accelerator →
+                  Generate one in Think →
                 </Link>
               )}
             </div>
@@ -480,7 +522,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                 className="grid grid-cols-1 md:grid-cols-2 gap-6"
               >
                 <div className="md:col-span-2">
-                  <h3 className="tech-label text-[#555555] mb-6">Generated Distribution Assets</h3>
+                  <h3 className="section-label text-[#555555] mb-6">Generated distribution assets</h3>
                 </div>
                 <LaunchKitCard 
                   title="Product Hunt Submission" 

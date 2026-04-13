@@ -41,6 +41,50 @@ test('validateGeneratedApp detects dead controls and placeholders', () => {
   assert.ok(issues.some((i) => i.code === 'unstyled_ui'));
 });
 
+test('validateGeneratedApp flags leaked builder notes and sparse shells', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main>
+        <h1>Project Management</h1>
+        <p>In this version: - Added a click event listener and simulated a backend call.</p>
+      </main>
+      <script>console.log('ok')</script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'leaked_builder_notes'));
+  assert.ok(issues.some((i) => i.code === 'low_content_density'));
+});
+
+test('validateGeneratedApp flags shallow full-stack output when full-stack is required', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body><main><h1>App</h1><button id="b">Go</button><script>document.getElementById('b').addEventListener('click',()=>{})</script></main></body></html>`
+  }];
+  const issues = validateGeneratedApp(files, { requireFullStack: true });
+  assert.ok(issues.some((i) => i.code === 'shallow_fullstack'));
+});
+
+test('validateGeneratedApp catches unresolved loading, unbound nav, and missing route destination', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <header><a href="/reports">Reports</a></header>
+      <main><p>Loading...</p></main>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+        console.log('boot')
+      </script>
+    </body></html>`
+  }];
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'missing_route_destination'));
+  assert.ok(issues.some((i) => i.code === 'unbound_navigation'));
+});
+
 test('validateGeneratedApp passes on wired interactive app shell', () => {
   const files = [{
     name: 'index.html',
@@ -56,6 +100,8 @@ test('validateGeneratedApp passes on wired interactive app shell', () => {
       <button id="clear">Clear</button>
       <ul id="list"></ul>
       <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
         const list = document.getElementById('list');
         document.getElementById('task-form').addEventListener('submit', (e) => {
           e.preventDefault();
@@ -75,6 +121,26 @@ test('validateGeneratedApp passes on wired interactive app shell', () => {
   assert.equal(issues.filter((i) => i.code === 'unstyled_ui' || i.code === 'missing_interaction_states').length, 0);
 });
 
+test('validateGeneratedApp flags direct storage and unsafe navigation patterns', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <a href="/internal">Internal</a>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+        localStorage.getItem('x');
+        window.location.replace('/next');
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'direct_storage_access'));
+  assert.ok(issues.some((i) => i.code === 'unsafe_location_navigation'));
+  assert.ok(issues.some((i) => i.code === 'unsafe_anchor_navigation'));
+});
+
 test('enforcePremiumBuildBaseline upgrades raw html with premium shell/styles', () => {
   const files = enforcePremiumBuildBaseline([
     { name: 'index.html', content: `<h1>Demo</h1><button id="a">Go</button><script>document.getElementById('a')</script>` }
@@ -92,7 +158,7 @@ test('runBuildPipeline uses deterministic premium template for budget tracker pr
   const html = result.files.find((file) => file.name.toLowerCase() === 'index.html')?.content || '';
 
   assert.ok(/Personal Budget Tracker/.test(html));
-  assert.ok(/localStorage/.test(html));
+  assert.ok(/__ylSafeStorage/.test(html));
   assert.ok(/canvas/i.test(html));
   assert.ok(/transactionForm/.test(html));
   assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);

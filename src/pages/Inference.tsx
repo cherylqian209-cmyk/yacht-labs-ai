@@ -1,49 +1,81 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch } from '../firebase';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import {
+  db,
+  auth,
+  collection,
+  query,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  getDocs,
+  writeBatch,
+  doc,
+  setDoc,
+  getDoc,
+  orderBy,
+} from '../firebase';
 import { chatWithGemini } from '../lib/gemini';
 import { motion } from 'framer-motion';
-import { 
-  Send, 
-  Plus, 
-  Sparkles,
-  Loader2,
-  ArrowLeft,
-  Copy,
-  Check
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Send, Plus, Sparkles, Loader2, ArrowLeft, Copy, Rocket, WandSparkles, ArrowRightCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import {
+  createEmptyProductState,
+  mergeProductState,
+  parseThinkResponse,
+  ProductState,
+  THINK_SYSTEM_PROMPT,
+  toBuildReadySpec,
+} from '../lib/thinkState';
 
-const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) => void, isTyping: boolean }) => {
-  const [input, setInput] = useState('');
+const QUICK_ACTIONS = [
+  { label: 'Sharpen ICP', value: 'Help me sharpen ICP and segment by highest willingness-to-pay.' },
+  { label: 'Tighten MVP', value: 'Tighten scope. What is the smallest compelling MVP we can ship quickly?' },
+  { label: 'Critique idea', value: 'Critique this strategy hard. Where are we weak or unrealistic?' },
+  { label: 'Decide for me', value: 'Decide for me based on strongest GTM path and continue.' },
+];
+
+const ChatInput = ({
+  onSendMessage,
+  isTyping,
+  value,
+  onChange,
+}: {
+  onSendMessage: (msg: string) => void;
+  isTyping: boolean;
+  value: string;
+  onChange: (val: string) => void;
+}) => {
+  const isReady = value.trim().length >= 3;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isTyping) return;
-    onSendMessage(input);
-    setInput('');
+    if (!isReady || isTyping) return;
+    onSendMessage(value);
+    onChange('');
   };
 
   return (
     <form onSubmit={handleSubmit} className="relative flex gap-2 w-full">
       <div className="relative flex-1">
-        <input 
-          type="text" 
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Enter your product idea to accelerate..."
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Share your product idea or answer the latest questions..."
           className="tech-input pl-6 pr-16 py-4"
         />
-        <button 
-          type="submit"
-          disabled={!input.trim() || isTyping}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-white text-black rounded flex items-center justify-center hover:bg-[#E0E0E0] disabled:opacity-50 transition-all"
-        >
-          <Send size={16} />
-        </button>
+        <div className="absolute right-2 top-1/2 -translate-y-1/2">
+          <button
+            type="submit"
+            disabled={!isReady || isTyping}
+            className="w-10 h-10 bg-white text-black rounded flex items-center justify-center hover:bg-[#E0E0E0] disabled:opacity-50 transition-all"
+          >
+            <Send size={16} />
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -53,209 +85,232 @@ export default function Inference({ profile }: { profile: any }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const projectId = searchParams.get('project');
-  
+
   const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [isAccelerating, setIsAccelerating] = useState(false);
-  const [generationTime, setGenerationTime] = useState(0);
-  const [cooldown, setCooldown] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(0);
+  const [input, setInput] = useState('');
+  const [productState, setProductState] = useState<ProductState>(createEmptyProductState());
+  const [suggestedDirections, setSuggestedDirections] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let timer: any;
-    if (cooldown && timeLeft > 0) {
-      timer = setInterval(() => {
-        setTimeLeft(prev => prev - 1);
-      }, 1000);
-    } else if (timeLeft === 0) {
-      setCooldown(false);
-    }
-    return () => clearInterval(timer);
-  }, [cooldown, timeLeft]);
+  const stateDocRef = useMemo(() => (projectId ? doc(db, `projects/${projectId}/thinkState/current`) : null), [projectId]);
 
   useEffect(() => {
-    let timer: any;
-    if (isAccelerating) {
-      timer = setInterval(() => {
-        setGenerationTime(prev => prev + 1);
-      }, 1000);
-    } else {
-      setGenerationTime(0);
-    }
-    return () => clearInterval(timer);
-  }, [isAccelerating]);
-
-  const handleGenerateLaunchPackage = async (idea: string) => {
-    if (!projectId || !auth.currentUser) return;
-    if (!profile?.isPro && cooldown) {
-      toast.error(`Free Tier Cooldown: ${timeLeft}s remaining`);
-      return;
-    }
-
-    setIsAccelerating(true);
-    setIsTyping(true);
-
-    if (!profile?.isPro) {
-      setCooldown(true);
-      setTimeLeft(60); // 60s cooldown for free tier
-    }
-
-    const prompt = `You are a world-class GTM (Go-To-Market) strategist. 
-    Generate a complete "Launch Package" for this product idea: "${idea}".
-    
-    The package MUST include:
-    1. **Landing Page Copy**: A high-converting H1, sub-headline, 3 core features with benefits, and a primary CTA.
-    2. **Social Media Strategy**: 3 viral-style X (Twitter) posts and 1 professional LinkedIn announcement.
-    3. **Email Sequence**: A 3-part "Welcome & Nurture" sequence for early signups.
-    4. **Technical Roadmap**: A prioritized list of MVP features, recommended tech stack, and a 30-day execution plan.
-
-    FORMATTING: Use clear Markdown headers for each section. Be punchy, professional, and focused on conversion.
-    `;
-
-    try {
-      await addDoc(collection(db, `projects/${projectId}/chats`), {
-        role: 'user',
-        content: `🚀 Accelerate: ${idea}`,
-        timestamp: serverTimestamp(),
-        projectId
-      });
-
-      const response = await chatWithGemini([
-        { role: 'user', content: prompt }
-      ], "SYSTEM: You are the Yacht Labs Accelerator. Output high-value, conversion-focused GTM assets in Markdown.");
-
-      // Clean response of markdown code blocks if they wrap the entire content
-      let cleanedResponse = response.trim();
-      if (cleanedResponse.startsWith('```')) {
-        const lines = cleanedResponse.split('\n');
-        if (lines[0].startsWith('```')) lines.shift();
-        if (lines[lines.length - 1].startsWith('```')) lines.pop();
-        cleanedResponse = lines.join('\n').trim();
-      }
-
-      await addDoc(collection(db, `projects/${projectId}/chats`), {
-        role: 'model',
-        content: response,
-        timestamp: serverTimestamp(),
-        projectId
-      });
-
-      // Save to Asset Vault (Synthesis)
-      await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Launch Package: ${idea.slice(0, 30)}${idea.length > 30 ? '...' : ''}`,
-        content: cleanedResponse,
-        type: 'launch_package',
-        projectId,
-        ownerId: auth.currentUser.uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-
-      toast.success("Launch Package Generated", {
-        description: "Your GTM assets are ready in the Asset Vault."
-      });
-      
-      trackEvent('launch_package_generated', { projectId });
-      
-      // Removed automatic navigation - stay on page to review output as requested
-    } catch (error: any) {
-      console.error('Acceleration failed:', error);
-      if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
-          action: {
-            label: "Select Key",
-            onClick: async () => {
-              if ((window as any).aistudio) {
-                await (window as any).aistudio.openSelectKey();
-              }
-            }
-          }
-        });
-        if ((window as any).aistudio) {
-          (window as any).aistudio.openSelectKey();
-        }
-      } else {
-        toast.error("Acceleration Failed", {
-          description: error.message || "An unexpected error occurred."
-        });
-      }
-    } finally {
-      setIsAccelerating(false);
-      setIsTyping(false);
-    }
-  };
+    if (!stateDocRef) return;
+    const unsubState = onSnapshot(stateDocRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as ProductState;
+      setProductState(mergeProductState(createEmptyProductState(data.rawIdea || ''), data));
+      const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
+      setSuggestedDirections(dirs.slice(0, 4));
+    });
+    return () => unsubState();
+  }, [stateDocRef]);
 
   useEffect(() => {
     if (!projectId) return;
-
-    const draft = searchParams.get('draft');
-
-    // Fetch Messages
-    const qMessages = query(
-      collection(db, `projects/${projectId}/chats`),
-      orderBy('timestamp', 'asc')
-    );
+    const qMessages = query(collection(db, `projects/${projectId}/thinkMessages`), orderBy('timestamp', 'asc'));
     const unsubMessages = onSnapshot(qMessages, (snap) => {
-      const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       setMessages(msgs);
-      
-      // Only trigger if no messages exist and draft is present
-      if (draft && msgs.length === 0 && !isAccelerating) {
-        handleGenerateLaunchPackage(draft);
-      }
     });
 
-    return () => {
-      unsubMessages();
-    };
+    return () => unsubMessages();
   }, [projectId]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, isTyping]);
 
-  const handleClearChat = async () => {
-    if (!projectId || !auth.currentUser) return;
-    if (!window.confirm("Are you sure you want to clear the chat history? This cannot be undone.")) return;
+  const persistState = async (nextState: ProductState, nextDirections: string[] = suggestedDirections) => {
+    if (!stateDocRef || !auth.currentUser) return;
+    await setDoc(
+      stateDocRef,
+      {
+        ...nextState,
+        suggestedDirections: nextDirections.slice(0, 4),
+        updatedAt: serverTimestamp(),
+        ownerId: auth.currentUser.uid,
+        projectId,
+      },
+      { merge: true }
+    );
+  };
 
-    const toastId = toast.loading("Clearing chat history...");
+  const handleExploreTurn = async (userMessage: string) => {
+    if (!projectId || !auth.currentUser || isTyping) return;
+    setIsTyping(true);
+
+    const normalizedState = mergeProductState(productState, {
+      rawIdea: productState.rawIdea || userMessage,
+    });
+
     try {
-      const q = query(collection(db, `projects/${projectId}/chats`));
-      const snapshot = await getDocs(q);
-      const batch = writeBatch(db);
-      snapshot.docs.forEach((d) => {
-        batch.delete(d.ref);
+      await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
+        role: 'user',
+        content: userMessage,
+        mode: 'explore',
+        timestamp: serverTimestamp(),
+        projectId,
       });
-      await batch.commit();
-      toast.success("Chat history cleared", { id: toastId });
-    } catch (error) {
-      console.error("Clear chat failed:", error);
-      toast.error("Failed to clear chat", { id: toastId });
+      await persistState(normalizedState);
+      setProductState(normalizedState);
+
+      const conversation = [...messages, { role: 'user', content: userMessage }]
+        .slice(-12)
+        .map((msg) => ({ role: msg.role === 'model' ? 'assistant' : 'user', content: msg.content }));
+
+      const response = await chatWithGemini(
+        [
+          {
+            role: 'user',
+            content: `Current structured product state:\n${JSON.stringify(normalizedState, null, 2)}\n\nConversation:\n${conversation
+              .map((c) => `${c.role.toUpperCase()}: ${c.content}`)
+              .join('\n\n')}`,
+          },
+        ],
+        THINK_SYSTEM_PROMPT
+      );
+
+      const parsed = parseThinkResponse(response);
+      const nextState = mergeProductState(normalizedState, parsed.statePatch);
+      const nextDirections = parsed.suggestedDirections.length ? parsed.suggestedDirections : suggestedDirections;
+
+      await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
+        role: 'model',
+        content: parsed.assistantMessage,
+        mode: 'explore',
+        timestamp: serverTimestamp(),
+        projectId,
+      });
+
+      await persistState(nextState, nextDirections);
+      setProductState(nextState);
+      setSuggestedDirections(nextDirections);
+    } catch (error: any) {
+      console.error('Think turn failed:', error);
+      toast.error('Think failed to respond', { description: error.message || 'Please retry.' });
+    } finally {
+      setIsTyping(false);
     }
   };
 
+  const handleGenerateLaunchPackage = async () => {
+    if (!projectId || !auth.currentUser || isTyping) return;
+    setIsTyping(true);
+    try {
+      const prompt = `Generate a launch package from this validated product state. Return markdown with these sections only:
+1) Launch Package
+2) Landing Page Copy
+3) MVP Feature Summary
+4) GTM Angle
+
+Product state:
+${JSON.stringify(productState, null, 2)}`;
+
+      const response = await chatWithGemini([{ role: 'user', content: prompt }], 'You are Yacht Labs Think. Be concrete and execution-ready.');
+
+      await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
+        role: 'model',
+        content: response,
+        mode: 'launch_package',
+        timestamp: serverTimestamp(),
+        projectId,
+      });
+
+      await addDoc(collection(db, `projects/${projectId}/documents`), {
+        title: `Launch Package: ${productState.title || productState.rawIdea.slice(0, 30) || 'Untitled'}`,
+        content: response,
+        type: 'launch_package',
+        projectId,
+        ownerId: auth.currentUser.uid,
+        source: 'think_explicit_action',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      toast.success('Launch package generated', { description: 'Saved to Asset Vault and kept in this Think thread.' });
+      trackEvent('launch_package_generated_explicit', { projectId });
+    } catch (error: any) {
+      toast.error('Failed to generate package', { description: error.message || 'Please retry.' });
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const handleSendToBuild = async () => {
+    if (!projectId || !auth.currentUser) return;
+
+    try {
+      const buildSpec = toBuildReadySpec(productState);
+      const specRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
+        title: `Build Spec: ${productState.title || 'Think handoff'}`,
+        content: buildSpec,
+        type: 'build_spec',
+        projectId,
+        ownerId: auth.currentUser.uid,
+        source: 'think_structured_state',
+        structuredState: productState,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      sessionStorage.setItem(`thinkBuildSpec:${projectId}`, buildSpec);
+      trackEvent('think_send_to_build', { projectId, specId: specRef.id });
+      navigate(`/studio/build?project=${projectId}&thinkSpec=${specRef.id}`);
+    } catch (error: any) {
+      toast.error('Failed to send to Build', { description: error.message || 'Please retry.' });
+    }
+  };
+
+  const handleClearChat = async () => {
+    if (!projectId || !auth.currentUser) return;
+    if (!window.confirm('Clear Think conversation and reset product snapshot?')) return;
+
+    const toastId = toast.loading('Clearing Think workspace...');
+    try {
+      const q = query(collection(db, `projects/${projectId}/thinkMessages`));
+      const snapshot = await getDocs(q);
+      const batch = writeBatch(db);
+      snapshot.docs.forEach((d) => batch.delete(d.ref));
+      if (stateDocRef) batch.delete(stateDocRef);
+      await batch.commit();
+      setProductState(createEmptyProductState());
+      setSuggestedDirections([]);
+      toast.success('Think workspace reset', { id: toastId });
+    } catch (error) {
+      console.error('Clear think failed:', error);
+      toast.error('Failed to clear Think workspace', { id: toastId });
+    }
+  };
+
+  useEffect(() => {
+    const hydrateFromBuildSpec = async () => {
+      if (!projectId || !stateDocRef) return;
+      const existing = await getDoc(stateDocRef);
+      if (existing.exists()) return;
+      await setDoc(stateDocRef, {
+        ...createEmptyProductState(),
+        projectId,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    };
+
+    hydrateFromBuildSpec();
+  }, [projectId, stateDocRef]);
+
   if (!projectId) {
-    return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest">
-        Select a project from the dashboard to begin acceleration.
-      </div>
-    );
+    return <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest">Select a project from the dashboard to begin Think.</div>;
   }
 
   return (
     <div className="h-screen flex flex-col bg-[#050505]">
       <Toaster position="top-right" theme="dark" />
-      {/* Module Header */}
       <header className="tech-header">
         <div className="flex items-center gap-6">
-          <Link 
-            to="/studio"
-            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
-          >
+          <Link to="/studio" className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all">
             <ArrowLeft size={18} />
           </Link>
           <div className="flex items-center gap-4">
@@ -263,115 +318,154 @@ export default function Inference({ profile }: { profile: any }) {
               <Sparkles className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="tech-label text-white">Accelerator Lab</h1>
-              <p className="text-[10px] text-[#888888] font-sans">Strategic Planning & GTM Intelligence</p>
+              <h1 className="tech-label text-white">Think Copilot</h1>
+              <p className="text-[10px] text-[#888888] font-sans">Explore Mode · Multi-turn product strategy</p>
             </div>
           </div>
         </div>
 
         {messages.length > 0 && (
-          <button 
-            onClick={handleClearChat}
-            className="tech-button-secondary text-[#FF4444] hover:text-[#FF4444] hover:border-[#FF4444]/50"
-          >
+          <button onClick={handleClearChat} className="tech-button-secondary text-[#FF4444] hover:text-[#FF4444] hover:border-[#FF4444]/50">
             <Plus size={14} className="rotate-45" />
-            Clear History
+            Reset Think
           </button>
         )}
       </header>
 
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-hidden relative">
-        <div className="h-full flex flex-col">
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 md:p-12 space-y-12 scroll-smooth no-scrollbar">
-            {messages.length === 0 && !isAccelerating && (
-              <div className="h-full flex flex-col items-center justify-center text-center space-y-8 max-w-md mx-auto">
-                <div className="w-20 h-20 bg-[#001F3F] border border-[#0074D9]/30 rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(0,116,217,0.2)]">
-                  <Sparkles className="text-[#0074D9]" size={32} />
-                </div>
-                <div className="space-y-4">
-                  <h2 className="text-2xl font-mono uppercase tracking-tighter text-white">Ready to ship?</h2>
-                  <p className="text-sm text-[#888888] leading-relaxed font-sans">Enter your product idea below and I'll generate a complete Launch Package including landing copy, social strategy, and a technical roadmap.</p>
-                </div>
-                <div className="w-full space-y-3">
-                  <button 
-                    onClick={() => handleGenerateLaunchPackage("A high-performance SaaS for builders")}
-                    disabled={!profile?.isPro && cooldown}
-                    className="tech-button w-full py-4"
-                  >
-                    {!profile?.isPro && cooldown ? `Cooldown: ${timeLeft}s` : 'Generate Launch Package'}
-                  </button>
-                  {!profile?.isPro && (
-                    <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">
-                      Free Tier: 60s cooldown between generations. <Link to="/studio?upgrade=true" className="text-[#0074D9] hover:underline">Upgrade</Link>
-                    </p>
-                  )}
-                  <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">Or start a custom conversation below</p>
-                </div>
-              </div>
-            )}
-            {messages.map((msg, i) => (
-              <motion.div 
-                key={i} 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div className={`max-w-[85%] md:max-w-[75%] space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className="flex items-center gap-2 px-1">
-                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555]">
-                      {msg.role === 'user' ? 'You' : 'Accelerator Engine'}
-                    </span>
-                  </div>
-                  <div className={`p-6 md:p-8 rounded-xl relative group/msg ${
-                    msg.role === 'user' 
-                      ? 'bg-white text-black shadow-xl' 
-                      : 'bg-[#111111] text-[#CCCCCC] border border-[#222222]'
-                  }`}>
-                    {msg.role === 'model' && (
-                      <button 
-                        onClick={() => {
-                          navigator.clipboard.writeText(msg.content);
-                          toast.success("Copied to clipboard");
-                        }}
-                        className="absolute top-4 right-4 p-2 bg-[#050505] hover:bg-[#1A1A1A] rounded opacity-0 group-hover/msg:opacity-100 transition-all text-[#888888] hover:text-white border border-[#333333]"
-                        title="Copy output"
-                      >
-                        <Copy size={14} />
+      <div className="flex-1 overflow-hidden">
+        <div className="h-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-0">
+          <div className="h-full flex flex-col overflow-hidden border-r border-[#1B1B1B]">
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 md:p-10 space-y-8 scroll-smooth no-scrollbar">
+              {messages.length === 0 && !isTyping && (
+                <div className="max-w-2xl space-y-6">
+                  <h2 className="text-2xl font-mono uppercase tracking-tight text-white">Let's shape this product.</h2>
+                  <p className="text-[#9A9A9A]">Share the idea. I will challenge assumptions, sharpen positioning, and keep a live Product Snapshot while we iterate.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_ACTIONS.map((action) => (
+                      <button key={action.label} onClick={() => setInput(action.value)} className="px-3 py-1.5 bg-[#111111] border border-[#2A2A2A] rounded-full text-[11px] text-[#9A9A9A] hover:text-white hover:border-[#3B3B3B] transition-all">
+                        {action.label}
                       </button>
-                    )}
-                    <div className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-[#050505] prose-pre:border prose-pre:border-[#222222] prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'prose-invert prose-zinc prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight prose-headings:text-white prose-a:text-[#0074D9]' : ''}`}>
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((msg, i) => (
+                <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[90%] md:max-w-[78%] space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555] px-1">{msg.role === 'user' ? 'You' : 'Think Copilot'}</span>
+                    <div className={`p-5 md:p-6 rounded-xl relative group/msg ${msg.role === 'user' ? 'bg-white text-black' : 'bg-[#101010] text-[#D7D7D7] border border-[#232323]'}`}>
+                      {msg.role === 'model' && (
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(msg.content);
+                            toast.success('Copied to clipboard');
+                          }}
+                          className="absolute top-3 right-3 p-2 bg-[#050505] hover:bg-[#1A1A1A] rounded opacity-0 group-hover/msg:opacity-100 transition-all text-[#888888] hover:text-white border border-[#333333]"
+                          title="Copy output"
+                        >
+                          <Copy size={13} />
+                        </button>
+                      )}
+                      <div className={`prose prose-sm max-w-none ${msg.role === 'model' ? 'prose-invert prose-zinc prose-headings:text-white prose-a:text-[#0074D9]' : ''}`}>
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </motion.div>
-            ))}
-            {(isTyping || isAccelerating) && (
-              <div className="flex justify-start">
-                <div className="bg-[#111111] p-6 rounded-xl border border-[#222222] flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin text-[#888888] mr-2" />
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">Accelerating...</span>
+                </motion.div>
+              ))}
+
+              {isTyping && (
+                <div className="flex justify-start">
+                  <div className="bg-[#111111] p-5 rounded-xl border border-[#222222] flex items-center gap-2">
+                    <Loader2 size={16} className="animate-spin text-[#888888]" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">Thinking strategically...</span>
                   </div>
-                  <div className="flex items-center gap-2 px-1">
-                    <div className="w-1.5 h-1.5 bg-[#0074D9] rounded-full animate-pulse" />
-                    <span className="text-[10px] font-mono text-[#555555]">Elapsed: {generationTime}s</span>
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 md:p-8 border-t border-[#222222] bg-[#050505] space-y-3">
+              <ChatInput onSendMessage={handleExploreTurn} isTyping={isTyping} value={input} onChange={setInput} />
+              <div className="flex flex-wrap gap-2">
+                {QUICK_ACTIONS.map((action) => (
+                  <button key={action.label} onClick={() => handleExploreTurn(action.value)} disabled={isTyping} className="px-3 py-1.5 bg-[#111111] border border-[#222222] rounded-full text-[11px] text-[#888888] hover:text-white hover:border-[#3B3B3B] transition-all disabled:opacity-50">
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <aside className="h-full overflow-y-auto p-5 md:p-6 bg-gradient-to-b from-[#090909] to-[#050505]">
+            <div className="sticky top-0 space-y-4">
+              <div className="rounded-xl border border-[#252525] bg-[#0E0E0E]/90 p-4">
+                <h3 className="text-sm font-mono uppercase tracking-wider text-white">Product Snapshot</h3>
+                <p className="text-[11px] text-[#7D7D7D] mt-1">Updates after every turn.</p>
+
+                <div className="mt-4 space-y-3 text-sm">
+                  <SnapshotField label="Target user" value={productState.targetUser} />
+                  <SnapshotField label="Problem" value={productState.problem} />
+                  <SnapshotField label="Solution" value={productState.solution} />
+                  <SnapshotField label="Differentiation" value={productState.differentiation} />
+                  <SnapshotList label="MVP features" values={productState.mvpFeatures} />
+                  <div>
+                    <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">Readiness</p>
+                    <div className="mt-2 h-2 bg-[#1F1F1F] rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#55C0FF]" style={{ width: `${Math.max(5, productState.readinessScore || 5)}%` }} />
+                    </div>
+                    <p className="text-xs text-[#BDBDBD] mt-1">{productState.readinessScore || 5}/100</p>
                   </div>
                 </div>
               </div>
-            )}
-          </div>
-          <div className="p-6 md:p-12 pt-0 border-t border-[#222222] bg-[#050505]">
-            <div className="max-w-4xl mx-auto w-full mt-6">
-              <ChatInput onSendMessage={handleGenerateLaunchPackage} isTyping={isTyping || isAccelerating} />
-              <p className="mt-4 text-[9px] text-[#555555] text-center font-mono uppercase tracking-widest">
-                Accelerator Engine generates high-value GTM assets. Verify critical architecture.
-              </p>
+
+              <div className="rounded-xl border border-[#252525] bg-[#0D0D0D] p-4 space-y-2">
+                <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">Suggested directions</p>
+                {(suggestedDirections.length ? suggestedDirections : ['Sharpen ICP around one segment', 'Define one compelling MVP workflow']).map((direction) => (
+                  <button key={direction} onClick={() => setInput(direction)} className="w-full text-left text-xs text-[#D0D0D0] bg-[#151515] hover:bg-[#1D1D1D] border border-[#262626] rounded-lg px-3 py-2 transition-all">
+                    {direction}
+                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-[#252525] bg-[#0D0D0D] p-4 space-y-2">
+                <button onClick={handleGenerateLaunchPackage} disabled={isTyping} className="w-full tech-button-primary justify-center disabled:opacity-50">
+                  <WandSparkles size={14} /> Generate Launch Package
+                </button>
+                <button onClick={handleSendToBuild} disabled={isTyping} className="w-full tech-button-secondary justify-center">
+                  <ArrowRightCircle size={14} /> Send to Build
+                </button>
+                <button onClick={() => handleExploreTurn('Build this based on the current snapshot.')} disabled={isTyping} className="w-full tech-button-secondary justify-center">
+                  <Rocket size={14} /> Build this
+                </button>
+                {!profile?.isPro && <p className="text-[10px] text-[#666]">Free tier supported in Explore Mode; generation may be slower.</p>}
+              </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SnapshotField({ label, value }: { label: string; value?: string }) {
+  return (
+    <div>
+      <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">{label}</p>
+      <p className="text-sm text-[#E7E7E7] mt-1">{value || '—'}</p>
+    </div>
+  );
+}
+
+function SnapshotList({ label, values }: { label: string; values?: string[] }) {
+  return (
+    <div>
+      <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">{label}</p>
+      <ul className="mt-1 space-y-1">
+        {(values?.length ? values : ['—']).map((item) => (
+          <li key={item} className="text-sm text-[#E7E7E7]">• {item}</li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -2,10 +2,16 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Rocket, TrendingUp, Compass, ArrowRight } from 'lucide-react';
 import { db, auth, doc, setDoc, serverTimestamp } from '../firebase';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function Onboarding() {
+  const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = React.useState<string | null>(null);
+
   const handleSelectIntent = async (intent: string) => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || isSubmitting) return;
+    setIsSubmitting(intent);
     try {
       await setDoc(doc(db, 'users', auth.currentUser.uid), {
         intent,
@@ -17,8 +23,19 @@ export default function Onboarding() {
         updatedAt: serverTimestamp(),
         createdAt: serverTimestamp()
       }, { merge: true });
+
+      sessionStorage.setItem('onboardingComplete', 'true');
+      toast.success('Onboarding saved', {
+        description: 'Welcome aboard. Routing you to Studio.'
+      });
+      navigate('/studio', { replace: true });
     } catch (error) {
       console.error('Failed to update intent:', error);
+      toast.error('Could not save onboarding', {
+        description: 'Please try again. If this continues, check Firestore rules for users/{uid}.'
+      });
+    } finally {
+      setIsSubmitting(null);
     }
   };
 
@@ -69,6 +86,7 @@ export default function Onboarding() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.1 }}
               onClick={() => handleSelectIntent(option.id)}
+              disabled={!!isSubmitting}
               className="group flex items-center gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl text-left transition-all hover:bg-zinc-900 hover:border-zinc-700 hover:scale-[1.01]"
             >
               <div className={`w-16 h-16 rounded-xl flex items-center justify-center ${option.bg} ${option.color}`}>
@@ -77,6 +95,9 @@ export default function Onboarding() {
               <div className="flex-1">
                 <h3 className="text-xl font-medium text-zinc-100 mb-1">{option.title}</h3>
                 <p className="text-zinc-500 text-sm">{option.desc}</p>
+                {isSubmitting === option.id && (
+                  <p className="text-[11px] text-blue-300 mt-2 uppercase tracking-widest font-mono">Saving…</p>
+                )}
               </div>
               <ArrowRight size={24} className="text-zinc-700 group-hover:text-zinc-100 transition-colors" />
             </motion.button>

@@ -11,6 +11,7 @@ import remarkGfm from 'remark-gfm';
 import { trackEvent } from '../lib/analytics';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
+import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -85,9 +86,90 @@ const DEVICE_PRESETS = [
   { id: 'responsive', name: 'Responsive', width: '100%', height: '100%', icon: Layout, category: 'Custom' },
 ];
 
+const REQUIRED_BUILD_STAGES = [
+  'Planning',
+  'Architecture',
+  'Design',
+  'Backend',
+  'Database',
+  'API',
+  'Seed Data',
+  'Integration',
+  'QA',
+  'UI Polish',
+  'Finalization'
+] as const;
+
+type BuildStage = typeof REQUIRED_BUILD_STAGES[number];
+
+type JournalEntry = {
+  stage: BuildStage;
+  task: string;
+  decision: string;
+  files: string;
+  status: 'pending' | 'in_progress' | 'complete';
+};
+
+const AGENT_ROSTER = [
+  'Synthesis Agent',
+  'Design Agent',
+  'Frontend Agent',
+  'Backend Agent',
+  'Database Agent',
+  'API Agent',
+  'Seed Data Agent',
+  'QA Agent',
+  'UI Polish Agent',
+];
+
+const STAGE_PROGRESS_SPLITS: { stage: BuildStage; threshold: number }[] = REQUIRED_BUILD_STAGES.map((stage, index) => ({
+  stage,
+  threshold: Math.round(((index + 1) / REQUIRED_BUILD_STAGES.length) * 100),
+}));
+
+const parseBuildJournalEntries = (content: string | undefined): JournalEntry[] => {
+  if (!content) return [];
+  const entries = content
+    .split(/\n(?=#{2,3}\s+)/g)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const headingMatch = block.match(/^#{2,3}\s+(.+)$/m);
+      if (!headingMatch) return null;
+      const rawStage = headingMatch[1].trim();
+      const stage = REQUIRED_BUILD_STAGES.find((candidate) => candidate.toLowerCase() === rawStage.toLowerCase()) as BuildStage | undefined;
+      if (!stage) return null;
+
+      const readField = (label: string) => {
+        const regex = new RegExp(`(?:^|\\n)\\s*[-*]?\\s*\\*?${label}\\*?\\s*:\\s*(.+)`, 'i');
+        const matched = block.match(regex);
+        return matched?.[1]?.trim() || 'Not specified';
+      };
+
+      const statusRaw = readField('Status').toLowerCase();
+      const status: JournalEntry['status'] = statusRaw.includes('complete')
+        ? 'complete'
+        : statusRaw.includes('progress') || statusRaw.includes('active')
+          ? 'in_progress'
+          : 'pending';
+
+      return {
+        stage,
+        task: readField('Task'),
+        decision: readField('Decision'),
+        files: readField('Files'),
+        status
+      };
+    })
+    .filter((entry): entry is JournalEntry => !!entry);
+
+  return entries;
+};
+
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
+  const thinkSpecId = searchParams.get('thinkSpec');
 
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -142,6 +224,34 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const generatedBrief = lastBuild?.brief || null;
   const generatedFiles = lastBuild?.files || [];
   const lastGeneratedDocId = lastBuild?.docId || null;
+  const generatedFileNames = generatedFiles.map((file: any) => file.name);
+  const buildJournalFile = generatedFiles.find((file: any) => file.name.toLowerCase() === 'build-journal.md');
+  const parsedJournalEntries = parseBuildJournalEntries(buildJournalFile?.content);
+  const currentProgressValue = isGenerating ? generationProgress : (generatedFiles.length ? 100 : 0);
+  const currentStage = STAGE_PROGRESS_SPLITS.find(({ threshold }) => currentProgressValue <= threshold)?.stage || 'Finalization';
+  const activeAgentCount = Math.max(1, Math.ceil((currentProgressValue / 100) * AGENT_ROSTER.length));
+  const activeAgents = AGENT_ROSTER.map((agent, index) => ({
+    agent,
+    status: index < activeAgentCount ? (isGenerating ? 'active' : 'complete') : 'pending',
+    task: index < activeAgentCount
+      ? `Working on ${REQUIRED_BUILD_STAGES[Math.min(index, REQUIRED_BUILD_STAGES.length - 1)]}`
+      : 'Queued',
+    output: index < activeAgentCount ? 'Artifacts generated' : 'Awaiting stage'
+  }));
+  const fallbackJournalEntries: JournalEntry[] = REQUIRED_BUILD_STAGES.map((stage, index) => {
+    const threshold = STAGE_PROGRESS_SPLITS[index]?.threshold ?? 100;
+    let status: JournalEntry['status'] = 'pending';
+    if (currentProgressValue >= threshold) status = 'complete';
+    else if (stage === currentStage) status = 'in_progress';
+    return {
+      stage,
+      task: stage === 'Planning' ? 'Interpreting prompt and acceptance criteria' : `Executing ${stage.toLowerCase()} implementation pass`,
+      decision: stage === 'Design' ? 'Apply premium visual system with contextual placeholders' : 'Follow typed plan and staged orchestration',
+      files: generatedFileNames.slice(0, 4).join(', ') || 'Pending artifact generation',
+      status
+    };
+  });
+  const journalEntries = parsedJournalEntries.length ? parsedJournalEntries : fallbackJournalEntries;
 
   useEffect(() => {
     if (!projectId) return;
@@ -156,6 +266,33 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     });
     return unsubscribe;
   }, [projectId]);
+
+  useEffect(() => {
+    const hydratePromptFromThink = async () => {
+      if (!projectId || prompt.trim()) return;
+
+      const cachedSpec = sessionStorage.getItem(`thinkBuildSpec:${projectId}`);
+      if (cachedSpec) {
+        setPrompt(cachedSpec);
+        return;
+      }
+
+      if (!thinkSpecId) return;
+      try {
+        const ref = doc(db, `projects/${projectId}/documents/${thinkSpecId}`);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return;
+        const data = snap.data() as { content?: string; type?: string };
+        if (data.type === 'build_spec' && data.content) {
+          setPrompt(data.content);
+        }
+      } catch (error) {
+        console.error('Failed to hydrate Think build spec:', error);
+      }
+    };
+
+    hydratePromptFromThink();
+  }, [projectId, prompt, thinkSpecId]);
 
   const handlePublish = async () => {
     if (!projectId || !generatedFiles.length || isPublishing) return;
@@ -312,6 +449,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     try {
         // 1. Run staged build pipeline
         const pipeline = await runBuildPipeline(`${prompt}\n\nPreferred output type: ${targetOutput}`);
+        const artifactViolation = pipeline.validation.issues.find((issue: any) => issue.code === 'artifact_contract_violation');
+        if (artifactViolation || !pipeline.files?.length || !pipeline.validation.passed) {
+          throw new Error(artifactViolation?.message || 'Generated build output was invalid. Please retry generation.');
+        }
         let designPrompt = pipeline.rawOutput;
         
         if (controller.signal.aborted) return;
@@ -571,15 +712,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
             <div className="space-y-8">
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
+                <h3 className="section-label mb-4">Target output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'app',        label: 'Web App',       icon: Rocket   },
-                    { id: 'game',       label: 'Game',          icon: Play     },
-                    { id: 'simulator',  label: 'Simulator',     icon: Zap      },
-                    { id: 'dashboard',  label: 'Dashboard',     icon: Layers   },
-                    { id: 'creative',   label: 'Creative Tool', icon: Palette  },
-                    { id: 'experience', label: 'Experience',    icon: Sparkles, pro: true },
+                    { id: 'app',        label: 'Web App',       desc: 'Deployable HTML/CSS/JS application',       icon: Rocket   },
+                    { id: 'game',       label: 'Game',          desc: 'Playable browser game with a game loop',   icon: Play     },
+                    { id: 'simulator',  label: 'Simulator',     desc: 'Interactive system with real-time controls', icon: Zap    },
+                    { id: 'dashboard',  label: 'Dashboard',     desc: 'Data display with live metrics',           icon: Layers   },
+                    { id: 'creative',   label: 'Creative Tool', desc: 'Canvas-based creation environment',        icon: Palette  },
+                    { id: 'experience', label: 'Experience',    desc: 'Immersive single-page interaction',         icon: Sparkles, pro: true },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -596,9 +737,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         }
                         setTargetOutput(opt.id as any);
                       }}
-                      className={`flex flex-col items-center justify-center gap-3 p-4 rounded-lg border transition-all relative ${
-                        targetOutput === opt.id 
-                          ? 'bg-[#111111] border-[#0074D9] text-white' 
+                      className={`flex flex-col items-start gap-2 p-4 rounded-lg border transition-all relative ${
+                        targetOutput === opt.id
+                          ? 'bg-[#111111] border-[#0074D9] text-white'
                           : 'bg-[#050505] border-[#222222] text-[#555555] hover:text-[#888888] hover:border-[#333333]'
                       }`}
                     >
@@ -607,15 +748,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           <Zap size={10} className="text-[#0074D9] fill-[#0074D9]" />
                         </div>
                       )}
-                      <opt.icon size={20} />
-                      <span className="text-[9px] font-mono uppercase tracking-widest text-center">{opt.label}</span>
+                      <opt.icon size={18} />
+                      <div className="space-y-0.5 text-left">
+                        <p className="text-[10px] font-mono uppercase tracking-widest leading-none">{opt.label}</p>
+                        <p className="text-[9px] font-sans leading-snug text-[#555555]">{opt.desc}</p>
+                      </div>
                     </button>
                   ))}
                 </div>
               </section>
 
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Template Library</h3>
+                <h3 className="section-label mb-4">Template library</h3>
                 <div className="space-y-3">
                   {TEMPLATES.map((template) => (
                     <button
@@ -636,7 +780,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section className="space-y-4">
-                <h3 className="tech-label text-[#555555]">Raw Input & Research</h3>
+                <h3 className="section-label">Raw input & research</h3>
                 <textarea 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
@@ -658,35 +802,39 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </button>
                 </div>
               ) : (
-                <button 
-                  onClick={handleGenerate}
-                  disabled={isGenerating || !prompt.trim()}
-                  className="tech-button w-full py-5 flex items-center justify-center gap-3"
-                >
-                  {isGenerating ? (
-                    <>
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                      >
+                <div title={prompt.trim().length < 20 && !isGenerating ? 'Add a description first' : undefined}>
+                  <button
+                    onClick={handleGenerate}
+                    disabled={isGenerating || prompt.trim().length < 20}
+                    className="tech-button w-full py-5 flex items-center justify-center gap-3"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <motion.div
+                          animate={{ rotate: 360 }}
+                          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        >
+                          <Zap size={16} />
+                        </motion.div>
+                        Synthesizing...
+                      </>
+                    ) : (
+                      <>
                         <Zap size={16} />
-                      </motion.div>
-                      Synthesizing...
-                    </>
-                  ) : (
-                    <>
-                      <Zap size={16} />
-                      Build Product
-                    </>
-                  )}
-                </button>
+                        Build Product
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Right Panel: Output */}
+        {/* Right Panel: Output + Orchestration Shell */}
         <div className="flex-1 bg-[#050505] relative overflow-hidden flex flex-col">
+          <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 overflow-hidden">
           {isGenerating ? (
             <div className="h-full flex flex-col items-center justify-center p-12 space-y-12">
               <div className="relative">
@@ -901,7 +1049,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           >
                             {isHtml(generatedFiles[activeFileIndex]?.name || '', generatedFiles[activeFileIndex]?.content || '') ? (
                               <iframe
-                                srcDoc={generatedFiles[activeFileIndex]?.content}
+                                srcDoc={createPreviewSrcDoc(generatedFiles[activeFileIndex]?.content || '')}
                                 className="w-full h-full border-none"
                                 title="Prototype Preview"
                                 sandbox="allow-scripts allow-forms allow-popups allow-modals"
@@ -951,6 +1099,94 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </div>
             </div>
           )}
+            </div>
+            <aside className="hidden xl:flex w-[340px] border-l border-[#222222] bg-[#090909] p-5 overflow-y-auto no-scrollbar flex-col gap-5">
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <p className="section-label text-[#555555]">Builder shell</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-sans text-[#888888]">Current phase</span>
+                  <span className="text-[10px] font-mono uppercase text-white">{currentStage}</span>
+                </div>
+                {isGenerating ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-sans text-[#888888]">Build status</span>
+                      <span className="text-[10px] font-mono uppercase text-[#2ECC40]">{Math.round(currentProgressValue)}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[#141414] border border-[#202020] overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#39CCCC] transition-all duration-500" style={{ width: `${currentProgressValue}%` }} />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[10px] font-sans text-[#555555]">
+                    {generatedFiles.length > 0 ? 'Build complete' : 'Ready to start'}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="section-label text-[#888888]">Active agents</h3>
+                <div className="space-y-2">
+                  {(() => {
+                    const visible = activeAgents.filter((a) => a.status !== 'pending');
+                    const queuedCount = activeAgents.filter((a) => a.status === 'pending').length;
+                    return (
+                      <>
+                        {visible.map((agent) => (
+                          <div key={agent.agent} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">{agent.agent}</p>
+                              <span className={`text-[8px] font-mono uppercase tracking-widest ${agent.status === 'complete' ? 'text-[#2ECC40]' : 'text-[#39CCCC]'}`}>
+                                {agent.status === 'active' ? 'Running' : 'Complete'}
+                              </span>
+                            </div>
+                            <p className="text-[9px] text-[#888888]">Task: {agent.task}</p>
+                            <p className="text-[9px] text-[#555555]">Output: {agent.output}</p>
+                          </div>
+                        ))}
+                        {queuedCount > 0 && (
+                          <div className="rounded-lg border border-[#1f1f1f] px-3 py-2 bg-[#0b0b0b] flex items-center justify-between">
+                            <span className="text-[9px] font-sans text-[#555555]">{queuedCount} agent{queuedCount !== 1 ? 's' : ''} queued</span>
+                            <span className="text-[8px] font-mono uppercase tracking-widest text-[#333333]">Waiting</span>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="section-label text-[#888888]">Files being generated</h3>
+                <div className="space-y-2 max-h-40 overflow-y-auto no-scrollbar">
+                  {(generatedFileNames.length ? generatedFileNames : ['index.html', 'db/schema.sql', 'api/routes.ts', 'seed/initial-data.json']).map((name) => (
+                    <div key={name} className="text-[10px] font-mono text-[#888888] bg-[#0b0b0b] border border-[#1f1f1f] rounded px-2 py-1.5">
+                      {name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
+                <h3 className="section-label text-[#888888]">Build journal</h3>
+                <div className="space-y-2 max-h-[360px] overflow-y-auto no-scrollbar pr-1">
+                  {journalEntries.map((entry) => (
+                    <div key={entry.stage} className="rounded-lg border border-[#1f1f1f] p-3 bg-[#0b0b0b]">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-[10px] font-mono uppercase text-[#DDDDDD]">Stage: {entry.stage}</p>
+                        <span className={`text-[8px] font-mono uppercase tracking-widest ${entry.status === 'complete' ? 'text-[#2ECC40]' : entry.status === 'in_progress' ? 'text-[#39CCCC]' : 'text-[#555555]'}`}>
+                          {entry.status === 'in_progress' ? 'In Progress' : entry.status === 'complete' ? 'Complete' : 'Pending'}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-[#9A9A9A]">Task: {entry.task}</p>
+                      <p className="text-[9px] text-[#7A7A7A] mt-1">Decision: {entry.decision}</p>
+                      <p className="text-[9px] text-[#5A5A5A] mt-1">Files: {entry.files}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
     </div>

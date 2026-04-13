@@ -65,6 +65,7 @@ export default function Studio({ profile }: { profile: any }) {
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
@@ -90,37 +91,59 @@ export default function Studio({ profile }: { profile: any }) {
   };
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) {
+      setLoading(false);
+      return;
+    }
+
+    const loadTimeout = window.setTimeout(() => {
+      setLoading(false);
+      setLoadError('Project sync took too long. Please refresh or try again in a moment.');
+    }, 12000);
 
     const q = query(
       collection(db, 'projects'),
       where('ownerId', '==', auth.currentUser.uid)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setProjects(p);
-      
-      if (projectId) {
-        const found = p.find(proj => proj.id === projectId);
-        setCurrentProject(found || null);
-      } else if (p.length > 0) {
-        // Auto-select most recent project
-        const sorted = [...p].sort((a: any, b: any) => {
-          const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
-          const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
-          return timeB - timeA;
-        });
-        setSearchParams({ project: sorted[0].id });
-      } else {
-        setCurrentProject(null);
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setProjects(p);
+        setLoadError(null);
+        
+        if (projectId) {
+          const found = p.find(proj => proj.id === projectId);
+          setCurrentProject(found || null);
+        } else if (p.length > 0) {
+          // Auto-select most recent project
+          const sorted = [...p].sort((a: any, b: any) => {
+            const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
+            const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
+            return timeB - timeA;
+          });
+          setSearchParams({ project: sorted[0].id });
+        } else {
+          setCurrentProject(null);
+        }
+        
+        setLoading(false);
+        clearTimeout(loadTimeout);
+      },
+      (error) => {
+        console.error('Failed to load projects:', error);
+        setLoading(false);
+        setLoadError('Unable to load projects right now. Please refresh and try again.');
+        clearTimeout(loadTimeout);
       }
-      
-      setLoading(false);
-    });
+    );
 
-    return unsubscribe;
-  }, [projectId]);
+    return () => {
+      clearTimeout(loadTimeout);
+      unsubscribe();
+    };
+  }, [projectId, setSearchParams]);
 
   useEffect(() => {
     if (searchParams.get('upgrade') === 'true' && !profile?.isPro) {
@@ -673,6 +696,24 @@ export default function Studio({ profile }: { profile: any }) {
           </button>
         </div>
       </header>
+
+      {loadError && (
+        <div className="mb-8 max-w-3xl bg-amber-950/20 border border-amber-700/40 rounded-2xl p-5">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={20} className="text-amber-300 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="text-sm font-mono uppercase tracking-wider text-amber-200 mb-2">Project Sync Delayed</h2>
+              <p className="text-sm text-amber-100/80 mb-4">{loadError}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-lg bg-amber-400/20 border border-amber-400/30 text-amber-100 font-mono text-[11px] uppercase tracking-widest hover:bg-amber-400/30 transition-colors"
+              >
+                Retry Sync
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {projects.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center max-w-2xl mx-auto">

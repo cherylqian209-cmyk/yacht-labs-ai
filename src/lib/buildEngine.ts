@@ -4,18 +4,29 @@ export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'gam
 
 export interface AppSpec {
   productSummary: string;
+  appType: AppCategory;
+  primaryUser: string;
+  primaryUseCase: string;
   targetUsers: string[];
   requiredFeatures: string[];
+  workflows: Array<{ name: string; steps: string[] }>;
   routes: Array<{ path: string; purpose: string }>;
   components: string[];
   actions: string[];
-  dataModel: Array<{ entity: string; fields: string[] }>;
+  entities: Array<{ name: string; purpose: string; relationships: string[] }>;
+  dataModel: Array<{ entity: string; fields: string[]; relationships?: string[] }>;
   frontendState: string[];
   backendNeeds: string[];
+  backendRequirements: string[];
+  apiRequirements: Array<{ name: string; method: string; path: string; purpose: string }>;
   integrations: string[];
+  uiStates: string[];
+  seedDataNeeds: string[];
   monetization: string;
   deploymentAssumptions: string[];
   fallbackBehavior: string[];
+  risks: string[];
+  assumptions: string[];
 }
 
 export interface ImplementationPlan {
@@ -26,6 +37,9 @@ export interface ImplementationPlan {
   edgeCases: string[];
   templateFamily: string;
   qualityDefaults: string[];
+  executionSteps: Array<{ step: string; owner: 'design' | 'frontend' | 'backend' | 'database' | 'api'; deliverable: string }>;
+  subagents: Array<{ agent: string; mission: string; outputs: string[] }>;
+  stackRecommendation: string[];
 }
 
 export interface ParsedFile {
@@ -43,7 +57,20 @@ export interface BuildValidationIssue {
     | 'missing_app_shell'
     | 'missing_interaction_states'
     | 'placeholder_content'
-    | 'deploy_blocker';
+    | 'unresolved_loading_state'
+    | 'missing_route_destination'
+    | 'unbound_navigation'
+    | 'missing_data_backing'
+    | 'missing_seed_data'
+    | 'artifact_contract_violation'
+    | 'low_content_density'
+    | 'leaked_builder_notes'
+    | 'shallow_fullstack'
+    | 'deploy_blocker'
+    | 'direct_storage_access'
+    | 'unsafe_location_navigation'
+    | 'unsafe_anchor_navigation'
+    | 'unguarded_runtime_boot';
   severity: 'error' | 'warning';
   message: string;
 }
@@ -73,34 +100,42 @@ const isBudgetTrackerPrompt = (prompt: string): boolean => {
   return /(budget|expense|income|transaction)/.test(p) && /(tracker|balance|finance|spending)/.test(p);
 };
 
+const shouldRequireFullStack = (prompt: string): boolean =>
+  /(saas|dashboard|marketplace|community|social|platform|portal|admin|crm|internal tool|multi-?screen|full-?stack)/i.test(prompt);
+
 const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'unstyled_ui',
   'missing_app_shell',
   'missing_interaction_states',
-  'placeholder_content'
+  'placeholder_content',
+  'unresolved_loading_state',
+  'low_content_density',
+  'leaked_builder_notes'
 ];
 
 const PREMIUM_BASELINE_STYLES = `
 <style id="yacht-premium-baseline">
   :root {
-    --yl-bg: #f6f8fb;
+    --yl-bg: #f4f5f8;
     --yl-surface: #ffffff;
-    --yl-text: #0f172a;
-    --yl-muted: #5b6475;
-    --yl-border: #e2e8f0;
-    --yl-primary: #2563eb;
-    --yl-primary-strong: #1d4ed8;
+    --yl-surface-muted: #f8fafc;
+    --yl-text: #111827;
+    --yl-muted: #6b7280;
+    --yl-border: #e5e7eb;
+    --yl-primary: #4f46e5;
+    --yl-primary-strong: #4338ca;
+    --yl-primary-soft: #eef2ff;
     --yl-danger: #dc2626;
-    --yl-radius: 14px;
-    --yl-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    --yl-radius: 16px;
+    --yl-shadow: 0 16px 40px rgba(17, 24, 39, 0.08);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: radial-gradient(1200px 600px at 10% -10%, #eaf1ff 0%, transparent 50%), var(--yl-bg);
+    font-family: "Inter", "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 8% -10%, #ede9fe 0%, transparent 45%), var(--yl-bg);
     color: var(--yl-text);
-    line-height: 1.5;
+    line-height: 1.65;
   }
   .yl-shell-header {
     position: sticky;
@@ -111,54 +146,75 @@ const PREMIUM_BASELINE_STYLES = `
     justify-content: space-between;
     padding: 16px 24px;
     border-bottom: 1px solid var(--yl-border);
-    background: rgba(255,255,255,0.9);
-    backdrop-filter: blur(8px);
+    background: rgba(255,255,255,0.84);
+    backdrop-filter: blur(10px);
   }
   .yl-shell-main {
-    max-width: 1120px;
+    max-width: 1160px;
     margin: 0 auto;
-    padding: 24px;
+    padding: 32px 24px 56px;
   }
   .yl-surface {
     background: var(--yl-surface);
     border: 1px solid var(--yl-border);
     border-radius: var(--yl-radius);
     box-shadow: var(--yl-shadow);
-    padding: 20px;
+    padding: 24px;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+    color: #0b1020;
+    margin: 0 0 12px;
+    line-height: 1.2;
+  }
+  h1 { font-size: clamp(2rem, 4vw, 3.6rem); font-weight: 700; }
+  h2 { font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 650; }
+  h3 { font-size: 1.125rem; font-weight: 600; }
+  p { margin: 0 0 12px; color: #374151; }
+  .yl-label {
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--yl-muted);
+    font-weight: 600;
   }
   button, [type="button"], [type="submit"], [type="reset"] {
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--yl-primary);
     color: #fff;
     font-weight: 600;
-    padding: 10px 14px;
-    transition: all .18s ease;
+    padding: 10px 16px;
+    transition: all .2s ease;
     cursor: pointer;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, .22);
   }
-  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); }
+  button:hover, [type="button"]:hover, [type="submit"]:hover, [type="reset"]:hover { background: var(--yl-primary-strong); transform: translateY(-1px); }
+  button:active, [type="button"]:active, [type="submit"]:active, [type="reset"]:active { transform: translateY(0); }
   button:focus-visible, [type="button"]:focus-visible, [type="submit"]:focus-visible, [type="reset"]:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid #a5b4fc;
     outline-offset: 2px;
   }
   button:disabled, [type="button"]:disabled, [type="submit"]:disabled, [type="reset"]:disabled { opacity: .45; cursor: not-allowed; }
   input, select, textarea {
     border: 1px solid var(--yl-border);
-    border-radius: 10px;
-    background: #fff;
+    border-radius: 12px;
+    background: var(--yl-surface-muted);
     color: var(--yl-text);
     padding: 10px 12px;
   }
   input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 2px solid #bfdbfe;
-    border-color: #60a5fa;
+    outline: 2px solid #c7d2fe;
+    border-color: #818cf8;
   }
-  a { color: var(--yl-primary); text-decoration: none; }
+  a { color: #4338ca; text-decoration: none; }
   a:hover { text-decoration: underline; }
   .yl-muted { color: var(--yl-muted); }
+  .yl-grid { display: grid; gap: 16px; }
   @media (max-width: 768px) {
     .yl-shell-main { padding: 16px; }
     .yl-shell-header { padding: 12px 16px; }
+    .yl-surface { padding: 18px; }
   }
 </style>
 `;
@@ -269,12 +325,26 @@ const BASELINE_QUALITY_DEFAULTS = [
 ];
 
 const DESIGN_SYSTEM_REQUIREMENTS = [
-  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional color system.',
-  'Use Inter or Geist for primary typography with strong heading/body hierarchy.',
+  'Use a modern 2025 SaaS/editorial hybrid aesthetic (Linear/Vercel/Notion/Stripe quality bar).',
+  'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional, restrained color system.',
+  'Use Inter or Geist for primary typography with explicit hero/title/body/label hierarchy.',
   'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
-  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments.',
+  'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments with generous section padding.',
   'Define hover, focus-visible, active, disabled, and loading states for controls.',
-  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components.'
+  'Style forms, cards, tables, badges, tabs, and alerts as cohesive components with depth and clear hierarchy.',
+  'Avoid default-browser visuals and generic template aesthetics.'
+];
+
+const CONTENT_REALISM_REQUIREMENTS = [
+  'Never ship hollow placeholder shells (hero-only cards, empty dashboards, decorative rectangles).',
+  'First render must feel like a real product with structured, visible content above the fold.',
+  'Use realistic seed data matching app type (names, owners, dates, statuses, priorities, tags, progress, metadata).',
+  'Render real modules (metrics, tables, activity, cards, charts/progress, filters/search, quick actions), not blank containers.',
+  'Never render implementation notes, changelogs, markdown, or builder commentary inside the live UI.',
+  'If backend data is unavailable, provide rich local seed data with loading/empty/populated/error states.',
+  'For list-based products, render at least 8 meaningful default items on first load.',
+  'Ensure first viewport contains 3-5 distinct functional sections with strong hierarchy and minimal dead space.',
+  'Project-management defaults should include metrics, 6-8+ projects/tasks, assignees, deadlines, progress, activity, and quick actions.'
 ];
 
 const extractJsonBlock = (text: string): string | null => {
@@ -299,21 +369,37 @@ export const inferAppCategory = (prompt: string): AppCategory => {
 
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   productSummary: prompt.slice(0, 280),
+  appType: category,
+  primaryUser: 'Primary end user described in the prompt',
+  primaryUseCase: 'Complete core task quickly with clear feedback',
   targetUsers: ['End users described in the prompt'],
   requiredFeatures: ['Core workflow', 'Primary CTA flow', 'Data listing and detail interactions'],
+  workflows: [
+    { name: 'Primary workflow', steps: ['Open app', 'Provide required input', 'Submit action', 'Review output state'] }
+  ],
   routes: [
     { path: '/', purpose: 'Primary app experience' },
     { path: '/settings', purpose: 'Preferences and account controls' }
   ],
   components: ['Top navigation', 'Primary content panel', 'Form controls', 'State feedback banners', 'Empty states'],
   actions: ['Create item', 'Update item', 'Filter content', 'Persist state locally'],
-  dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
+  entities: [{ name: category === 'marketplace' ? 'Listing' : 'Record', purpose: 'Primary user-managed object', relationships: ['Belongs to user/account'] }],
+  dataModel: [{ entity: category === 'marketplace' ? 'Listing' : 'Record', fields: ['id', 'title', 'status', 'createdAt'], relationships: ['userId -> User.id'] }],
   frontendState: ['Active route', 'Form values', 'Loading and error flags', 'Current filters'],
   backendNeeds: ['Optional auth', 'Optional persistence API'],
+  backendRequirements: ['CRUD persistence for primary entity', 'Validation and auth checks where relevant'],
+  apiRequirements: [
+    { name: 'List records', method: 'GET', path: '/api/records', purpose: 'Fetch records for list views' },
+    { name: 'Create record', method: 'POST', path: '/api/records', purpose: 'Create a new record from form submission' }
+  ],
   integrations: [],
+  uiStates: ['loading', 'empty', 'error', 'success', 'validation error'],
+  seedDataNeeds: ['3-5 realistic sample records for first-run preview'],
   monetization: 'Free preview with upgrade CTA if applicable',
   deploymentAssumptions: ['Runs as a static web app in modern browsers'],
-  fallbackBehavior: ['If backend is unavailable, simulate with localStorage and disclose limitations in UI']
+  fallbackBehavior: ['If backend is unavailable, simulate with safe storage wrappers and disclose limitations in UI'],
+  risks: ['Prompt ambiguity can create over-scoped requirements'],
+  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
 });
 
 const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
@@ -323,7 +409,25 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   userFlows: ['User completes primary task in under 3 interactions'],
   edgeCases: ['Empty data', 'Validation errors', 'Unavailable backend'],
   templateFamily: TEMPLATE_GUIDANCE[category],
-  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS]
+  qualityDefaults: [...BASELINE_QUALITY_DEFAULTS, ...DESIGN_SYSTEM_REQUIREMENTS],
+  executionSteps: [
+    { step: 'Finalize information architecture and UI states', owner: 'design', deliverable: 'Page-level wireframe + component map' },
+    { step: 'Implement shell, routes, and interactive components', owner: 'frontend', deliverable: 'Functional responsive UI with state handling' },
+    { step: 'Define schema + persistence strategy', owner: 'database', deliverable: 'Entity schema and migration notes' },
+    { step: 'Implement service logic and validation', owner: 'backend', deliverable: 'Backend endpoints or local fallback service' },
+    { step: 'Document and validate API contracts', owner: 'api', deliverable: 'Endpoint contract with request/response examples' }
+  ],
+  subagents: [
+    { agent: 'Synthesis Agent', mission: 'Finalize implementation blueprint and constraints', outputs: ['App concept', 'Workflow map', 'Risk log'] },
+    { agent: 'UX/UI Design Agent', mission: 'Define visual system and interaction hierarchy', outputs: ['Design direction', 'Component standards'] },
+    { agent: 'Frontend Agent', mission: 'Implement screens and stateful UI', outputs: ['Responsive views', 'State/error/loading handling'] },
+    { agent: 'Backend Agent', mission: 'Implement business logic modules', outputs: ['Services', 'Validation', 'State transitions'] },
+    { agent: 'Database Agent', mission: 'Define schema and constraints', outputs: ['Entity schema', 'Relationships', 'Defaults'] },
+    { agent: 'API Agent', mission: 'Implement typed endpoints', outputs: ['Route handlers', 'Request/response contracts'] },
+    { agent: 'Seed Data Agent', mission: 'Provide realistic initial dataset', outputs: ['Seed records', 'Edge-case fixtures'] },
+    { agent: 'QA and Repair Agent', mission: 'Run integration checks and repair defects', outputs: ['Issue report', 'Applied fixes'] }
+  ],
+  stackRecommendation: ['TypeScript web frontend', 'Node-compatible API handlers', 'SQL-style relational schema + seed data']
 });
 
 const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
@@ -391,7 +495,7 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
     <header class="header">
       <div>
         <h1 class="title">Personal Budget Tracker</h1>
-        <p class="muted">Track income and expenses with localStorage persistence.</p>
+        <p class="muted">Track income and expenses with resilient client-side persistence.</p>
       </div>
     </header>
 
@@ -462,6 +566,10 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
 
   <script>
     const STORAGE_KEY = 'yacht_budget_transactions_v1';
+    const safeStorage = window.__ylSafeStorage?.local || {
+      getItem: () => null,
+      setItem: () => false
+    };
     const form = document.getElementById('transactionForm');
     const balanceEl = document.getElementById('balance');
     const listEl = document.getElementById('transactionList');
@@ -471,11 +579,11 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
     const ctx = document.getElementById('donutChart').getContext('2d');
 
     const readTransactions = () => {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+      try { return JSON.parse(safeStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
     };
     let transactions = readTransactions();
 
-    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    const save = () => safeStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
     const currency = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
 
     const drawDonut = (expenseByCategory) => {
@@ -597,7 +705,7 @@ const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
   return [{ name: 'index.html', content: html }];
 };
 
-export const parseGeneratedFiles = (text: string): ParsedFile[] => {
+const parseFileBlocks = (text: string): ParsedFile[] => {
   const files: ParsedFile[] = [];
   const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
 
@@ -623,6 +731,117 @@ export const parseGeneratedFiles = (text: string): ParsedFile[] => {
   }
 
   return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
+};
+
+const parseJsonArtifacts = (text: string): ParsedFile[] => {
+  try {
+    const parsed = JSON.parse(text) as { files?: Array<{ path?: string; name?: string; content?: string }> };
+    if (!parsed || !Array.isArray(parsed.files)) return [];
+    const files = parsed.files
+      .map((file) => {
+        const name = (file.path || file.name || '').trim();
+        const content = typeof file.content === 'string' ? file.content : '';
+        if (!name) return null;
+        return {
+          name,
+          content: name.toLowerCase().endsWith('.html') ? normalizeGeneratedHtml(content) : content
+        } satisfies ParsedFile;
+      })
+      .filter((file): file is ParsedFile => Boolean(file));
+    return files.sort((a, b) => (a.name.toLowerCase() === 'index.html' ? -1 : b.name.toLowerCase() === 'index.html' ? 1 : 0));
+  } catch {
+    return [];
+  }
+};
+
+const stripMarkdownFences = (text: string): string => {
+  const trimmed = (text || '').trim();
+  const fencedMatch = trimmed.match(/^```(?:json|html|txt|text)?\s*([\s\S]*?)\s*```$/i);
+  if (fencedMatch) return fencedMatch[1].trim();
+  return trimmed
+    .replace(/^\s*```(?:json|html|txt|text)?\s*\n?/i, '')
+    .replace(/\n?\s*```\s*$/i, '')
+    .trim();
+};
+
+const stripWrapperHeadings = (text: string): string =>
+  text
+    .replace(/^\s*(?:#{1,6}\s*(?:changelog|summary|notes?|what changed|changes made|final summary).*?)\s*$/gim, '')
+    .replace(/^\s*(?:[-*]\s*)?(?:changelog|summary|notes?|what changed|changes made)\s*:.*$/gim, '')
+    .trim();
+
+const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
+  const source = (text || '').trim();
+  if (!source) return [];
+  const doctypeIdx = source.search(/<!doctype\s+html/i);
+  const htmlIdx = source.search(/<html\b/i);
+  const startIdx = doctypeIdx >= 0 ? doctypeIdx : htmlIdx;
+  if (startIdx < 0) return [];
+
+  const tail = source.slice(startIdx);
+  const closingMatch = tail.match(/<\/html\s*>/i);
+  if (!closingMatch || typeof closingMatch.index !== 'number') return [];
+  const endIdx = startIdx + closingMatch.index + closingMatch[0].length;
+  const before = source.slice(0, startIdx).trim();
+  const after = source.slice(endIdx).trim();
+  const wrapperNoisePattern = /^(?:[#>*\-\s]*[a-z][\w\s:.,'"`()/-]{0,200})?$/i;
+  if ((before && !wrapperNoisePattern.test(before)) || (after && !wrapperNoisePattern.test(after))) return [];
+
+  const html = normalizeGeneratedHtml(source.slice(startIdx, endIdx));
+  const looksLikeInterwovenProse = /(here(?:'s| is)\b|summary\b|changelog\b|changes made|explanation\b|i (?:added|updated|fixed))/i.test(html);
+  if (looksLikeInterwovenProse) return [];
+
+  return [{ name: 'index.html', content: html }];
+};
+
+const recoverArtifactFiles = (raw: string): ArtifactRecoveryResult => {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { files: [], error: 'Empty model output.', source: 'none' };
+  if (trimmed.includes(BUILD_ARTIFACT_ERROR)) {
+    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none' };
+  }
+
+  const normalized = stripWrapperHeadings(stripMarkdownFences(trimmed));
+  const strictJson = parseJsonArtifacts(normalized);
+  if (strictJson.length) return { files: strictJson, source: 'strict_json' };
+
+  const startIdx = normalized.indexOf(BUILD_ARTIFACT_START);
+  const endIdx = normalized.lastIndexOf(BUILD_ARTIFACT_END);
+  if (startIdx >= 0 || endIdx >= 0) {
+    if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
+      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none' };
+    }
+    const payload = normalized.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
+    const taggedFiles = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
+    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact' };
+    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none' };
+  }
+
+  const tagged = parseFileBlocks(normalized);
+  if (tagged.length) return { files: tagged, source: 'tagged_artifact' };
+
+  const standaloneHtml = extractStandaloneHtmlArtifact(normalized);
+  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html' };
+
+  return {
+    files: [],
+    error: 'Missing recoverable artifact content. Expected structured JSON, tagged artifacts, or a standalone HTML document.',
+    source: 'none'
+  };
+};
+
+export const parseGeneratedArtifactsStrict = (text: string): ArtifactContractParseResult => {
+  const recovered = recoverArtifactFiles(text);
+  if (recovered.error) return { files: [], error: recovered.error };
+  return { files: recovered.files };
+};
+
+export const parseGeneratedFiles = (text: string): ParsedFile[] => {
+  const strict = parseGeneratedArtifactsStrict(text);
+  if (!strict.error && strict.files.length) return strict.files;
+  const tagged = parseFileBlocks(text);
+  if (tagged.length) return tagged;
+  return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
 };
 
 const ensurePremiumBaseline = (html: string, appTitle: string): string => {
@@ -684,7 +903,7 @@ export const enforcePremiumBuildBaseline = (files: ParsedFile[], appTitle: strin
     };
   });
 
-export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[] => {
+export const validateGeneratedApp = (files: ParsedFile[], context: { requireFullStack?: boolean } = {}): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
   const indexFile = files.find((f) => f.name.toLowerCase() === 'index.html');
 
@@ -706,6 +925,10 @@ export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[
   if (placeholderPattern.test(html)) {
     issues.push({ code: 'placeholder_content', severity: 'warning', message: 'Generated app contains placeholder content.' });
   }
+  const leakedNotesPattern = /(in this version|added a click event|simulated a backend call|build-journal|implementation notes|changelog|```|^\s*[-*]\s)/im;
+  if (leakedNotesPattern.test(html)) {
+    issues.push({ code: 'leaked_builder_notes', severity: 'warning', message: 'Rendered UI appears to include builder/debug/changelog notes.' });
+  }
 
   const hasShell = /<(header|nav|aside|main)\b/i.test(html);
   if (!hasShell) {
@@ -724,6 +947,75 @@ export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[
   }
 
   const scriptContent = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]).join('\n');
+  if (/(?:window\.)?(?:localStorage|sessionStorage)\s*\./.test(scriptContent)) {
+    issues.push({
+      code: 'direct_storage_access',
+      severity: 'error',
+      message: 'Direct localStorage/sessionStorage access detected. Use safe storage wrappers.'
+    });
+  }
+  if (/(?:window\.)?location\.(?:replace|assign)\s*\(|(?:window\.)?location\s*=/.test(scriptContent)) {
+    issues.push({
+      code: 'unsafe_location_navigation',
+      severity: 'error',
+      message: 'Unsafe location replacement/assignment detected in runtime code.'
+    });
+  }
+  if (/<script[\s\S]*?>[\s\S]*<\/script>/i.test(html)) {
+    const hasGlobalErrorGuards = /addEventListener\(\s*['"]error['"]/.test(scriptContent) && /addEventListener\(\s*['"]unhandledrejection['"]/.test(scriptContent);
+    if (!hasGlobalErrorGuards) {
+      issues.push({
+        code: 'unguarded_runtime_boot',
+        severity: 'error',
+        message: 'Runtime boot code is missing global error/unhandledrejection guards.'
+      });
+    }
+  }
+  const unresolvedLoadingPattern = />\s*(loading|loading\.\.\.|loading…)\s*</i;
+  if (unresolvedLoadingPattern.test(html) && !/(settimeout|fetch|async|await|addEventListener|DOMContentLoaded|Promise)/i.test(scriptContent)) {
+    issues.push({
+      code: 'unresolved_loading_state',
+      severity: 'warning',
+      message: 'Unresolved loading UI detected without supporting runtime transitions.'
+    });
+  }
+  const anchorRegex = /<a\b([^>]*)>/gi;
+  let anchorMatch: RegExpExecArray | null;
+  while ((anchorMatch = anchorRegex.exec(html))) {
+    const attrs = anchorMatch[1] || '';
+    const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+    const href = hrefMatch?.[1];
+    if (!href || /^https?:\/\//i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:') || href === '#') continue;
+    if (href.startsWith('#')) continue;
+    if (!/data-route=/i.test(attrs) && !/target=["']_blank["']/i.test(attrs)) {
+      issues.push({
+        code: 'unsafe_anchor_navigation',
+        severity: 'error',
+        message: `Anchor "${href}" is missing safe routing metadata.`
+      });
+    }
+    const dataRouteMatch = attrs.match(/data-route=["']([^"']+)["']/i);
+    const targetRoute = dataRouteMatch?.[1] || href;
+    const safeRoute = targetRoute.replace(/^#/, '');
+    const hasPageDestination = new RegExp(`data-page=["']${safeRoute.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(html);
+    const routedByScript = new RegExp(`(safeNavigate|navigate|router|routes|data-page|location\\.hash|pushState)`, 'i').test(scriptContent);
+    if (!hasPageDestination && !routedByScript) {
+      issues.push({
+        code: 'missing_route_destination',
+        severity: 'warning',
+        message: `Route "${targetRoute}" does not appear to resolve to a page destination.`
+      });
+    }
+  }
+
+  const navItems = (html.match(/<(a|button)\b[^>]*\b(data-route|href=|aria-controls=|role=["']tab["'])/gi) || []).length;
+  if (navItems > 0 && !/(addEventListener\(['"]click['"]|safeNavigate|location\.hash|pushState|popstate|hashchange)/i.test(scriptContent)) {
+    issues.push({
+      code: 'unbound_navigation',
+      severity: 'warning',
+      message: 'Navigation controls detected without route/state binding logic.'
+    });
+  }
 
   const buttonRegex = /<button\b([^>]*)>/gi;
   let buttonMatch: RegExpExecArray | null;
@@ -758,6 +1050,60 @@ export const validateGeneratedApp = (files: ParsedFile[]): BuildValidationIssue[
     issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
   }
 
+  const functionalSectionCount = (html.match(/<(section|article|table|ul|ol|aside|main)\b/gi) || []).length;
+  const dataItemCount = (html.match(/<(tr|li)\b/gi) || []).length;
+  const moduleHintCount = (html.match(/(kpi|metric|activity|timeline|deadline|assignee|status|priority|notification|chart|progress|filter|search|quick action)/gi) || []).length;
+  if (functionalSectionCount < 3 || (dataItemCount < 8 && moduleHintCount < 8)) {
+    issues.push({
+      code: 'low_content_density',
+      severity: 'warning',
+      message: 'App appears sparse. Expected multiple functional sections and realistic seeded content on first render.'
+    });
+  }
+  const dataSurfaceCount = (html.match(/<(table|tbody|ul|ol|canvas)\b/gi) || []).length;
+  if (dataSurfaceCount > 0 && dataItemCount === 0 && !/(seed|localStorage|mock|sample|dataset|records|rows|items)/i.test(scriptContent)) {
+    issues.push({
+      code: 'missing_data_backing',
+      severity: 'warning',
+      message: 'Data-oriented UI surfaces found without obvious seeded/default data source.'
+    });
+  }
+
+  if (!/(seed|localstorage|sample data|default data|initial data|fixture)/i.test(html + scriptContent)) {
+    issues.push({
+      code: 'missing_seed_data',
+      severity: 'warning',
+      message: 'No seeded/default data strategy detected for first-run experience.'
+    });
+  }
+
+  if (context.requireFullStack) {
+    const hasBackendArtifact = files.some((file) =>
+      /api|server|backend|schema|db|database|seed/i.test(file.name) || /\.(sql|prisma)$/i.test(file.name)
+    );
+    if (files.length < 3 || !hasBackendArtifact) {
+      issues.push({
+        code: 'shallow_fullstack',
+        severity: 'warning',
+        message: 'Build appears frontend-only. Expected backend/API/schema/seed artifacts for this prompt.'
+      });
+    }
+  }
+
+  return issues;
+};
+
+const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
+  const issues: BuildValidationIssue[] = [];
+  const recovered = recoverArtifactFiles(raw);
+  if (recovered.error) {
+    issues.push({
+      code: 'artifact_contract_violation',
+      severity: 'error',
+      message: recovered.error
+    });
+    return issues;
+  }
   return issues;
 };
 
@@ -768,23 +1114,31 @@ User prompt:\n${prompt}\n
 App category guess: ${category}
 
 Return STRICT JSON with keys:
-productSummary, targetUsers, requiredFeatures, routes, components, actions, dataModel, frontendState, backendNeeds, integrations, monetization, deploymentAssumptions, fallbackBehavior.
+productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
 
 Requirements:
+- This is the Planning phase. Architecture and code generation will happen later.
 - routes: array of { path, purpose }
-- dataModel: array of { entity, fields }
+- workflows: array of { name, steps[] }
+- entities: array of { name, purpose, relationships[] }
+- dataModel: array of { entity, fields, relationships[] }
+- apiRequirements: array of { name, method, path, purpose }
+- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core workflow.
 - Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
-- Keep it concise and implementation-ready.
+- Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
 `;
 
 const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
 Given this app specification, output STRICT JSON implementation plan with keys:
-appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults.
+appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps, subagents, stackRecommendation.
 
 Category: ${category}
 Spec:\n${JSON.stringify(spec, null, 2)}
 
 Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
+executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
+subagents must include: Synthesis Agent, UX/UI Design Agent, Frontend Agent, Backend Agent, Database Agent, API Agent, Seed Data Agent, QA and Repair Agent.
+Ensure plan includes architecture-first sequencing: schema/persistence and API contracts before decorative UI polish.
 `;
 
 const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
@@ -796,9 +1150,17 @@ Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
 Implementation plan:\n${JSON.stringify(plan, null, 2)}
 
+Treat the spec and plan above as a mandatory pre-coding blueprint.
+Do not invent scope that conflicts with the blueprint.
+
 Output format rules:
-- Return files using [FILE: filename] sections.
-- MUST include [FILE: index.html].
+- Return ONLY one of:
+  1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END containing [FILE: filename] sections, OR
+  2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}.
+- NEVER include markdown fences, explanations, summaries, changelog notes, or prose outside the artifact payload.
+- On generation failure, return exactly: BUILD_ARTIFACT_ERROR
+- MUST include index.html in artifact files.
+- Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
 - Must include static-hosting-safe client routing:
@@ -806,11 +1168,18 @@ Output format rules:
   - use client-side navigation interception for internal routes
   - support back/forward navigation without blank screens
 - Every major button/form/tab/filter must have real behavior, explicit disabled reason, or be omitted.
-- If backend is unavailable, simulate with localStorage/mock state and explicitly label this in UI copy.
+- If backend is unavailable, simulate with safe storage wrappers/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
+- Build a minimum complete product: at least one end-to-end user workflow must work on first launch without code edits.
+- All visible tabs/nav links/dropdowns/buttons must be wired to real state transitions, route changes, or data actions.
+- Include explicit backend artifacts for frontend data dependencies: schema, seed data, API routes, and service/state modules.
+- Route map must be complete: no broken links, no blank routes, no dead destinations.
 - Keep imports internal or CDN-only if absolutely needed.
+- For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
 - Apply this design system baseline:
 ${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- Enforce these content realism and density gates:
+${CONTENT_REALISM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
 - No explanatory prose, only files.
 `;
 
@@ -824,14 +1193,42 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 Plan:\n${JSON.stringify(plan, null, 2)}
 
 Polish requirements:
-- Upgrade visuals to cohesive, modern, trustworthy SaaS quality.
-- Remove default browser-looking controls and raw text dumps.
-- Ensure strong spacing, alignment, and section hierarchy.
-- Ensure controls have hover/focus-visible/active/disabled/loading states.
+- Refine spacing and layout balance across all sections.
+- Improve typography hierarchy (hero, section titles, body, labels) and readable line-height.
+- Adjust colors to a cohesive, restrained premium palette.
+- Upgrade buttons, cards, forms, and navigation with subtle depth and intentional states.
+- Add subtle shadows/borders/layering to avoid flat visual treatment.
+- Fix visual imbalance and enforce consistency across all screens.
 - Keep responsive behavior for mobile/tablet/desktop.
 - Keep preview honest about simulated backend capabilities.
+- Increase content density with realistic seeded records/modules where screens feel sparse.
+- Remove hollow placeholder shells and ensure first viewport communicates workflow immediately.
+- Remove implementation/debug/changelog/markdown text from rendered UI.
+- Do not change functionality.
 
 Return only [FILE: ...] sections.
+Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
+`;
+
+const buildVisualSystemPrompt = (output: string) => `
+Apply a visual-system-only polish pass to this generated app while preserving exact behavior.
+
+Current output:
+${output}
+
+Design directives:
+- UI must feel like a modern premium SaaS/editorial hybrid.
+- No generic stock photos or external placeholder images.
+- Add reusable abstract visuals using CSS gradients and/or inline SVG patterns.
+- Every major section should include a cohesive visual element embedded in cards/hero/feature blocks.
+- Visuals must match palette, radius, spacing, and component language.
+- Keep visuals calm and supportive (not noisy or overpowering).
+- Upgrade spacing, hierarchy, component depth, and consistency.
+- Do not alter app logic, data flow, event handlers, or routing behavior.
+- Return output only as BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections.
+- No markdown, no summaries, no surrounding prose. If blocked, return BUILD_ARTIFACT_ERROR.
+
+Return only deployable artifact content.
 `;
 
 const buildRepairPrompt = (output: string, issues: BuildValidationIssue[]) => `
@@ -841,7 +1238,32 @@ Current output:\n${output}
 
 Detected issues:\n${issues.map((i) => `- [${i.severity}] ${i.code}: ${i.message}`).join('\n')}
 
-Return corrected files in [FILE: ...] format. Keep same product intent and improve UX polish.
+Repair rules:
+- Fix dead or unbound controls, missing submit handlers, broken navigation, and unresolved loading placeholders.
+- Ensure every visible data module has a real data source (seeded/default/empty with message).
+- Ensure core workflow works immediately on first launch.
+- Preserve product intent while improving UX polish.
+- Return only BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END payload (or strict JSON files schema). No prose.
+- On repair failure, return BUILD_ARTIFACT_ERROR.
+
+Return corrected files in [FILE: ...] format.
+`;
+
+const buildStructuredOutputCorrectionPrompt = (output: string) => `
+Your previous response could not be recovered into a clean deployable artifact.
+
+Previous response:
+${output}
+
+Return ONLY one of:
+1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections
+2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}
+
+Hard constraints:
+- No markdown fences
+- No commentary, summaries, changelogs, or freeform prose
+- Include index.html
+- Return BUILD_ARTIFACT_ERROR if you cannot comply
 `;
 
 const buildRefinementPrompt = (output: string, issues: BuildValidationIssue[], spec: AppSpec) => `
@@ -861,9 +1283,12 @@ Requirements:
 - Improve hierarchy, spacing, typography, card composition, and CTA clarity.
 - Ensure app shell structure is obvious.
 - Ensure form/input/button styles are cohesive and not browser-default.
+- Increase information density with realistic, structured data and functional modules.
+- Remove builder/debug/changelog prose from rendered UI.
 - Keep all existing functionality intact.
 
 Return only [FILE: ...] output.
+Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
@@ -947,9 +1372,33 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     rawOutput = polishedOutput;
   }
 
-  let files = enforcePremiumBuildBaseline(parseGeneratedFiles(rawOutput || ''), plan.templateFamily || 'Yacht Labs App');
-  let issues = validateGeneratedApp(files);
+  const visualSystemOutput = await chatWithGemini([
+    { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
+  ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
+  if (visualSystemOutput) {
+    rawOutput = visualSystemOutput;
+  }
+
+  const requireFullStack = shouldRequireFullStack(prompt);
+  let contractIssues = validateArtifactContract(rawOutput || '');
+  let strictParsed = parseGeneratedArtifactsStrict(rawOutput || '');
+  let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+  let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
+
+  if (strictParsed.error) {
+    attemptedRepair = true;
+    const corrected = await chatWithGemini([
+      { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
+    ], 'You are a strict artifact serializer. Output structured artifacts only.');
+    if (corrected) {
+      rawOutput = corrected;
+      contractIssues = validateArtifactContract(corrected);
+      strictParsed = parseGeneratedArtifactsStrict(corrected);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+    }
+  }
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
   if (uiIssues.length > 0) {
@@ -958,8 +1407,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
     if (refined) {
       rawOutput = refined;
-      files = enforcePremiumBuildBaseline(parseGeneratedFiles(refined), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files);
+      contractIssues = validateArtifactContract(refined);
+      strictParsed = parseGeneratedArtifactsStrict(refined);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
     }
   }
 
@@ -967,6 +1418,11 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.severity === 'error' ||
     i.code === 'dead_button' ||
     i.code === 'dead_form' ||
+    i.code === 'missing_route_destination' ||
+    i.code === 'unbound_navigation' ||
+    i.code === 'missing_data_backing' ||
+    i.code === 'missing_seed_data' ||
+    i.code === 'unresolved_loading_state' ||
     i.code === 'unstyled_ui' ||
     i.code === 'missing_interaction_states'
   )) {
@@ -974,16 +1430,20 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
-      files = enforcePremiumBuildBaseline(parseGeneratedFiles(repaired), plan.templateFamily || 'Yacht Labs App');
-      issues = validateGeneratedApp(files);
+      contractIssues = validateArtifactContract(repaired);
+      strictParsed = parseGeneratedArtifactsStrict(repaired);
+      files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+      issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
     }
   }
+
+  const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
 
   return {
     spec,
     plan,
     files,
-    rawOutput,
+    rawOutput: safeRawOutput,
     validation: {
       passed: issues.every((i) => i.severity !== 'error'),
       issues,
