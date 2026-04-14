@@ -62,6 +62,8 @@ export interface BuildValidationIssue {
     | 'unbound_navigation'
     | 'missing_data_backing'
     | 'missing_seed_data'
+    | 'missing_text_input_surface'
+    | 'missing_output_feedback_surface'
     | 'artifact_contract_violation'
     | 'low_content_density'
     | 'leaked_builder_notes'
@@ -127,7 +129,9 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'placeholder_content',
   'unresolved_loading_state',
   'low_content_density',
-  'leaked_builder_notes'
+  'leaked_builder_notes',
+  'missing_text_input_surface',
+  'missing_output_feedback_surface'
 ];
 
 const PREMIUM_BASELINE_STYLES = `
@@ -1084,6 +1088,29 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     }
   }
 
+  const hasTextInputSurface =
+    /<textarea\b/i.test(html) ||
+    /<input\b[^>]*(type=["']?(text|search|email|url|tel)?["']?)?[^>]*>/i.test(html);
+  if (!hasTextInputSurface) {
+    issues.push({
+      code: 'missing_text_input_surface',
+      severity: 'warning',
+      message: 'App should include at least one user text input surface (input or textarea).'
+    });
+  }
+
+  const hasOutputFeedbackSurface =
+    /<(output|pre)\b/i.test(html) ||
+    /\baria-live=["'](polite|assertive)["']/i.test(html) ||
+    /\b(id|class|data-role)=["'][^"']*(result|output|response|preview|feedback)[^"']*["']/i.test(html);
+  if (!hasOutputFeedbackSurface) {
+    issues.push({
+      code: 'missing_output_feedback_surface',
+      severity: 'warning',
+      message: 'App should expose a visible output/feedback surface for generated results.'
+    });
+  }
+
   if (!/<html/i.test(html) || !/<body/i.test(html)) {
     issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
   }
@@ -1204,6 +1231,8 @@ Output format rules:
 - Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
 - Treat this as an interactive app generator: deliver meaningful user input, state transitions, and output feedback loops.
+- Always include a primary text input (input or textarea) as the main user entry point, and a clearly visible output/result region that updates from user actions.
+- The app must feel like a Replit-quality prototype: multi-section layout, strong visual hierarchy, refined micro-interactions, and production-grade polish.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
 - Must include static-hosting-safe client routing:
   - resolve unknown paths and "/index.html" to "/"

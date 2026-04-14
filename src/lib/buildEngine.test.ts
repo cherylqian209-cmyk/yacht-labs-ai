@@ -144,6 +144,27 @@ test('validateGeneratedApp flags leaked builder notes and sparse shells', () => 
   assert.ok(issues.some((i) => i.code === 'low_content_density'));
 });
 
+test('validateGeneratedApp requires text input and output feedback surfaces', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main>
+        <h1>Generator</h1>
+        <button id="run">Run</button>
+      </main>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+        document.getElementById('run').addEventListener('click', () => {});
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'missing_text_input_surface'));
+  assert.ok(issues.some((i) => i.code === 'missing_output_feedback_surface'));
+});
+
 test('validateGeneratedApp flags shallow full-stack output when full-stack is required', () => {
   const files = [{
     name: 'index.html',
