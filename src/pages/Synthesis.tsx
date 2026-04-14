@@ -15,6 +15,36 @@ import { createPreviewSrcDoc } from '../lib/previewRuntime';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
+type NormalizedSpec = {
+  appType: string;
+  targetUsers: string[];
+  coreProblem: string;
+  keyWorkflows: string[];
+  featureList: string[];
+  dataEntities: string[];
+  uiRequirements: string[];
+  constraints: string[];
+  stretchIdeas: string[];
+};
+
+type ComplexityCheck = {
+  screens: number;
+  interactions: number;
+  entities: number;
+  hasWorkflow: boolean;
+  hasStatefulFlow: boolean;
+  hasStateCoverage: boolean;
+  hasHeroInteraction: boolean;
+};
+
+type BuildReport = {
+  implementedFlows: string[];
+  interactionFeatures: string[];
+  architectureSummary: string[];
+  backendAssumptions: string[];
+  scopeReductions: string[];
+};
+
 const OUTPUT_LABELS: Record<string, string> = {
   app: 'Web App',
   game: 'Game',
@@ -171,6 +201,53 @@ const parseBuildJournalEntries = (content: string | undefined): JournalEntry[] =
   return entries;
 };
 
+const readSection = (source: string, section: string) => {
+  const escaped = section.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(?:^|\\n)\\s*[-#]*\\s*${escaped}\\s*:?\\s*\\n([\\s\\S]*?)(?=\\n\\s*[-#]*\\s*[A-Z][^\\n]{2,}:?\\s*\\n|$)`, 'i');
+  const match = source.match(regex);
+  return match?.[1]?.trim() || '';
+};
+
+const toList = (section: string) =>
+  section
+    .split('\n')
+    .map((line) => line.replace(/^\s*[-*]\s*/, '').trim())
+    .filter(Boolean);
+
+const normalizePromptSpec = (prompt: string): NormalizedSpec => {
+  const summary = readSection(prompt, 'Product summary') || readSection(prompt, 'Summary');
+  const targetUsers = toList(readSection(prompt, 'Target users'));
+  const coreProblem = readSection(prompt, 'Core problem');
+  const keyWorkflows = toList(readSection(prompt, 'Key workflows'));
+  const featureList = toList(readSection(prompt, 'Feature list'));
+  const dataEntities = toList(readSection(prompt, 'Data entities'));
+  const uiRequirements = toList(readSection(prompt, 'UI requirements'));
+  const constraints = toList(readSection(prompt, 'Constraints'));
+  const stretchIdeas = toList(readSection(prompt, 'Stretch ideas'));
+
+  return {
+    appType: summary ? 'Structured product prototype' : 'Interactive web app prototype',
+    targetUsers: targetUsers.length ? targetUsers : ['Product builders', 'Founders', 'Operators'],
+    coreProblem: coreProblem || 'Translate broad product intent into a polished interactive prototype quickly.',
+    keyWorkflows: keyWorkflows.length ? keyWorkflows : ['Create and manage core entities', 'Review and refine generated outputs', 'Publish and share results'],
+    featureList: featureList.length ? featureList : ['Dashboard with scoped modules', 'Filtering and status controls', 'Editable workflow state', 'Preview and publish interactions'],
+    dataEntities: dataEntities.length ? dataEntities : ['Projects', 'Tasks', 'Users'],
+    uiRequirements: uiRequirements.length ? uiRequirements : ['Polished modern SaaS UI', 'Responsive layout', 'Clear CTA hierarchy'],
+    constraints,
+    stretchIdeas
+  };
+};
+
+const evaluateComplexityFloor = (spec: NormalizedSpec): ComplexityCheck => ({
+  screens: Math.max(3, spec.keyWorkflows.length || 0),
+  interactions: Math.max(3, Math.min(6, spec.featureList.length || 0)),
+  entities: Math.max(2, spec.dataEntities.length || 0),
+  hasWorkflow: spec.keyWorkflows.length > 0,
+  hasStatefulFlow: spec.featureList.some((item) => /(edit|create|save|publish|approve|assign|multi-step|checkout|wizard)/i.test(item)),
+  hasStateCoverage: spec.uiRequirements.some((item) => /(loading|error|empty|success|state)/i.test(item)) || /(loading|error|empty|success|state)/i.test(spec.coreProblem),
+  hasHeroInteraction: spec.featureList.some((item) => /(builder|preview|canvas|chart|live|simulator|drag|workflow|assistant|timeline)/i.test(item))
+});
+
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
@@ -191,6 +268,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [showHistory, setShowHistory] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(DEVICE_PRESETS.find(d => d.id === 'desktop-std') || DEVICE_PRESETS[11]);
   const [showDeviceMenu, setShowDeviceMenu] = useState(false);
+  const [normalizedSpec, setNormalizedSpec] = useState<NormalizedSpec | null>(null);
+  const [complexityCheck, setComplexityCheck] = useState<ComplexityCheck | null>(null);
+  const [buildReport, setBuildReport] = useState<BuildReport | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -423,6 +503,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     setAbortController(controller);
     setIsGenerating(true);
     setLastBuild(null);
+    setBuildReport(null);
     setGenerationProgress(0);
     const toastId = toast.loading("Synthesizing your vision...");
     
@@ -450,8 +531,31 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     }, 500);
     
     try {
+        const parsedSpec = normalizePromptSpec(prompt);
+        const complexity = evaluateComplexityFloor(parsedSpec);
+        setNormalizedSpec(parsedSpec);
+        setComplexityCheck(complexity);
+
+        const orchestrationPrompt = [
+          'Yacht Labs Build Orchestrator instructions:',
+          '- Enforce 8-stage pipeline: normalization, complexity floor, architecture plan, product design pass, core build, interactivity upgrade, polish pass, QA gap-fix pass.',
+          '- Build a working web app with a real HTML landing page and at least 3 interactive behaviors.',
+          '- Must include at least 3 screens or distinct regions, 2+ data entities, and realistic seeded data.',
+          '- Include meaningful empty/loading/success/error states and a polished hero interaction.',
+          '- Return BUILD_REPORT.md including implemented flows, interaction features, architecture summary, backend assumptions, and scope reductions.',
+          '',
+          'IMPLEMENTATION_SPEC:',
+          JSON.stringify(parsedSpec, null, 2),
+          '',
+          `COMPLEXITY_FLOOR: ${JSON.stringify(complexity, null, 2)}`,
+          '',
+          `USER_PRODUCT_SPEC:\n${prompt}`,
+          '',
+          `Preferred output type: ${targetOutput}`
+        ].join('\n');
+
         // 1. Run staged build pipeline
-        const pipeline = await runBuildPipeline(`${prompt}\n\nPreferred output type: ${targetOutput}`);
+        const pipeline = await runBuildPipeline(orchestrationPrompt);
         const artifactViolation = pipeline.validation.issues.find((issue: any) => issue.code === 'artifact_contract_violation');
         if (artifactViolation || !pipeline.files?.length || !pipeline.validation.passed) {
           throw new Error(artifactViolation?.message || 'Generated build output was invalid. Please retry generation.');
@@ -483,6 +587,28 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           if (controller.signal.aborted) return;
 
           const parsed = pipeline.files?.length ? pipeline.files : parseFiles(designPrompt);
+          const generatedReportFile = parsed.find((file) => file.name.toLowerCase() === 'build_report.md' || file.name.toLowerCase() === 'build-report.md');
+          const fallbackReport: BuildReport = {
+            implementedFlows: pipeline.plan.userFlows.slice(0, 5),
+            interactionFeatures: pipeline.plan.capabilities.slice(0, 6),
+            architectureSummary: [
+              `Template family: ${pipeline.plan.templateFamily}`,
+              `Primary pages: ${pipeline.plan.pages.join(', ') || 'Not specified'}`,
+              `Execution owners: ${pipeline.plan.executionSteps.map((step) => `${step.owner}:${step.step}`).join(' • ') || 'Not specified'}`
+            ],
+            backendAssumptions: pipeline.spec.backendRequirements.slice(0, 4),
+            scopeReductions: pipeline.validation.issues.length
+              ? pipeline.validation.issues.slice(0, 3).map((issue) => `${issue.code} (${issue.severity})`)
+              : ['No scope reductions detected in validation pass']
+          };
+          setBuildReport(
+            generatedReportFile
+              ? {
+                  ...fallbackReport,
+                  architectureSummary: [generatedReportFile.content.slice(0, 420)]
+                }
+              : fallbackReport
+          );
           
           // 3. Save to Firestore as a new document (fallback to local preview if permissions block writes)
           let savedDocId: string | null = null;
@@ -805,6 +931,28 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 />
               </section>
 
+              {normalizedSpec && complexityCheck && (
+                <section className="tech-panel p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="section-label">Implementation spec</h3>
+                    <span className="text-[9px] font-mono uppercase tracking-widest text-[#555555]">Auto-normalized</span>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[10px] text-[#BBBBBB] font-sans">Core problem: {normalizedSpec.coreProblem}</p>
+                    <p className="text-[10px] text-[#888888] font-sans">Users: {normalizedSpec.targetUsers.join(', ')}</p>
+                    <p className="text-[10px] text-[#888888] font-sans">Key workflows: {normalizedSpec.keyWorkflows.slice(0, 3).join(' • ')}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[9px] font-mono uppercase tracking-widest">
+                    <div className="bg-[#0A0A0A] border border-[#222222] rounded-md p-2 text-[#888888]">Screens: {complexityCheck.screens}+</div>
+                    <div className="bg-[#0A0A0A] border border-[#222222] rounded-md p-2 text-[#888888]">Interactions: {complexityCheck.interactions}+</div>
+                    <div className="bg-[#0A0A0A] border border-[#222222] rounded-md p-2 text-[#888888]">Entities: {complexityCheck.entities}+</div>
+                    <div className={`border rounded-md p-2 ${complexityCheck.hasHeroInteraction ? 'border-emerald-700 text-emerald-400 bg-emerald-950/30' : 'border-amber-700 text-amber-400 bg-amber-950/20'}`}>
+                      Hero: {complexityCheck.hasHeroInteraction ? 'Present' : 'Auto-expand'}
+                    </div>
+                  </div>
+                </section>
+              )}
+
               <div title={prompt.trim().length < 20 && !isGenerating ? 'Add a description first' : undefined}>
                   <button
                     onClick={handleGenerate}
@@ -945,6 +1093,27 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                       </button>
                     </div>
                   </div>
+
+                  {buildReport && (
+                    <div className="px-8 py-6 border-b border-[#222222] bg-[#080808] grid md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <h3 className="text-[10px] font-mono uppercase tracking-widest text-white">Build report · flows</h3>
+                        <ul className="space-y-1">
+                          {buildReport.implementedFlows.slice(0, 4).map((item, index) => (
+                            <li key={index} className="text-[10px] text-[#888888]">• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="space-y-2">
+                        <h3 className="text-[10px] font-mono uppercase tracking-widest text-white">Interaction features</h3>
+                        <ul className="space-y-1">
+                          {buildReport.interactionFeatures.slice(0, 4).map((item, index) => (
+                            <li key={index} className="text-[10px] text-[#888888]">• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Asset Toggle (Tabs) */}
                   <div className="px-8 flex items-center justify-between border-b border-[#222222] bg-[#050505]">
@@ -1161,7 +1330,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               <div className="rounded-xl border border-[#222222] bg-[#0f0f0f] p-4 space-y-3">
                 <h3 className="section-label text-[#888888]">Files being generated</h3>
                 <div className="space-y-2 max-h-40 overflow-y-auto no-scrollbar">
-                  {(generatedFileNames.length ? generatedFileNames : ['index.html', 'db/schema.sql', 'api/routes.ts', 'seed/initial-data.json']).map((name) => (
+                  {(generatedFileNames.length ? generatedFileNames : ['index.html', 'db/schema.sql', 'api/routes.ts', 'seed/initial-data.json']).map((name: string) => (
                     <div key={name} className="text-[10px] font-mono text-[#888888] bg-[#0b0b0b] border border-[#1f1f1f] rounded px-2 py-1.5">
                       {name}
                     </div>
