@@ -110,6 +110,16 @@ const fetchPublicGalleryFromFirestore = async (limit: number, cursor: string | n
   };
 };
 
+const isFirestorePermissionError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const maybeError = error as { code?: string; message?: string };
+  return (
+    maybeError.code === 'permission-denied' ||
+    maybeError.code === 'failed-precondition' ||
+    maybeError.message?.toLowerCase().includes('missing or insufficient permissions') === true
+  );
+};
+
 export const fetchPublicGalleryPage = async ({
   limit,
   cursor = null,
@@ -138,10 +148,25 @@ export const fetchPublicGalleryPage = async ({
     const response = await fetch(`/api/public-gallery?${params.toString()}`);
     if (!response.ok) {
       if (response.status === 404) {
-        const fallbackPage = await fetchPublicGalleryFromFirestore(limit, cursor);
-        memoryCache.set(key, fallbackPage);
-        writeStorageCache(key, fallbackPage);
-        return fallbackPage;
+        try {
+          const fallbackPage = await fetchPublicGalleryFromFirestore(limit, cursor);
+          memoryCache.set(key, fallbackPage);
+          writeStorageCache(key, fallbackPage);
+          return fallbackPage;
+        } catch (firestoreError) {
+          if (isFirestorePermissionError(firestoreError)) {
+            const emptyPage: PublicGalleryPage = {
+              items: [],
+              nextCursor: null,
+              fetchedAt: Date.now(),
+              stale: true,
+            };
+            memoryCache.set(key, emptyPage);
+            writeStorageCache(key, emptyPage);
+            return emptyPage;
+          }
+          throw firestoreError;
+        }
       }
       throw new Error(`Failed to fetch public gallery (${response.status})`);
     }
