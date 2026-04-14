@@ -269,4 +269,6 @@ test('runBuildPipeline uses deterministic premium template for budget tracker pr
   assert.ok(/canvas/i.test(html));
   assert.ok(/transactionForm/.test(html));
   assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);
+  assert.equal(typeof result.validation.buildChecks?.valid, 'boolean');
+  assert.equal(result.validation.stageErrors?.length, 0);
 });

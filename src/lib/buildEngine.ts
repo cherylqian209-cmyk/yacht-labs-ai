@@ -1,8 +1,16 @@
 import { chatWithLlm } from './llm';
+import { getPrompt } from './promptRegistry';
+import { validateProductSpec, type ProductSpec } from './schemas/product-spec.schema';
+import { validateImplementationPlan, type ImplementationPlan as StructuredImplementationPlan } from './schemas/implementation-plan.schema';
+import type { BuildValidationEnvelope } from './schemas/build-result.schema';
 
 export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'game' | 'landing' | 'tool';
 
 export interface AppSpec {
+  appName: string;
+  oneSentencePitch: string;
+  targetUser: string;
+  primaryJobToBeDone: string;
   productSummary: string;
   appType: AppCategory;
   primaryUser: string;
@@ -27,9 +35,33 @@ export interface AppSpec {
   fallbackBehavior: string[];
   risks: string[];
   assumptions: string[];
+  coreUserFlows: Array<{ name: string; steps: string[]; successDefinition: string }>;
+  pages: Array<{ route: string; name: string; purpose: string }>;
+  optionalFeatures: string[];
+  constraints: string[];
+  designIntent: string[];
+  qualityBar: string[];
+  explicitAvoids: string[];
 }
 
 export interface ImplementationPlan {
+  appShell: string[];
+  routes: Array<{ path: string; page: string; requiresAuth?: boolean }>;
+  navigationModel: string[];
+  pageBlueprints: Array<{ page: string; route: string; sections: string[]; primaryActions: string[] }>;
+  entities: Array<{ name: string; description: string }>;
+  dataModel: Array<{ entity: string; fields: string[] }>;
+  stateModel: string[];
+  backendPlan: string[];
+  apiPlan: Array<{ name: string; method: string; path: string; purpose: string }>;
+  componentLibraryPlan: string[];
+  visualSystem: string[];
+  interactionRequirements: string[];
+  loadingStates: string[];
+  emptyStates: string[];
+  errorStates: string[];
+  acceptanceCriteria: string[];
+  buildConstraints: string[];
   appCategory: AppCategory;
   capabilities: string[];
   pages: string[];
@@ -72,7 +104,8 @@ export interface BuildValidationIssue {
     | 'direct_storage_access'
     | 'unsafe_location_navigation'
     | 'unsafe_anchor_navigation'
-    | 'unguarded_runtime_boot';
+    | 'unguarded_runtime_boot'
+    | 'stage_validation_failed';
   severity: 'error' | 'warning';
   message: string;
 }
@@ -86,6 +119,9 @@ export interface BuildPipelineResult {
     passed: boolean;
     issues: BuildValidationIssue[];
     attemptedRepair: boolean;
+    stageErrors?: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }>;
+    stageRetries?: Record<'product-spec' | 'architect' | 'builder', number>;
+    buildChecks?: BuildValidationEnvelope;
   };
 }
 
@@ -391,6 +427,10 @@ export const inferAppCategory = (prompt: string): AppCategory => {
 };
 
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
+  appName: 'Yacht Labs Generated App',
+  oneSentencePitch: prompt.slice(0, 140),
+  targetUser: 'Primary end user described in the prompt',
+  primaryJobToBeDone: 'Complete the core workflow with clear stateful feedback',
   productSummary: prompt.slice(0, 280),
   appType: category,
   primaryUser: 'Primary end user described in the prompt',
@@ -422,10 +462,45 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   deploymentAssumptions: ['Runs as a static web app in modern browsers'],
   fallbackBehavior: ['If backend is unavailable, simulate with safe storage wrappers and disclose limitations in UI'],
   risks: ['Prompt ambiguity can create over-scoped requirements'],
-  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
+  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit'],
+  coreUserFlows: [
+    { name: 'Primary workflow', steps: ['Open app', 'Provide required input', 'Submit action', 'Review output state'], successDefinition: 'User completes a full action loop with state changes and visible result.' }
+  ],
+  pages: [
+    { route: '/', name: 'Home', purpose: 'Primary working screen' },
+    { route: '/settings', name: 'Settings', purpose: 'Configuration and preferences' }
+  ],
+  optionalFeatures: ['Search and sorting enhancements', 'Role-based controls if required'],
+  constraints: ['Keep scope buildable in a single generated app', 'No fake backend behavior'],
+  designIntent: ['Product workspace feel', 'Clear hierarchy and dense but readable information'],
+  qualityBar: ['No dead controls', 'Reusable components', 'Loading/empty/error states'],
+  explicitAvoids: ['Investor decks', 'Marketing launch pages', 'Fake or dead UI controls']
 });
 
 const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
+  appShell: ['Topbar', 'Sidebar navigation', 'Main content region'],
+  routes: [
+    { path: '/', page: 'Home' },
+    { path: '/settings', page: 'Settings' }
+  ],
+  navigationModel: ['Persistent global navigation with route-aware active state'],
+  pageBlueprints: [
+    { page: 'Home', route: '/', sections: ['Overview', 'Primary workflow', 'Data view'], primaryActions: ['Create', 'Update', 'Filter'] },
+    { page: 'Settings', route: '/settings', sections: ['Preferences', 'Integrations'], primaryActions: ['Save settings'] }
+  ],
+  entities: [{ name: 'Record', description: 'Primary item users create and manage.' }],
+  dataModel: [{ entity: 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
+  stateModel: ['Route state', 'Form state', 'Mutation/loading/error status'],
+  backendPlan: ['Start frontend-first with mock persistence', 'Use API handlers when plan requires shared data'],
+  apiPlan: [{ name: 'List records', method: 'GET', path: '/api/records', purpose: 'Fetch records' }],
+  componentLibraryPlan: ['App shell components', 'Forms', 'Tables/lists', 'Status chips'],
+  visualSystem: ['Dark product workspace', 'Layered surfaces', 'Subtle borders'],
+  interactionRequirements: ['All buttons wired', 'Tabs/filters update state', 'Forms validate inputs'],
+  loadingStates: ['Initial data load skeleton', 'Action pending state'],
+  emptyStates: ['No records created', 'No filtered results'],
+  errorStates: ['API unavailable', 'Validation error'],
+  acceptanceCriteria: ['At least one end-to-end workflow works on first render', 'No dead interactive controls'],
+  buildConstraints: ['Maintainable file structure', 'No single giant component'],
   appCategory: category,
   capabilities: ['Interactive UI controls', 'Data/state updates', 'Preview-ready HTML output'],
   pages: ['Home', 'Settings'],
@@ -1174,45 +1249,36 @@ const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
   return issues;
 };
 
-const buildSpecPrompt = (prompt: string, category: AppCategory) => `
-Convert this request into a machine-readable JSON product specification for an interactive web app generator.
+const buildSpecPrompt = (prompt: string, category: AppCategory, systemPrompt: string) => `
+${systemPrompt}
 
-User prompt:\n${prompt}\n
-App category guess: ${category}
+Context:
+- User idea: ${prompt}
+- App category guess: ${category}
 
-Return STRICT JSON with keys:
-productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
-
-Requirements:
-- This is the Planning phase. Architecture and code generation will happen later.
-- routes: array of { path, purpose }
-- workflows: array of { name, steps[] }
-- entities: array of { name, purpose, relationships[] }
-- dataModel: array of { entity, fields, relationships[] }
-- apiRequirements: array of { name, method, path, purpose }
-- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core interactive workflow.
-- Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
-- Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
-- Ensure the resulting spec can produce a usable interactive app (state changes, form actions, filters, and navigation).
+Return strict JSON for ProductSpec schema.
 `;
 
-const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
-Given this app specification, output STRICT JSON implementation plan with keys:
-appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps, subagents, stackRecommendation.
+const buildPlanPrompt = (spec: AppSpec, category: AppCategory, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
+
+Shared quality bar:
+${qualityBar}
 
 Category: ${category}
-Spec:\n${JSON.stringify(spec, null, 2)}
+Product spec JSON:
+${JSON.stringify(spec, null, 2)}
 
-Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
-executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
-subagents must include: Synthesis Agent, UX/UI Design Agent, Frontend Agent, Backend Agent, Database Agent, API Agent, Seed Data Agent, QA and Repair Agent.
-Ensure plan includes architecture-first sequencing: schema/persistence and API contracts before decorative UI polish.
+Return strict JSON for ImplementationPlan schema.
 `;
 
-const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
-Build a deployable interactive web app as code files.
+const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
 
-Original request:\n${originalPrompt}
+Shared quality bar:
+${qualityBar}
+
+Build a deployable interactive web app as code files.
 
 Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
@@ -1248,15 +1314,18 @@ Output format rules:
 - Route map must be complete: no broken links, no blank routes, no dead destinations.
 - Keep imports internal or CDN-only if absolutely needed.
 - For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
-- Apply this design system baseline:
-${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
-- Enforce these content realism and density gates:
-${CONTENT_REALISM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- Apply this design system baseline and quality constraints:
+${[...DESIGN_SYSTEM_REQUIREMENTS, ...CONTENT_REALISM_REQUIREMENTS].map((r) => `  - ${r}`).join('\n')}
 - No explanatory prose, only files.
 `;
 
-const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan) => `
-Perform a dedicated UI polish pass on this generated app while preserving functionality.
+const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
+
+Shared quality bar:
+${qualityBar}
+
+Perform a critic-first polish pass while preserving functionality.
 
 Current output:\n${output}
 
@@ -1265,18 +1334,9 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 Plan:\n${JSON.stringify(plan, null, 2)}
 
 Polish requirements:
-- Refine spacing and layout balance across all sections.
-- Improve typography hierarchy (hero, section titles, body, labels) and readable line-height.
-- Adjust colors to a cohesive, restrained premium palette.
-- Upgrade buttons, cards, forms, and navigation with subtle depth and intentional states.
-- Add subtle shadows/borders/layering to avoid flat visual treatment.
-- Fix visual imbalance and enforce consistency across all screens.
-- Keep responsive behavior for mobile/tablet/desktop.
-- Keep preview honest about simulated backend capabilities.
-- Increase content density with realistic seeded records/modules where screens feel sparse.
-- Remove hollow placeholder shells and ensure first viewport communicates workflow immediately.
-- Remove implementation/debug/changelog/markdown text from rendered UI.
-- Do not change functionality.
+- Repair weak hierarchy, sparse layouts, dead controls, and inconsistent spacing.
+- Improve dense workspace composition and maintain coherent architecture.
+- Preserve all real functionality.
 
 Return only [FILE: ...] sections.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
@@ -1363,9 +1423,133 @@ Return only [FILE: ...] output.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
+const buildSchemaRetryPrompt = (stage: 'product-spec' | 'architect', raw: string, errors: string[]): string => `
+Your previous ${stage} output failed schema validation.
+
+Validation errors:
+${errors.map((error) => `- ${error}`).join('\n')}
+
+Previous output:
+${raw}
+
+Return corrected strict JSON only. No markdown. No prose.
+`;
+
+const mapSpecIntoLegacyShape = (base: AppSpec, candidate: ProductSpec): AppSpec => ({
+  ...base,
+  appName: candidate.appName,
+  oneSentencePitch: candidate.oneSentencePitch,
+  targetUser: candidate.targetUser,
+  primaryJobToBeDone: candidate.primaryJobToBeDone,
+  appType: (candidate.appType as AppCategory) || base.appType,
+  requiredFeatures: candidate.requiredFeatures,
+  optionalFeatures: candidate.optionalFeatures,
+  constraints: candidate.constraints,
+  designIntent: candidate.designIntent,
+  qualityBar: candidate.qualityBar,
+  explicitAvoids: candidate.explicitAvoids,
+  coreUserFlows: candidate.coreUserFlows,
+  pages: candidate.pages,
+  productSummary: candidate.oneSentencePitch,
+  primaryUser: candidate.targetUser,
+  primaryUseCase: candidate.primaryJobToBeDone,
+  workflows: candidate.coreUserFlows.map((flow) => ({ name: flow.name, steps: flow.steps })),
+  routes: candidate.pages.map((page) => ({ path: page.route, purpose: page.purpose }))
+});
+
+const mapPlanIntoLegacyShape = (base: ImplementationPlan, candidate: StructuredImplementationPlan): ImplementationPlan => ({
+  ...base,
+  appShell: candidate.appShell,
+  routes: candidate.routes,
+  navigationModel: candidate.navigationModel,
+  pageBlueprints: candidate.pageBlueprints,
+  entities: candidate.entities,
+  dataModel: candidate.dataModel,
+  stateModel: candidate.stateModel,
+  backendPlan: candidate.backendPlan,
+  apiPlan: candidate.apiPlan,
+  componentLibraryPlan: candidate.componentLibraryPlan,
+  visualSystem: candidate.visualSystem,
+  interactionRequirements: candidate.interactionRequirements,
+  loadingStates: candidate.loadingStates,
+  emptyStates: candidate.emptyStates,
+  errorStates: candidate.errorStates,
+  acceptanceCriteria: candidate.acceptanceCriteria,
+  buildConstraints: candidate.buildConstraints,
+  pages: candidate.pageBlueprints.map((page) => page.page)
+});
+
+const projectLegacySpecToSchema = (spec: AppSpec): ProductSpec => ({
+  appName: spec.appName,
+  oneSentencePitch: spec.oneSentencePitch,
+  targetUser: spec.targetUser,
+  primaryJobToBeDone: spec.primaryJobToBeDone,
+  appType: spec.appType,
+  coreUserFlows: spec.coreUserFlows,
+  pages: spec.pages,
+  requiredFeatures: spec.requiredFeatures,
+  optionalFeatures: spec.optionalFeatures,
+  constraints: spec.constraints,
+  designIntent: spec.designIntent,
+  qualityBar: spec.qualityBar,
+  explicitAvoids: spec.explicitAvoids
+});
+
+const projectLegacyPlanToSchema = (plan: ImplementationPlan): StructuredImplementationPlan => ({
+  appShell: plan.appShell,
+  routes: plan.routes,
+  navigationModel: plan.navigationModel,
+  pageBlueprints: plan.pageBlueprints,
+  entities: plan.entities,
+  dataModel: plan.dataModel,
+  stateModel: plan.stateModel,
+  backendPlan: plan.backendPlan,
+  apiPlan: plan.apiPlan,
+  componentLibraryPlan: plan.componentLibraryPlan,
+  visualSystem: plan.visualSystem,
+  interactionRequirements: plan.interactionRequirements,
+  loadingStates: plan.loadingStates,
+  emptyStates: plan.emptyStates,
+  errorStates: plan.errorStates,
+  acceptanceCriteria: plan.acceptanceCriteria,
+  buildConstraints: plan.buildConstraints
+});
+
+const summarizeBuildQuality = (files: ParsedFile[], plan: ImplementationPlan, issues: BuildValidationIssue[]): BuildValidationEnvelope => {
+  const html = files.find((file) => file.name.toLowerCase() === 'index.html')?.content.toLowerCase() || '';
+  const requiredPages = plan.routes.length >= 2 || plan.pageBlueprints.length >= 2;
+  const summary = {
+    hasNavigation: !issues.some((issue) => issue.code === 'missing_app_shell' || issue.code === 'unbound_navigation'),
+    hasRequiredPageDepth: requiredPages ? plan.routes.length >= 2 || /data-route|router|navigate|history\.pushstate/.test(html) : true,
+    hasReusableComponents: /component|class=|function\s+[A-Z]/i.test(html),
+    hasInteractiveControls: !issues.some((issue) => issue.code === 'dead_button' || issue.code === 'dead_form'),
+    hasStatefulFlow: !issues.some((issue) => issue.code === 'missing_data_backing' || issue.code === 'missing_output_feedback_surface'),
+    hasLoadingEmptyErrorStates: !issues.some((issue) => issue.code === 'unresolved_loading_state'),
+    hasDesignConsistencySignals: !issues.some((issue) => issue.code === 'unstyled_ui' || issue.code === 'low_content_density')
+  };
+  const errors: string[] = [];
+  if (!summary.hasNavigation) errors.push('Missing or unbound navigation.');
+  if (!summary.hasRequiredPageDepth) errors.push('Multiple pages required but shallow single-page output detected.');
+  if (!summary.hasInteractiveControls) errors.push('Dead controls detected.');
+  if (!summary.hasStatefulFlow) errors.push('Stateful workflow is missing or incomplete.');
+  if (!summary.hasLoadingEmptyErrorStates) errors.push('Loading/empty/error states are incomplete.');
+  if (!summary.hasDesignConsistencySignals) errors.push('Design consistency and density checks failed.');
+  return {
+    valid: errors.length === 0,
+    summary,
+    errors
+  };
+};
+
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
   const category = inferAppCategory(prompt);
   const isBudgetTracker = isBudgetTrackerPrompt(prompt);
+  const stageErrors: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }> = [];
+  const stageRetries: Record<'product-spec' | 'architect' | 'builder', number> = {
+    'product-spec': 0,
+    architect: 0,
+    builder: 0
+  };
 
   let spec = fallbackSpec(prompt, category);
   if (isBudgetTracker) {
@@ -1400,6 +1584,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   if (isBudgetTracker) {
     const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
     const issues = validateGeneratedApp(files);
+    const buildChecks = summarizeBuildQuality(files, plan, issues);
     return {
       spec,
       plan,
@@ -1408,37 +1593,117 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       validation: {
         passed: issues.every((i) => i.severity !== 'error'),
         issues,
-        attemptedRepair: false
+        attemptedRepair: false,
+        stageErrors,
+        stageRetries,
+        buildChecks
       }
     };
   }
 
   try {
-    const specRaw = await chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
+    const productSpecPrompt = await getPrompt('product-spec');
+    const specRaw = await chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category, productSpecPrompt) }], 'You are a product spec compiler. Output strict JSON only.');
     const specJson = extractJsonBlock(specRaw || '');
     if (specJson) {
-      spec = { ...spec, ...(JSON.parse(specJson) as Partial<AppSpec>) };
+      const parsedSpec = JSON.parse(specJson) as ProductSpec;
+      let validation = validateProductSpec(parsedSpec);
+      let latestRaw = specRaw;
+      if (!validation.valid) {
+        stageRetries['product-spec'] += 1;
+        const retryRaw = await chatWithLlm([{ role: 'user', content: buildSchemaRetryPrompt('product-spec', latestRaw || '', validation.errors) }], 'You are a strict JSON repair engine.');
+        latestRaw = retryRaw || latestRaw;
+        const retryJson = extractJsonBlock(latestRaw || '');
+        if (retryJson) {
+          validation = validateProductSpec(JSON.parse(retryJson));
+        }
+      }
+      if (validation.valid) {
+        spec = mapSpecIntoLegacyShape(spec, validation.data);
+      } else {
+        stageErrors.push({ stage: 'product-spec', errors: validation.errors });
+      }
+    } else {
+      stageErrors.push({ stage: 'product-spec', errors: ['Model did not return parseable JSON for Product Spec stage.'] });
     }
   } catch (error) {
     console.warn('Spec generation fallback triggered:', error);
+    stageErrors.push({ stage: 'product-spec', errors: ['Product Spec stage threw an exception before producing valid JSON.'] });
   }
 
   try {
-    const planRaw = await chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
+    const [architectPrompt, qualityBar] = await Promise.all([getPrompt('architect'), getPrompt('shared-quality-bar')]);
+    const planRaw = await chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category, architectPrompt, qualityBar) }], 'You are an engineering planning assistant. Output strict JSON only.');
     const planJson = extractJsonBlock(planRaw || '');
     if (planJson) {
-      plan = { ...plan, ...(JSON.parse(planJson) as Partial<ImplementationPlan>) };
+      const parsedPlan = JSON.parse(planJson) as StructuredImplementationPlan;
+      let validation = validateImplementationPlan(parsedPlan);
+      let latestRaw = planRaw;
+      if (!validation.valid) {
+        stageRetries.architect += 1;
+        const retryRaw = await chatWithLlm([{ role: 'user', content: buildSchemaRetryPrompt('architect', latestRaw || '', validation.errors) }], 'You are a strict JSON repair engine.');
+        latestRaw = retryRaw || latestRaw;
+        const retryJson = extractJsonBlock(latestRaw || '');
+        if (retryJson) {
+          validation = validateImplementationPlan(JSON.parse(retryJson));
+        }
+      }
+      if (validation.valid) {
+        plan = mapPlanIntoLegacyShape(plan, validation.data);
+      } else {
+        stageErrors.push({ stage: 'architect', errors: validation.errors });
+      }
+    } else {
+      stageErrors.push({ stage: 'architect', errors: ['Model did not return parseable JSON for Architect stage.'] });
     }
   } catch (error) {
     console.warn('Plan generation fallback triggered:', error);
+    stageErrors.push({ stage: 'architect', errors: ['Architect stage threw an exception before producing valid JSON.'] });
   }
 
+  const finalSpecValidation = validateProductSpec(projectLegacySpecToSchema(spec));
+  const finalPlanValidation = validateImplementationPlan(projectLegacyPlanToSchema(plan));
+  if (!finalSpecValidation.valid) {
+    stageErrors.push({ stage: 'product-spec', errors: finalSpecValidation.errors });
+  }
+  if (!finalPlanValidation.valid) {
+    stageErrors.push({ stage: 'architect', errors: finalPlanValidation.errors });
+  }
+
+  if (stageErrors.length > 0) {
+    return {
+      spec,
+      plan,
+      files: [],
+      rawOutput: '',
+      validation: {
+        passed: false,
+        issues: [
+          {
+            code: 'stage_validation_failed',
+            severity: 'error',
+            message: 'Structured stage handoff validation failed. Builder was not executed.'
+          }
+        ],
+        attemptedRepair: false,
+        stageErrors,
+        stageRetries
+      }
+    };
+  }
+
+  const [builderPrompt, criticPrompt, qualityBar] = await Promise.all([
+    getPrompt('builder'),
+    getPrompt('critic'),
+    getPrompt('shared-quality-bar')
+  ]);
+
   let rawOutput = await chatWithLlm([
-    { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
+    { role: 'user', content: buildCodePrompt(spec, plan, builderPrompt, qualityBar) }
   ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
 
   const polishedOutput = await chatWithLlm([
-    { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
+    { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan, criticPrompt, qualityBar) }
   ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
   if (polishedOutput) {
     rawOutput = polishedOutput;
@@ -1463,6 +1728,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
 
   if (hasExtractionOrDeployValidationFailure()) {
     attemptedRepair = true;
+    stageRetries.builder += 1;
     const corrected = await chatWithLlm([
       { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
     ], 'You are a strict HTML correction engine. Return only a complete standalone index.html document.');
@@ -1512,6 +1778,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.code === 'missing_interaction_states'
   )) {
     attemptedRepair = true;
+    stageRetries.builder += 1;
     const repaired = await chatWithLlm([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
@@ -1523,6 +1790,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
+  const buildChecks = summarizeBuildQuality(files, plan, issues);
+  if (!buildChecks.valid) {
+    stageErrors.push({ stage: 'builder', errors: buildChecks.errors });
+  }
 
   return {
     spec,
@@ -1532,7 +1803,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     validation: {
       passed: issues.every((i) => i.severity !== 'error'),
       issues,
-      attemptedRepair
+      attemptedRepair,
+      stageErrors,
+      stageRetries,
+      buildChecks
     }
   };
 };
