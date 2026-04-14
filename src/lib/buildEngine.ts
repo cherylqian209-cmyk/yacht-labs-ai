@@ -3,6 +3,8 @@ import { getPrompt } from './promptRegistry';
 import { validateProductSpec, type ProductSpec } from './schemas/product-spec.schema';
 import { validateImplementationPlan, type ImplementationPlan as StructuredImplementationPlan } from './schemas/implementation-plan.schema';
 import type { BuildValidationEnvelope } from './schemas/build-result.schema';
+import { inferMissingSpecFields, type BuildSpec, validateBuildSpec } from './thinkState';
+import { selectScaffold, type ScaffoldFamily } from './scaffolds';
 
 export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'game' | 'landing' | 'tool';
 
@@ -94,6 +96,9 @@ export interface BuildValidationIssue {
     | 'unbound_navigation'
     | 'missing_data_backing'
     | 'missing_seed_data'
+    | 'missing_routes'
+    | 'dead_cta'
+    | 'broken_primary_workflow'
     | 'missing_text_input_surface'
     | 'missing_output_feedback_surface'
     | 'artifact_contract_violation'
@@ -424,6 +429,29 @@ export const inferAppCategory = (prompt: string): AppCategory => {
   if (/saas|subscription|workspace|crm|billing/.test(p)) return 'saas';
   if (/landing page|waitlist|marketing/.test(p)) return 'landing';
   return 'tool';
+};
+
+const mapLegacyCategoryToBuildSpec = (category: AppCategory): BuildSpec['appCategory'] => {
+  if (category === 'marketplace') return 'marketplace';
+  if (category === 'landing') return 'landing_plus_demo';
+  if (category === 'dashboard') return 'internal_tool';
+  if (category === 'saas') return 'saas_dashboard';
+  if (category === 'social') return 'community';
+  if (category === 'game') return 'game';
+  return 'internal_tool';
+};
+
+export const selectScaffoldFamily = (prompt: string): ScaffoldFamily => {
+  const lowerPrompt = prompt.toLowerCase();
+  if (/\bcrm\b|pipeline|deals|opportunit/.test(lowerPrompt)) return 'crm_pipeline';
+  if (/\bai\b|prompt|assistant|copilot/.test(lowerPrompt)) return 'ai_workspace';
+  if (/marketplace|listing|seller|buyer/.test(lowerPrompt)) return 'marketplace';
+  if (/landing|waitlist|demo/.test(lowerPrompt)) return 'landing_plus_demo';
+  const inferred = inferMissingSpecFields({
+    summary: prompt,
+    appCategory: mapLegacyCategoryToBuildSpec(inferAppCategory(prompt)),
+  });
+  return selectScaffold(inferred).family;
 };
 
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
@@ -1217,6 +1245,36 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     });
   }
 
+  const routeDestinations = (html.match(/data-page=["'][^"']+["']/gi) || []).length;
+  if (routeDestinations === 0) {
+    issues.push({
+      code: 'missing_routes',
+      severity: 'warning',
+      message: 'No explicit route destinations detected (data-page markers missing).'
+    });
+  }
+
+  const ctaRegex = /<(a|button)\b[^>]*>([^<]*(start|launch|get started|run|submit|create|save|continue)[^<]*)<\/\1>/gi;
+  const ctaCount = [...html.matchAll(ctaRegex)].length;
+  const clickBindings = (scriptContent.match(/addEventListener\(\s*['"]click['"]/gi) || []).length;
+  if (ctaCount > 0 && clickBindings === 0) {
+    issues.push({
+      code: 'dead_cta',
+      severity: 'warning',
+      message: 'Primary CTA copy exists but click handlers were not detected.'
+    });
+  }
+
+  const hasSuccessSignal = /(success|completed|saved|updated)/i.test(html + scriptContent);
+  const hasErrorSignal = /(error|failed|unable|retry)/i.test(html + scriptContent);
+  if (!hasSuccessSignal || !hasErrorSignal) {
+    issues.push({
+      code: 'broken_primary_workflow',
+      severity: 'warning',
+      message: 'Could not detect a complete primary workflow with success/error state signals.'
+    });
+  }
+
   if (context.requireFullStack) {
     const hasBackendArtifact = files.some((file) =>
       /api|server|backend|schema|db|database|seed/i.test(file.name) || /\.(sql|prisma)$/i.test(file.name)
@@ -1286,6 +1344,14 @@ Implementation plan:\n${JSON.stringify(plan, null, 2)}
 
 Treat the spec and plan above as a mandatory pre-coding blueprint.
 Do not invent scope that conflicts with the blueprint.
+Follow this deterministic pipeline:
+1) validate spec
+2) select scaffold
+3) generate implementation plan
+4) fill scaffold slots
+5) run UI polish
+6) run static validation
+7) repair only targeted failures
 
 Output format rules:
 - Return ONLY one of:
@@ -1543,6 +1609,12 @@ const summarizeBuildQuality = (files: ParsedFile[], plan: ImplementationPlan, is
 
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
   const category = inferAppCategory(prompt);
+  const draftBuildSpec = inferMissingSpecFields({
+    summary: prompt,
+    appCategory: mapLegacyCategoryToBuildSpec(category),
+  });
+  const normalizedBuildSpec = validateBuildSpec(draftBuildSpec).data ?? draftBuildSpec;
+  const scaffold = selectScaffold(normalizedBuildSpec);
   const isBudgetTracker = isBudgetTrackerPrompt(prompt);
   const stageErrors: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }> = [];
   const stageRetries: Record<'product-spec' | 'architect' | 'builder', number> = {
@@ -1566,6 +1638,15 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     };
   }
   let plan = fallbackPlan(category);
+  plan.templateFamily = scaffold.family;
+  plan.routes = scaffold.routeStructure.map((path, index) => ({
+    path,
+    page: path === '/' ? 'Home' : path.replace(/[\/[\]]/g, ' ').trim() || `Route ${index + 1}`,
+  }));
+  plan.componentLibraryPlan = [...new Set([...plan.componentLibraryPlan, ...scaffold.sharedComponents])];
+  plan.loadingStates = [...new Set([...plan.loadingStates, 'Loading seeded data for first render'])];
+  plan.emptyStates = [...new Set([...plan.emptyStates, 'No records yet, use primary action to create one'])];
+  plan.errorStates = [...new Set([...plan.errorStates, 'Primary workflow failed, show recovery CTA'])];
   if (isBudgetTracker) {
     plan = {
       ...plan,
