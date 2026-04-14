@@ -22,12 +22,12 @@ import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import {
-  createEmptyProductState,
-  mergeProductState,
-  parseThinkResponse,
-  ProductState,
+  type BuildSpec,
+  inferMissingSpecFields,
+  parseThinkJson,
+  serializeBuildSpec,
   THINK_SYSTEM_PROMPT,
-  toBuildReadySpec,
+  validateBuildSpec,
 } from '../lib/thinkState';
 
 const QUICK_ACTIONS = [
@@ -94,7 +94,7 @@ export default function Inference({ profile }: { profile: any }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [input, setInput] = useState('');
-  const [productState, setProductState] = useState<ProductState>(createEmptyProductState());
+  const [productState, setProductState] = useState<BuildSpec>(inferMissingSpecFields());
   const [suggestedDirections, setSuggestedDirections] = useState<string[]>([]);
   const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -107,8 +107,8 @@ export default function Inference({ profile }: { profile: any }) {
       stateDocRef,
       (snap) => {
         if (!snap.exists()) return;
-        const data = snap.data() as ProductState;
-        setProductState(mergeProductState(createEmptyProductState(data.rawIdea || ''), data));
+        const data = snap.data() as Partial<BuildSpec>;
+        setProductState(inferMissingSpecFields(data));
         const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
         setSuggestedDirections(dirs.slice(0, 4));
       },
@@ -147,7 +147,7 @@ export default function Inference({ profile }: { profile: any }) {
     }
   }, [messages, isTyping]);
 
-  const persistState = async (nextState: ProductState, nextDirections: string[] = suggestedDirections) => {
+  const persistState = async (nextState: BuildSpec, nextDirections: string[] = suggestedDirections) => {
     if (!stateDocRef || !auth.currentUser) return;
     await setDoc(
       stateDocRef,
@@ -166,8 +166,9 @@ export default function Inference({ profile }: { profile: any }) {
     if (!projectId || !auth.currentUser || isTyping) return;
     setIsTyping(true);
 
-    const normalizedState = mergeProductState(productState, {
-      rawIdea: productState.rawIdea || userMessage,
+    const normalizedState = inferMissingSpecFields({
+      ...productState,
+      summary: productState.summary || userMessage,
     });
 
     try {
@@ -208,8 +209,8 @@ export default function Inference({ profile }: { profile: any }) {
         THINK_SYSTEM_PROMPT
       );
 
-      const parsed = parseThinkResponse(response);
-      const nextState = mergeProductState(normalizedState, parsed.statePatch);
+      const parsed = parseThinkJson(response);
+      const nextState = inferMissingSpecFields({ ...normalizedState, ...parsed.specPatch });
       const nextDirections = parsed.suggestedDirections.length ? parsed.suggestedDirections : suggestedDirections;
 
       try {
@@ -257,7 +258,7 @@ export default function Inference({ profile }: { profile: any }) {
     if (!projectId || !auth.currentUser || isTyping) return;
     setIsTyping(true);
     try {
-      const productSpec = toBuildReadySpec(productState);
+      const productSpec = serializeBuildSpec(inferMissingSpecFields(productState));
 
       await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
         role: 'model',
@@ -268,7 +269,7 @@ export default function Inference({ profile }: { profile: any }) {
       });
 
       await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Product Spec: ${productState.title || productState.rawIdea.slice(0, 30) || 'Untitled'}`,
+        title: `Product Spec: ${productState.appName || 'Untitled'}`,
         content: productSpec,
         type: 'product_spec',
         projectId,
@@ -291,9 +292,13 @@ export default function Inference({ profile }: { profile: any }) {
     if (!projectId || !auth.currentUser) return;
 
     try {
-      const buildSpec = toBuildReadySpec(productState);
+      const validation = validateBuildSpec(productState);
+      if (!validation.valid || !validation.data) {
+        throw new Error(`BuildSpec is incomplete: ${validation.errors.join(' ')}`);
+      }
+      const buildSpec = serializeBuildSpec(validation.data);
       const specRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Build Spec: ${productState.title || 'Think handoff'}`,
+        title: `Build Spec: ${productState.appName || 'Think handoff'}`,
         content: buildSpec,
         type: 'build_spec',
         projectId,
@@ -324,7 +329,7 @@ export default function Inference({ profile }: { profile: any }) {
       snapshot.docs.forEach((d) => batch.delete(d.ref));
       if (stateDocRef) batch.delete(stateDocRef);
       await batch.commit();
-      setProductState(createEmptyProductState());
+      setProductState(inferMissingSpecFields());
       setSuggestedDirections([]);
       toast.success('Think workspace reset', { id: toastId });
     } catch (error) {
@@ -339,7 +344,7 @@ export default function Inference({ profile }: { profile: any }) {
       const existing = await getDoc(stateDocRef);
       if (existing.exists()) return;
       await setDoc(stateDocRef, {
-        ...createEmptyProductState(),
+        ...inferMissingSpecFields(),
         projectId,
         updatedAt: serverTimestamp(),
       }, { merge: true });
@@ -452,17 +457,10 @@ export default function Inference({ profile }: { profile: any }) {
 
                 <div className="mt-4 space-y-3 text-sm">
                   <SnapshotField label="Target user" value={productState.targetUser} />
-                  <SnapshotField label="Problem" value={productState.problem} />
-                  <SnapshotField label="Solution" value={productState.solution} />
-                  <SnapshotField label="Differentiation" value={productState.differentiation} />
-                  <SnapshotList label="MVP features" values={productState.mvpFeatures} />
-                  <div>
-                    <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">Readiness</p>
-                    <div className="mt-2 h-2 bg-[#1F1F1F] rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#55C0FF]" style={{ width: `${Math.max(5, productState.readinessScore || 5)}%` }} />
-                    </div>
-                    <p className="text-xs text-[#BDBDBD] mt-1">{productState.readinessScore || 5}/100</p>
-                  </div>
+                  <SnapshotField label="Problem" value={productState.coreProblem} />
+                  <SnapshotField label="Value prop" value={productState.valueProp} />
+                  <SnapshotField label="App category" value={productState.appCategory} />
+                  <SnapshotList label="Core features" values={productState.features.map((feature) => feature.name)} />
                 </div>
               </div>
 

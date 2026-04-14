@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
+import { db, auth, collection, query, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
-import { createCheckoutSession } from '../lib/stripe';
+import { useStudioProjects } from './studio/useStudioProjects';
+import { useUpgradeAction } from './studio/useUpgradeAction';
 
 enum OperationType {
   CREATE = 'create',
@@ -61,92 +62,12 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 export default function Studio({ profile }: { profile: any }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project');
-  const hasAutoSelectedRef = React.useRef(false);
-
-  const [projects, setProjects] = useState<any[]>([]);
-  const [currentProject, setCurrentProject] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { projects, currentProject, loading, loadError } = useStudioProjects({ projectId, setSearchParams: (params) => setSearchParams(params) });
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchStep, setLaunchStep] = useState(0);
-  const [isUpgrading, setIsUpgrading] = useState(false);
-
-  const handleUpgrade = async () => {
-    if (!auth.currentUser) {
-      toast.error('Please sign in to upgrade.');
-      return;
-    }
-
-    setIsUpgrading(true);
-    try {
-      await createCheckoutSession('', auth.currentUser.uid, 'pro');
-    } catch (error: any) {
-      toast.error('Checkout failed', {
-        description: error.message || 'Please ensure STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are set in secrets.'
-      });
-    } finally {
-      setIsUpgrading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!auth.currentUser) {
-      setLoading(false);
-      return;
-    }
-
-    const loadTimeout = window.setTimeout(() => {
-      setLoading(false);
-      setLoadError('Project sync took too long. Please refresh or try again in a moment.');
-    }, 12000);
-
-    const q = query(
-      collection(db, 'projects'),
-      where('ownerId', '==', auth.currentUser.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setProjects(p);
-        setLoadError(null);
-        
-        if (projectId) {
-          const found = p.find(proj => proj.id === projectId);
-          setCurrentProject(found || null);
-        } else if (p.length > 0 && !hasAutoSelectedRef.current) {
-          // Auto-select most recent project on initial load only.
-          // Once the user explicitly navigates back (clears the param), stop auto-selecting.
-          hasAutoSelectedRef.current = true;
-          const sorted = [...p].sort((a: any, b: any) => {
-            const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
-            const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
-            return timeB - timeA;
-          });
-          setSearchParams({ project: sorted[0].id });
-        } else {
-          setCurrentProject(null);
-        }
-        
-        setLoading(false);
-        clearTimeout(loadTimeout);
-      },
-      (error) => {
-        console.error('Failed to load projects:', error);
-        setLoading(false);
-        setLoadError('Unable to load projects right now. Please refresh and try again.');
-        clearTimeout(loadTimeout);
-      }
-    );
-
-    return () => {
-      clearTimeout(loadTimeout);
-      unsubscribe();
-    };
-  }, [projectId, setSearchParams]);
+  const { isUpgrading, handleUpgrade } = useUpgradeAction();
 
   useEffect(() => {
     if (searchParams.get('upgrade') === 'true' && !profile?.isPro) {

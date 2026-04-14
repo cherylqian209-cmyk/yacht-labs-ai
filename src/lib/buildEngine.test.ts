@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, selectScaffoldFamily, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
   assert.equal(inferAppCategory('Create a social app with feed and groups'), 'social');
   assert.equal(inferAppCategory('Make a playable arcade game'), 'game');
   assert.equal(inferAppCategory('Need a SaaS billing workspace for teams'), 'saas');
+});
+
+test('selectScaffoldFamily chooses deterministic scaffold families', () => {
+  assert.equal(selectScaffoldFamily('Build a CRM pipeline tool for outbound sales'), 'crm_pipeline');
+  assert.equal(selectScaffoldFamily('Create an AI workspace for prompt management'), 'ai_workspace');
+  assert.equal(selectScaffoldFamily('Need a marketplace for creators'), 'marketplace');
 });
 
 test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
@@ -192,6 +198,24 @@ test('validateGeneratedApp catches unresolved loading, unbound nav, and missing 
   assert.ok(issues.some((i) => i.code === 'unbound_navigation'));
 });
 
+test('validateGeneratedApp flags missing routes, dead CTA bindings, and broken workflow signals', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main><button>Get Started</button></main>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'missing_routes'));
+  assert.ok(issues.some((i) => i.code === 'dead_cta'));
+  assert.ok(issues.some((i) => i.code === 'broken_primary_workflow'));
+});
+
 test('validateGeneratedApp passes on wired interactive app shell', () => {
   const files = [{
     name: 'index.html',
@@ -269,4 +293,6 @@ test('runBuildPipeline uses deterministic premium template for budget tracker pr
   assert.ok(/canvas/i.test(html));
   assert.ok(/transactionForm/.test(html));
   assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);
+  assert.equal(typeof result.validation.buildChecks?.valid, 'boolean');
+  assert.equal(result.validation.stageErrors?.length, 0);
 });
