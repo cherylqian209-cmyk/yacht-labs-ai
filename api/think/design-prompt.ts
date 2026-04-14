@@ -13,7 +13,7 @@ const resolveLlmConfig = () => {
 const sendError = (res: any, status: number, code: string, message: string, details: Record<string, unknown> = {}) =>
   res.status(status).json({ ok: false, error: { code, message, details, timestamp: new Date().toISOString() } });
 
-module.exports = async (req: any, res: any) => {
+export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
 
   const { target, context } = req.body || {};
@@ -53,4 +53,4 @@ module.exports = async (req: any, res: any) => {
     }
     return sendError(res, 500, 'LLM_CALL_FAILED', message);
   }
-};
+}
