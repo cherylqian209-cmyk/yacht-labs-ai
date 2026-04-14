@@ -25,6 +25,15 @@ function mapStatus(status: Stripe.Subscription.Status) {
   }
 }
 
+function resolveCurrentPeriodEnd(subscription: Stripe.Subscription) {
+  const periodEnd = subscription.items.data
+    .map((item) => item.current_period_end)
+    .filter((value): value is number => typeof value === 'number')
+    .sort((a, b) => b - a)[0];
+
+  return typeof periodEnd === 'number' ? new Date(periodEnd * 1000) : null;
+}
+
 export async function POST(request: Request) {
   const body = await request.text();
   const signature = (await headers()).get('stripe-signature');
@@ -44,6 +53,7 @@ export async function POST(request: Request) {
   if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
     const subscription = event.data.object as Stripe.Subscription;
     const userId = subscription.metadata.userId;
+    const currentPeriodEnd = resolveCurrentPeriodEnd(subscription);
 
     if (userId) {
       await prisma.subscription.upsert({
@@ -53,7 +63,7 @@ export async function POST(request: Request) {
           stripeSubscriptionId: subscription.id,
           status: mapStatus(subscription.status) as any,
           plan: subscription.status === 'active' || subscription.status === 'trialing' ? 'PRO' : 'FREE',
-          currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+          currentPeriodEnd,
           cancelAtPeriodEnd: subscription.cancel_at_period_end,
         },
         create: {
@@ -62,7 +72,7 @@ export async function POST(request: Request) {
           stripeSubscriptionId: subscription.id,
           status: mapStatus(subscription.status) as any,
           plan: subscription.status === 'active' || subscription.status === 'trialing' ? 'PRO' : 'FREE',
-          currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+          currentPeriodEnd,
           cancelAtPeriodEnd: subscription.cancel_at_period_end,
         },
       });
