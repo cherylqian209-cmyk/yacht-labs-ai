@@ -56,9 +56,11 @@ test('toBuildReadySpec produces structured build handoff prompt', () => {
     risks: ['Driver adoption may lag without offline mode'],
   });
 
-  assert.match(spec, /Build a production-ready web app/);
-  assert.match(spec, /Target user: Field service managers/);
-  assert.match(spec, /MVP features:\n  - dispatch board/);
+  assert.match(spec, /^PRODUCT SPEC/);
+  assert.match(spec, /Product Name:\nRoutePilot/);
+  assert.match(spec, /Target User:\nField service managers/);
+  assert.match(spec, /Must-Have Features:\n- dispatch board/);
+  assert.match(spec, /Core Screens:\n1\. Strategy Dashboard/);
   assert.doesNotMatch(spec, /raw chat transcript/i);
 });
 
