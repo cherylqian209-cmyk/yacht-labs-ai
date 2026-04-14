@@ -38,8 +38,8 @@
 
 - **Studio cleanup started**
   - Extracted project loading and upgrade/payment actions from `Studio.tsx` into:
-    - `src/pages/studio/useStudioProjects.ts`
-    - `src/pages/studio/useUpgradeAction.ts`
+    - `src/views/studio/useStudioProjects.ts`
+    - `src/views/studio/useUpgradeAction.ts`
 
 ## What was removed or deprecated
 
