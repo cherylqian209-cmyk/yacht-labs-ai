@@ -112,29 +112,30 @@ service cloud.firestore {
       match /tasks/{taskId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
-      
+
       match /documents/{docId} {
-        allow read: if isProjectOwner(projectId) || isAdmin();
-        allow create: if (isProjectOwner(projectId) || isAdmin()) && isValidDocument(request.resource.data);
-        allow update: if (isProjectOwner(projectId) || isAdmin()) && isValidDocument(request.resource.data) && 
-                      (!('ownerId' in request.resource.data) || request.resource.data.ownerId == resource.data.ownerId);
-        allow delete: if isProjectOwner(projectId) || isAdmin();
+        allow read: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
+        allow create: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid && isValidDocument(request.resource.data) || isAdmin();
+        allow update: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid && isValidDocument(request.resource.data) &&
+                      (!('ownerId' in request.resource.data) || request.resource.data.ownerId == resource.data.ownerId) || isAdmin();
+        allow delete: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
 
       match /thinkMessages/{messageId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        // Direct ownerId check avoids chained get() calls that can hit the 10-call limit.
+        allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
 
       match /thinkState/{stateId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
-      
+
       match /chats/{chatId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
 
       match /missions/{missionId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
     }
     

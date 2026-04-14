@@ -61,7 +61,8 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 export default function Studio({ profile }: { profile: any }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project');
-  
+  const hasAutoSelectedRef = React.useRef(false);
+
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -116,8 +117,10 @@ export default function Studio({ profile }: { profile: any }) {
         if (projectId) {
           const found = p.find(proj => proj.id === projectId);
           setCurrentProject(found || null);
-        } else if (p.length > 0) {
-          // Auto-select most recent project
+        } else if (p.length > 0 && !hasAutoSelectedRef.current) {
+          // Auto-select most recent project on initial load only.
+          // Once the user explicitly navigates back (clears the param), stop auto-selecting.
+          hasAutoSelectedRef.current = true;
           const sorted = [...p].sort((a: any, b: any) => {
             const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
             const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
