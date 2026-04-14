@@ -36,7 +36,7 @@ const publicGalleryCache = new Map<string, { expiresAt: number; payload: PublicG
 
 let stripeClient: Stripe | null = null;
 
-type Provider = 'openai' | 'gemini';
+type Provider = 'openai';
 
 type ThinkRequest = {
   messages?: { role: string; content: string }[];
@@ -74,47 +74,23 @@ const timestampToIso = (value: any): string | null => {
 
 const resolveLlmConfig = () => {
   const openaiKey = process.env.OPENAI_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
-
-  // Auto-detect provider from available keys when LLM_PROVIDER is not explicitly set
-  const autoProvider = openaiKey ? 'openai' : geminiKey ? 'gemini' : 'openai';
-  const rawProvider = (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || autoProvider).toLowerCase();
-  const provider = (rawProvider === 'gemini' ? 'gemini' : rawProvider === 'openai' ? 'openai' : null) as Provider | null;
 
   log('llm-config', 'resolved provider env', {
-    provider: rawProvider,
+    provider: 'openai',
     hasOpenAIKey: Boolean(openaiKey),
-    hasGeminiKey: Boolean(geminiKey),
     nodeEnv: process.env.NODE_ENV || 'development',
     vercelEnv: process.env.VERCEL_ENV || 'local',
   });
 
-  if (!provider) {
-    throw new Error(`Unsupported provider '${rawProvider}'. Set LLM_PROVIDER to 'openai' or 'gemini'.`);
-  }
-
-  if (provider === 'openai') {
-    if (!openaiKey) {
-      throw new Error('OPENAI_API_KEY is required when LLM_PROVIDER=openai.');
-    }
-
-    return {
-      provider,
-      apiKey: openaiKey,
-      baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-    };
-  }
-
-  if (!geminiKey) {
-    throw new Error('GEMINI_API_KEY is required when LLM_PROVIDER=gemini.');
+  if (!openaiKey) {
+    throw new Error('OPENAI_API_KEY is required.');
   }
 
   return {
-    provider,
-    apiKey: geminiKey,
-    baseURL: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    provider: 'openai' as Provider,
+    apiKey: openaiKey,
+    baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   };
 };
 
@@ -315,9 +291,8 @@ async function startServer() {
       return res.json({
         ok: true,
         status: 'ok',
-        provider: (process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai').toLowerCase(),
+        provider: 'openai',
         hasOpenAIKey: Boolean(process.env.OPENAI_API_KEY),
-        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
         llmCall: content,
       });
     } catch (error: any) {
@@ -325,8 +300,8 @@ async function startServer() {
       log('health', 'failed', { message });
       if (message.includes('required')) {
         return sendApiError(res, 500, 'MISSING_API_KEY', message, {
-          required: 'OPENAI_API_KEY or GEMINI_API_KEY based on provider',
-          provider: process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai',
+          required: 'OPENAI_API_KEY',
+          provider: 'openai',
         });
       }
       return sendApiError(res, 500, 'HEALTHCHECK_FAILED', message);
@@ -347,7 +322,7 @@ async function startServer() {
       const message = error?.message || 'Think request failed';
       log('think-api', 'llm request failed', {
         message,
-        provider: body?.provider || process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai',
+        provider: 'openai',
       });
 
       if ((error as any)?.code === 'PROVIDER_MISMATCH') {
@@ -366,7 +341,7 @@ async function startServer() {
         return sendApiError(res, 500, 'MISSING_API_KEY', message);
       }
       if (message.includes('401') || message.toLowerCase().includes('invalid api key')) {
-        return sendApiError(res, 401, 'INVALID_API_KEY', 'Invalid API key for configured provider', { provider: process.env.LLM_PROVIDER || process.env.THINK_PROVIDER || 'openai' });
+        return sendApiError(res, 401, 'INVALID_API_KEY', 'Invalid API key for configured provider', { provider: 'openai' });
       }
 
       return sendApiError(res, 500, 'LLM_CALL_FAILED', message);

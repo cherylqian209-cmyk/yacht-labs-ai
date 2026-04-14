@@ -28,7 +28,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithLlm } from '../lib/llm';
 import { createCheckoutSession } from '../lib/stripe';
 
 enum OperationType {
@@ -327,7 +327,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
         Return ONLY the message text.
       `;
 
-      const message = await chatWithGemini([{ role: 'user', content: prompt }], 'You generate concise, high-conversion outreach messages.');
+      const message = await chatWithLlm([{ role: 'user', content: prompt }], 'You generate concise, high-conversion outreach messages.');
       await handleUpdateLead({ personalizedMessage: message });
       toast.success('Personalized message generated.');
     } catch (error) {

@@ -15,7 +15,7 @@ import {
   getDoc,
   orderBy,
 } from '../firebase';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithLlm } from '../lib/llm';
 import { motion } from 'framer-motion';
 import { Send, Plus, Sparkles, Loader2, ArrowLeft, Copy, Rocket, WandSparkles, ArrowRightCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -196,7 +196,7 @@ export default function Inference({ profile }: { profile: any }) {
         .slice(-12)
         .map((msg) => ({ role: msg.role === 'model' ? 'assistant' : 'user', content: msg.content }));
 
-      const response = await chatWithGemini(
+      const response = await chatWithLlm(
         [
           {
             role: 'user',
@@ -241,9 +241,9 @@ export default function Inference({ profile }: { profile: any }) {
       const isPermissionError = String(rawMessage).includes('INSUFFICIENT_PERMISSIONS');
       toast.error('Think failed to respond', {
         description: isMissingKey
-          ? 'No API key found for the configured LLM provider. Set OPENAI_API_KEY or GEMINI_API_KEY in your environment.'
+          ? 'No API key found for the configured LLM provider. Set OPENAI_API_KEY in your environment.'
           : isPermissionError
-            ? 'LLM credentials lack access to the configured model/provider. Check server env: LLM_PROVIDER, OPENAI_API_KEY/GEMINI_API_KEY, and OPENAI_MODEL/GEMINI_MODEL.'
+            ? 'LLM credentials lack access to the configured model/provider. Check server env: OPENAI_API_KEY and OPENAI_MODEL.'
             : realtimeUnavailable && isPermissionDenied(error)
               ? 'Firestore permissions are blocking cloud persistence. Think is running local-only right now.'
               : rawMessage,
@@ -266,7 +266,7 @@ export default function Inference({ profile }: { profile: any }) {
 Product state:
 ${JSON.stringify(productState, null, 2)}`;
 
-      const response = await chatWithGemini([{ role: 'user', content: prompt }], 'You are Yacht Labs Think. Be concrete and execution-ready.');
+      const response = await chatWithLlm([{ role: 'user', content: prompt }], 'You are Yacht Labs Think. Be concrete and execution-ready.');
 
       await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
         role: 'model',

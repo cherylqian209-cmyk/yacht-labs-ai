@@ -1,4 +1,4 @@
-import { chatWithGemini } from './gemini';
+import { chatWithLlm } from './llm';
 
 export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'game' | 'landing' | 'tool';
 
@@ -1382,7 +1382,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   try {
-    const specRaw = await chatWithGemini([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
+    const specRaw = await chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
     const specJson = extractJsonBlock(specRaw || '');
     if (specJson) {
       spec = { ...spec, ...(JSON.parse(specJson) as Partial<AppSpec>) };
@@ -1392,7 +1392,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   try {
-    const planRaw = await chatWithGemini([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
+    const planRaw = await chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
     const planJson = extractJsonBlock(planRaw || '');
     if (planJson) {
       plan = { ...plan, ...(JSON.parse(planJson) as Partial<ImplementationPlan>) };
@@ -1401,18 +1401,18 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     console.warn('Plan generation fallback triggered:', error);
   }
 
-  let rawOutput = await chatWithGemini([
+  let rawOutput = await chatWithLlm([
     { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
   ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
 
-  const polishedOutput = await chatWithGemini([
+  const polishedOutput = await chatWithLlm([
     { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
   ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
   if (polishedOutput) {
     rawOutput = polishedOutput;
   }
 
-  const visualSystemOutput = await chatWithGemini([
+  const visualSystemOutput = await chatWithLlm([
     { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
   ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
   if (visualSystemOutput) {
@@ -1431,7 +1431,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
 
   if (hasExtractionOrDeployValidationFailure()) {
     attemptedRepair = true;
-    const corrected = await chatWithGemini([
+    const corrected = await chatWithLlm([
       { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
     ], 'You are a strict HTML correction engine. Return only a complete standalone index.html document.');
     if (corrected) {
@@ -1455,7 +1455,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
   if (uiIssues.length > 0) {
-    const refined = await chatWithGemini([
+    const refined = await chatWithLlm([
       { role: 'user', content: buildRefinementPrompt(rawOutput || '', uiIssues, spec) }
     ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
     if (refined) {
@@ -1480,7 +1480,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.code === 'missing_interaction_states'
   )) {
     attemptedRepair = true;
-    const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
+    const repaired = await chatWithLlm([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
       contractIssues = validateArtifactContract(repaired);
