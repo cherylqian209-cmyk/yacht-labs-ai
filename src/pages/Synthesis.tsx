@@ -314,7 +314,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       // Find index.html for the main preview content
       const indexFile = generatedFiles.find((f: any) => f.name.toLowerCase() === 'index.html') || generatedFiles[0];
 
-      await setDoc(doc(db, 'deployments', deploymentId), {
+      const deploymentPayload = {
         projectId,
         documentId: lastGeneratedDocId || deploymentId, // Link to the source document if available
         title: lastBuild?.title || generatedFiles[0].name, // Use the generated title if available
@@ -328,7 +328,23 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         liveUrl: liveUrl,
         type: 'micro-tool',
         folderId: null // Ensure it goes to Uncategorized
-      });
+      };
+
+      const publicGalleryPayload = {
+        deploymentId,
+        title: deploymentPayload.title,
+        description: generatedBrief?.summary || generatedBrief?.problem || '',
+        status: deploymentPayload.status,
+        deployedAt: deploymentPayload.deployedAt,
+        deployedAtMs: Date.now(),
+        previewContent: indexFile.content,
+        url: brandedUrl,
+      };
+
+      await Promise.all([
+        setDoc(doc(db, 'deployments', deploymentId), deploymentPayload),
+        setDoc(doc(db, 'public_gallery', deploymentId), publicGalleryPayload),
+      ]);
 
       toast.success("Published to Ship", {
         description: `Your build is now live and available in the Ship engine.`,
