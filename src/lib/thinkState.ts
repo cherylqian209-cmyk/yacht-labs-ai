@@ -84,20 +84,126 @@ export const parseThinkResponse = (raw: string): {
 };
 
 export const toBuildReadySpec = (state: ProductState) => {
-  const mvp = state.mvpFeatures?.length ? state.mvpFeatures.map((f) => `  - ${f}`).join('\n') : '  - Define MVP features';
-  const risks = state.risks?.length ? state.risks.map((r) => `  - ${r}`).join('\n') : '  - No major risks recorded yet';
+  const productName = state.title || 'VentureFlow';
+  const targetUser = state.targetUser || 'Startup operators and product teams';
+  const primaryProblem = state.problem || 'Critical workflows are fragmented across docs, spreadsheets, and chat with no single execution hub.';
+  const valueProp = state.differentiation || state.solution || 'Turn rough ideas into execution-ready product plans with clear workflows and live operational tracking.';
+  const mvpFeatures = cleanList(state.mvpFeatures);
+  const features = [
+    ...mvpFeatures,
+    'Guided intake form with validation and inline hints',
+    'Prioritized work queue with status transitions',
+    'Detail drawer with editable metadata and activity timeline',
+    'Search, filter, and sort controls with persistent state',
+    'Analytics summary cards for throughput and completion rate'
+  ].filter((item, index, list) => list.indexOf(item) === index).slice(0, 7);
+  const risks = cleanList(state.risks);
 
-  return `Build a production-ready web app based on the following validated product spec:
-- Product: ${state.title || 'Untitled Product'}
-- Target user: ${state.targetUser || 'Needs refinement'}
-- Core problem: ${state.problem || 'Needs refinement'}
-- Proposed solution: ${state.solution || 'Needs refinement'}
-- Differentiation: ${state.differentiation || 'Needs refinement'}
-- MVP features:\n${mvp}
-- UX direction: ${state.positioning || 'Clean, high-trust SaaS UI with clear conversion path'}
-- Monetization: ${state.monetization || 'Hypothesis pending'}
-- Constraints: Maintain polished UI, production-safe rendering, and no placeholder interactions.
-- Risks to mitigate:\n${risks}`;
+  const flowOne = `User lands on Dashboard, creates a new workspace item, and sees it appear immediately in the active queue.`;
+  const flowTwo = `User opens item detail, edits key fields, changes status, and saves updates to refresh summary metrics.`;
+  const flowThree = `User applies filters/search, reviews a narrowed list, then exports or shares the current plan view.`;
+
+  return `PRODUCT SPEC
+
+Product Name:
+${productName}
+
+One-line Summary:
+${state.solution || 'A web app that converts raw product ideas into structured, build-ready execution plans with live workflow management.'}
+
+Target User:
+${targetUser}
+Primary Problem:
+${primaryProblem}
+Core Value Proposition:
+${valueProp}
+
+Main User Flows:
+1. ${flowOne}
+2. ${flowTwo}
+3. ${flowThree}
+
+Core Screens:
+1. Strategy Dashboard
+   - purpose: Provide a single command center for product scope, readiness score, and active work items.
+   - key elements: KPI cards, prioritized work queue, quick-create form, filter bar.
+   - interactions: create item, change status, apply filters, open detail drawer.
+2. Item Detail Workspace
+   - purpose: Let users refine one item with structured context and execution tasks.
+   - key elements: editable fields, checklist, timeline, owner assignment, notes.
+   - interactions: inline edit, save changes, add checklist task, attach comment.
+3. Review & Export
+   - purpose: Finalize a build-ready plan and share with Build pipeline.
+   - key elements: spec preview, validation checklist, export/share controls, report history.
+   - interactions: run validation, resolve flagged gaps, copy structured spec, submit to build.
+
+Must-Have Features:
+${features.map((feature) => `- ${feature}`).join('\n')}
+- Structured output formatter that always emits a deterministic PRODUCT SPEC template
+
+Data Entities:
+- ProjectSpec
+  fields:
+  - id
+  - name
+  - targetUser
+  - primaryProblem
+  - valueProposition
+  - readinessScore
+  - createdAt
+  - updatedAt
+- WorkItem
+  fields:
+  - id
+  - projectSpecId
+  - title
+  - status (backlog|in_progress|done|blocked)
+  - priority (low|medium|high)
+  - owner
+  - dueDate
+  - notes
+- ActivityLog
+  fields:
+  - id
+  - projectSpecId
+  - workItemId
+  - actionType
+  - actor
+  - timestamp
+  - metadata
+
+Required Interactions:
+- Clicking “Create Item” appends a new WorkItem to the queue and auto-selects it.
+- Editing any field in Item Detail marks the form as dirty and enables “Save Changes”.
+- Submitting “Save Changes” persists updates, adds an ActivityLog entry, and refreshes dashboard metrics.
+- Selecting status/priority filters updates the visible queue immediately without page reload.
+- Hovering an item row reveals quick actions: open, duplicate, archive.
+- Clicking “Run Validation” checks required spec sections and highlights missing content inline.
+- Clicking “Send to Build” copies the PRODUCT SPEC payload and stores a submission record.
+
+Design Direction:
+- visual style: high-contrast modern SaaS control plane with refined dark surfaces
+- density: compact and information-dense for fast scanning
+- references: Linear + Notion data clarity with Stripe-like polish
+- tone: decisive, execution-focused, founder-ready
+
+Technical Expectations:
+- frontend framework: React + TypeScript
+- data persistence or simulated persistence: local state with simulated async persistence and seeded mock records
+- mock APIs or local data layer: local repository helpers for ProjectSpec, WorkItem, ActivityLog CRUD
+- responsive requirements: desktop-first with tablet/mobile adaptive stacked panels
+
+Non-Negotiables:
+- Must render a working web app with at least 3 distinct screens and no dead UI controls.
+- Must include realistic seeded data and explicit empty/loading/success/error states.
+- Must output the PRODUCT SPEC template exactly so Build can consume it reliably.
+
+Stretch Features:
+- AI-assisted rewrite suggestions for weak/problematic spec sections
+- Version history with diff view between spec revisions
+
+Build Risks:
+${risks.length ? risks.map((risk) => `- ${risk}`).join('\n') : '- No critical risks documented yet; monitor adoption and data quality assumptions.'}`;
 };
 
 export const THINK_SYSTEM_PROMPT = `You are Yacht Labs Think, an interactive product strategy copilot.
