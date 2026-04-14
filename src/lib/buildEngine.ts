@@ -1148,7 +1148,7 @@ const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
 };
 
 const buildSpecPrompt = (prompt: string, category: AppCategory) => `
-Convert this app request into a machine-readable JSON product specification.
+Convert this request into a machine-readable JSON product specification for an interactive web app generator.
 
 User prompt:\n${prompt}\n
 App category guess: ${category}
@@ -1163,9 +1163,10 @@ Requirements:
 - entities: array of { name, purpose, relationships[] }
 - dataModel: array of { entity, fields, relationships[] }
 - apiRequirements: array of { name, method, path, purpose }
-- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core workflow.
+- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core interactive workflow.
 - Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
 - Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
+- Ensure the resulting spec can produce a usable interactive app (state changes, form actions, filters, and navigation).
 `;
 
 const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
@@ -1182,7 +1183,7 @@ Ensure plan includes architecture-first sequencing: schema/persistence and API c
 `;
 
 const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
-Build a deployable web app as code files.
+Build a deployable interactive web app as code files.
 
 Original request:\n${originalPrompt}
 
@@ -1202,6 +1203,7 @@ Output format rules:
 - MUST include index.html in artifact files.
 - Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
+- Treat this as an interactive app generator: deliver meaningful user input, state transitions, and output feedback loops.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
 - Must include static-hosting-safe client routing:
   - resolve unknown paths and "/index.html" to "/"
@@ -1211,6 +1213,7 @@ Output format rules:
 - If backend is unavailable, simulate with safe storage wrappers/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
 - Build a minimum complete product: at least one end-to-end user workflow must work on first launch without code edits.
+- Include at least 3 distinct interactive modules (e.g., intake form, data view, detail/edit panel, chart, simulator, workflow board).
 - All visible tabs/nav links/dropdowns/buttons must be wired to real state transitions, route changes, or data actions.
 - Include explicit backend artifacts for frontend data dependencies: schema, seed data, API routes, and service/state modules.
 - Route map must be complete: no broken links, no blank routes, no dead destinations.
