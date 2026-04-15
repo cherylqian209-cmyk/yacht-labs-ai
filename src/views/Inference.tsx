@@ -34,7 +34,7 @@ const QUICK_ACTIONS = [
   { label: 'Define user', value: 'Define the primary user persona, pain points, and buying trigger for this product.' },
   { label: 'Scope MVP', value: 'Tighten scope into a realistic MVP with must-have vs nice-to-have features.' },
   { label: 'Map workflow', value: 'Map the core user workflow with screens, interactions, and success criteria.' },
-  { label: 'Spec critique', value: 'Critique this draft spec and call out weak assumptions or missing requirements.' },
+  { label: 'Critique spec', value: 'Critique this draft spec and call out weak assumptions or missing requirements.' },
 ];
 
 const isPermissionDenied = (error: unknown) => {
@@ -69,7 +69,7 @@ const ChatInput = ({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Share your product idea or answer the latest questions..."
+          placeholder="Describe your product idea or refine the current plan..."
           className="tech-input pl-6 pr-16 py-4"
         />
         <div className="absolute right-2 top-1/2 -translate-y-1/2">
@@ -354,7 +354,7 @@ export default function Inference({ profile }: { profile: any }) {
   }, [projectId, stateDocRef]);
 
   if (!projectId) {
-    return <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest">Select a project from the dashboard to begin Think.</div>;
+    return <div className="h-full flex items-center justify-center text-zinc-500 font-mono uppercase text-xs tracking-widest">Select a project from the dashboard to start planning.</div>;
   }
 
   return (
@@ -370,8 +370,8 @@ export default function Inference({ profile }: { profile: any }) {
               <Sparkles className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="tech-label text-white">Think Copilot</h1>
-              <p className="text-[10px] text-[#888888] font-sans">Product Spec Generator · Multi-turn requirements drafting</p>
+              <h1 className="tech-label text-white">Plan</h1>
+              <p className="text-[10px] text-[#888888] font-sans">Describe your idea · get a structured product spec · open in Playground</p>
             </div>
           </div>
         </div>
@@ -379,7 +379,7 @@ export default function Inference({ profile }: { profile: any }) {
         {messages.length > 0 && (
           <button onClick={handleClearChat} className="tech-button-secondary text-[#FF4444] hover:text-[#FF4444] hover:border-[#FF4444]/50">
             <Plus size={14} className="rotate-45" />
-            Reset Think
+            New Plan
           </button>
         )}
       </header>
@@ -390,8 +390,8 @@ export default function Inference({ profile }: { profile: any }) {
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 md:p-10 space-y-8 scroll-smooth no-scrollbar">
               {messages.length === 0 && !isTyping && (
                 <div className="max-w-2xl space-y-6">
-                  <h2 className="text-2xl font-mono uppercase tracking-tight text-white">Let&apos;s draft your product spec.</h2>
-                  <p className="text-[#9A9A9A]">Share the idea. Think will convert it into a structured product specification with users, workflows, data model, and build requirements.</p>
+                  <h2 className="text-2xl font-mono uppercase tracking-tight text-white">What are you building?</h2>
+                  <p className="text-[#9A9A9A]">Describe your idea in plain language. Plan turns it into a structured product spec — users, workflows, features, data model — then sends it straight to Playground.</p>
                   <div className="flex flex-wrap gap-2">
                     {QUICK_ACTIONS.map((action) => (
                       <button key={action.label} onClick={() => setInput(action.value)} className="px-3 py-1.5 bg-[#111111] border border-[#2A2A2A] rounded-full text-[11px] text-[#9A9A9A] hover:text-white hover:border-[#3B3B3B] transition-all">
@@ -405,7 +405,7 @@ export default function Inference({ profile }: { profile: any }) {
               {messages.map((msg, i) => (
                 <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[90%] md:max-w-[78%] space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555] px-1">{msg.role === 'user' ? 'You' : 'Think Copilot'}</span>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#555555] px-1">{msg.role === 'user' ? 'You' : 'Plan'}</span>
                     <div className={`p-5 md:p-6 rounded-xl relative group/msg ${msg.role === 'user' ? 'bg-white text-black' : 'bg-[#101010] text-[#D7D7D7] border border-[#232323]'}`}>
                       {msg.role === 'model' && (
                         <button
@@ -453,7 +453,7 @@ export default function Inference({ profile }: { profile: any }) {
             <div className="sticky top-0 space-y-4">
               <div className="rounded-xl border border-[#252525] bg-[#0E0E0E]/90 p-4">
                 <h3 className="text-sm font-mono uppercase tracking-wider text-white">Product Snapshot</h3>
-                <p className="text-[11px] text-[#7D7D7D] mt-1">Live structured state for product spec generation.</p>
+                <p className="text-[11px] text-[#7D7D7D] mt-1">Updates live as you refine the plan.</p>
 
                 <div className="mt-4 space-y-3 text-sm">
                   <SnapshotField label="Target user" value={productState.targetUser} />
@@ -474,16 +474,16 @@ export default function Inference({ profile }: { profile: any }) {
               </div>
 
               <div className="rounded-xl border border-[#252525] bg-[#0D0D0D] p-4 space-y-2">
-                <button onClick={handleGenerateProductSpec} disabled={isTyping} className="w-full tech-button-primary justify-center disabled:opacity-50">
-                  <FileText size={14} /> Generate Product Spec
+                <button onClick={handleSendToBuild} disabled={isTyping} className="w-full tech-button-primary justify-center disabled:opacity-50">
+                  <Rocket size={14} /> Open in Playground
                 </button>
-                <button onClick={handleSendToBuild} disabled={isTyping} className="w-full tech-button-secondary justify-center">
-                  <ArrowRightCircle size={14} /> Send Spec to Build
+                <button onClick={handleGenerateProductSpec} disabled={isTyping} className="w-full tech-button-secondary justify-center">
+                  <FileText size={14} /> Export Product Spec
                 </button>
-                <button onClick={() => handleExploreTurn('Build this based on the current snapshot.')} disabled={isTyping} className="w-full tech-button-secondary justify-center">
-                  <Rocket size={14} /> Generate Interactive App
+                <button onClick={() => handleExploreTurn('Send this spec to the build pipeline and generate a working app.')} disabled={isTyping} className="w-full tech-button-secondary justify-center">
+                  <ArrowRightCircle size={14} /> Send to Build
                 </button>
-                {!profile?.isPro && <p className="text-[10px] text-[#666]">Free tier supported in Explore Mode; generation may be slower.</p>}
+                {!profile?.isPro && <p className="text-[10px] text-[#666]">Free tier supported; generation may be slower.</p>}
               </div>
             </div>
           </aside>

@@ -1,26 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Rocket, 
-  Zap, 
-  Activity, 
-  Globe, 
-  ShieldCheck, 
-  Send, 
-  Loader2, 
-  Share2, 
+import {
+  Rocket,
+  Zap,
+  Globe,
+  ShieldCheck,
+  Send,
+  Loader2,
+  Share2,
   ExternalLink,
   Copy,
   Check,
-  Megaphone,
   Terminal,
   Sparkles,
-  Link as LinkIcon,
   ArrowLeft,
   Folder,
   ChevronDown,
   ChevronRight,
   Monitor,
-  X
+  X,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { chatWithLlm } from '../lib/llm';
@@ -110,6 +108,7 @@ export default function Kinetics({ profile }: { profile: any }) {
   const [supportMessage, setSupportMessage] = useState('');
   const [isSendingSupport, setIsSendingSupport] = useState(false);
   const [isReviewed, setIsReviewed] = useState(false);
+  const [showShareKit, setShowShareKit] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -286,8 +285,10 @@ export default function Kinetics({ profile }: { profile: any }) {
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-[#555555] font-mono uppercase text-xs tracking-widest bg-[#050505]">
-        Select a project from the dashboard to begin shipping.
+      <div className="h-full flex flex-col items-center justify-center gap-4 text-[#555555] bg-[#050505] px-8 text-center">
+        <Rocket size={28} className="text-[#333333]" />
+        <p className="font-mono uppercase text-xs tracking-widest">Select a project to deploy</p>
+        <p className="text-[11px] text-[#444444] max-w-xs">Once you've built your app, come here to publish it and get a shareable URL.</p>
       </div>
     );
   }
@@ -308,8 +309,8 @@ export default function Kinetics({ profile }: { profile: any }) {
               <Rocket className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="tech-label text-white">Ship: Distribution Engine</h1>
-              <p className="text-[10px] text-[#888888] font-sans italic">Deploy technical builds and automate distribution.</p>
+              <h1 className="tech-label text-white">Deploy</h1>
+              <p className="text-[10px] text-[#888888] font-sans">Publish your build · get a live URL · share it</p>
             </div>
           </div>
         </div>
@@ -334,7 +335,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                   className="absolute top-full right-0 mt-2 w-72 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl z-50 overflow-hidden"
                 >
                   <div className="p-4 border-b border-[#222222]">
-                    <h3 className="tech-label text-[#555555]">Ship Navigator</h3>
+                    <h3 className="tech-label text-[#555555]">Deployments</h3>
                   </div>
                   <div className="max-h-64 overflow-y-auto no-scrollbar">
                     {deployments.length === 0 ? (
@@ -440,113 +441,144 @@ export default function Kinetics({ profile }: { profile: any }) {
             </section>
           )}
 
-          {/* Hero Section */}
-          <section className="flex flex-col md:flex-row items-center justify-between gap-12">
-            <div className="space-y-6 max-w-xl">
-              {isReviewed ? (
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
-                  <Sparkles size={12} className="text-[#0074D9]" />
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9]">Distribution Ready</span>
-                </div>
-              ) : launchKit && (
-                <button
-                  onClick={() => setIsReviewed(true)}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#111111] border border-[#222222] rounded-full hover:border-[#0074D9]/50 transition-all"
-                >
-                  <ShieldCheck size={12} className="text-[#555555]" />
-                  <span className="text-[10px] font-sans text-[#888888] hover:text-white transition-colors">Mark as reviewed</span>
-                </button>
-              )}
-              <h2 className="text-4xl font-sans font-bold tracking-tight text-white leading-tight">
-                Your Launch Kit is one click away.
-              </h2>
-              <p className="text-[#888888] leading-relaxed">
-                We take your project architecture and synthesize high-converting distribution assets for Product Hunt, X, and LinkedIn.
-              </p>
-              <div title={!launchPackage && !isGenerating ? 'Add a description first' : undefined}>
-                <button
-                  onClick={handleGenerateLaunchKit}
-                  disabled={!launchPackage || isGenerating}
-                  className="tech-button flex items-center gap-3 px-8 py-4"
-                >
-                  {isGenerating ? (
-                    <div className="flex items-center gap-3">
-                      <Loader2 className="animate-spin" size={18} />
-                      <span>Generating ({generationTime}s)</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <Rocket size={18} />
-                      <span>{launchKit ? 'Regenerate Launch Kit' : 'Generate Launch Kit'}</span>
-                    </div>
-                  )}
-                </button>
+          {/* Deploy Hero — live URL + status */}
+          {!selectedDeployment && (
+            <section className="flex flex-col items-center justify-center py-16 gap-6 text-center">
+              <div className="w-14 h-14 bg-[#111111] border border-[#222222] rounded-xl flex items-center justify-center">
+                <Rocket size={24} className="text-[#333333]" />
               </div>
-            </div>
-
-            <div className="tech-panel w-full md:w-80 p-8 space-y-6">
-              <div className="space-y-1">
-                <h3 className="text-[13px] font-medium text-[#555555] font-sans">Source asset</h3>
-                <p className="text-sm font-medium text-white truncate">{launchPackage?.title || 'No launch package found'}</p>
+              <div className="space-y-2">
+                <h2 className="text-2xl font-sans font-bold text-white">Nothing deployed yet</h2>
+                <p className="text-[#888888] text-sm max-w-sm">Build your app first, then come back here to publish it and get a shareable link.</p>
               </div>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
-                  <span className="text-[#555555]">Readiness</span>
-                  <span className={launchPackage ? 'text-[#2ECC40]' : 'text-[#FF4444]'}>{launchPackage ? '100%' : '0%'}</span>
-                </div>
-                <div className="w-full h-1.5 bg-[#111111] rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: launchPackage ? '100%' : '0%' }}
-                    className="h-full bg-[#2ECC40]"
-                  />
-                </div>
-              </div>
-              {!launchPackage && (
-                <Link
-                  to={`/studio/think?project=${projectId}`}
-                  className="block text-center py-3 bg-[#111111] text-[#888888] rounded text-[11px] font-sans font-medium hover:text-white transition-colors"
-                >
-                  Generate one in Think →
-                </Link>
-              )}
-            </div>
-          </section>
-
-          {/* Launch Kit Grid */}
-          <AnimatePresence>
-            {launchKit && (
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="grid grid-cols-1 md:grid-cols-2 gap-6"
+              <Link
+                to={`/studio/build?project=${projectId}`}
+                className="tech-button flex items-center gap-2 px-6 py-3"
               >
-                <div className="md:col-span-2">
-                  <h3 className="section-label text-[#555555] mb-6">Generated distribution assets</h3>
+                Go to Build
+              </Link>
+            </section>
+          )}
+
+          {selectedDeployment && (
+            <section className="tech-panel p-6 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div className="flex items-center gap-3">
+                  <div className={`w-2.5 h-2.5 rounded-full ${selectedDeployment.status === 'Live' ? 'bg-[#2ECC40]' : 'bg-[#555555]'}`} />
+                  <span className="text-sm font-mono font-semibold text-white">{selectedDeployment.title}</span>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">{selectedDeployment.status || 'Deployed'}</span>
                 </div>
-                <LaunchKitCard 
-                  title="Product Hunt Submission" 
-                  icon={Globe} 
-                  content={typeof launchKit.productHunt === 'string' 
-                    ? `TITLE: ${launchKit.productHunt.split('\n')[0]}\n\n${launchKit.productHunt}`
-                    : JSON.stringify(launchKit.productHunt, null, 2)
-                  } 
-                />
-                <LaunchKitCard 
-                  title="X (Twitter) Thread" 
-                  icon={Share2} 
-                  content={launchKit.xThread} 
-                />
-                <div className="md:col-span-2">
-                  <LaunchKitCard 
-                    title="LinkedIn Announcement" 
-                    icon={ExternalLink} 
-                    content={launchKit.linkedIn} 
-                  />
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => {
+                      const url = selectedDeployment.liveUrl || `${window.location.origin}/pub/${selectedDeployment.id}`;
+                      navigator.clipboard.writeText(url);
+                      toast.success('Link copied');
+                    }}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-[#111111] border border-[#222222] rounded text-[10px] font-mono uppercase tracking-widest text-[#888888] hover:text-white transition-all"
+                  >
+                    <LinkIcon size={12} /> Copy Link
+                  </button>
+                  <a
+                    href={selectedDeployment.liveUrl || `/pub/${selectedDeployment.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 px-3 py-1.5 bg-[#0074D9] text-white rounded text-[10px] font-mono uppercase tracking-widest hover:bg-[#0056b3] transition-all"
+                  >
+                    Open Live <ExternalLink size={12} />
+                  </a>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+              <p className="text-[11px] text-[#555555] font-mono break-all">
+                {selectedDeployment.liveUrl || `${window.location.origin}/pub/${selectedDeployment.id}`}
+              </p>
+            </section>
+          )}
+
+          {/* Share Kit — optional, collapsed by default, only shown once something is deployed */}
+          {(selectedDeployment || launchPackage) && <section className="border border-[#222222] rounded-lg overflow-hidden">
+            <button
+              onClick={() => setShowShareKit(!showShareKit)}
+              className="w-full flex items-center justify-between px-6 py-4 bg-[#0A0A0A] hover:bg-[#111111] transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Share2 size={14} className="text-[#555555]" />
+                <span className="text-[11px] font-mono uppercase tracking-widest text-[#888888]">Share Kit</span>
+                <span className="text-[10px] text-[#444444]">Product Hunt · X · LinkedIn copy</span>
+              </div>
+              <ChevronDown size={14} className={`text-[#555555] transition-transform ${showShareKit ? 'rotate-180' : ''}`} />
+            </button>
+
+            <AnimatePresence>
+              {showShareKit && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <div className="p-6 border-t border-[#222222] space-y-6">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] text-[#888888]">
+                        Generate ready-to-paste copy for your launch channels.
+                        {!launchPackage && <span className="text-[#555555]"> Requires a build spec from Plan.</span>}
+                      </p>
+                      <div title={!launchPackage && !isGenerating ? 'Complete a plan first' : undefined}>
+                        <button
+                          onClick={handleGenerateLaunchKit}
+                          disabled={!launchPackage || isGenerating}
+                          className="tech-button flex items-center gap-2 px-5 py-2.5 disabled:opacity-40"
+                        >
+                          {isGenerating ? (
+                            <>
+                              <Loader2 className="animate-spin" size={14} />
+                              <span>Generating ({generationTime}s)</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={14} />
+                              <span>{launchKit ? 'Regenerate' : 'Generate Copy'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {launchKit && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                      >
+                        <LaunchKitCard
+                          title="Product Hunt"
+                          icon={Globe}
+                          content={typeof launchKit.productHunt === 'string'
+                            ? `TITLE: ${launchKit.productHunt.split('\n')[0]}\n\n${launchKit.productHunt}`
+                            : JSON.stringify(launchKit.productHunt, null, 2)
+                          }
+                        />
+                        <LaunchKitCard title="X (Twitter) Thread" icon={Share2} content={launchKit.xThread} />
+                        <div className="md:col-span-2">
+                          <LaunchKitCard title="LinkedIn" icon={ExternalLink} content={launchKit.linkedIn} />
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {!launchPackage && (
+                      <Link
+                        to={`/studio/think?project=${projectId}`}
+                        className="inline-flex items-center gap-2 text-[11px] text-[#0074D9] hover:text-[#7FDBFF] transition-colors"
+                      >
+                        Create a plan first →
+                      </Link>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>}
 
           {/* Webhook Section (Pro) */}
           <section className="pt-12 border-t border-[#222222]">
@@ -640,8 +672,8 @@ export default function Kinetics({ profile }: { profile: any }) {
                     <Sparkles size={16} />
                   </div>
                   <div>
-                    <h3 className="tech-label text-white">Ship Assistant</h3>
-                    <p className="text-[8px] text-[#555555] uppercase tracking-widest">Support & Feedback</p>
+                    <h3 className="tech-label text-white">Support</h3>
+                    <p className="text-[8px] text-[#555555] uppercase tracking-widest">Deployment Help</p>
                   </div>
                 </div>
               </div>

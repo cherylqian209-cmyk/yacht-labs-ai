@@ -391,7 +391,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     if (!projectId || !generatedFiles.length || isPublishing) return;
     
     setIsPublishing(true);
-    const toastId = toast.loading(`Publishing build to Ship...`);
+    const toastId = toast.loading(`Publishing build...`);
 
     try {
       // Create a unique deployment ID for this specific build
@@ -434,14 +434,14 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         setDoc(doc(db, 'public_gallery', deploymentId), publicGalleryPayload),
       ]);
 
-      toast.success("Published to Ship", {
-        description: `Your build is now live and available in the Ship engine.`,
+      toast.success("Build published", {
+        description: `Opening Deploy...`,
         id: toastId
       });
 
       trackEvent('publish_micro_tool', { projectId, assetName: generatedFiles[0].name });
       
-      // Navigate to Ship to see the new deployment
+      // Navigate to Deploy to see the new deployment
       navigate(`/studio/ship?project=${projectId}`);
     } catch (error: any) {
       console.error("Publish failed:", error);
@@ -743,8 +743,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               <Layers className="text-zinc-100" size={20} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Build: The Assembler</h1>
-              <p className="text-[10px] text-zinc-500 font-sans italic">Synthesize research into actionable design briefs.</p>
+              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Build</h1>
+              <p className="text-[10px] text-zinc-500 font-sans">Compile your spec into a working app · preview · deploy</p>
             </div>
           </div>
         </div>
@@ -909,7 +909,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section>
-                <h3 className="section-label mb-4">Template library</h3>
+                <h3 className="section-label mb-4">Start from a template</h3>
                 <div className="space-y-3">
                   {TEMPLATES.map((template) => (
                     <button
@@ -930,11 +930,11 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section className="space-y-4">
-                <h3 className="section-label">Raw input & research</h3>
-                <textarea 
+                <h3 className="section-label">Describe your app</h3>
+                <textarea
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="Paste raw notes, data points, or project goals here..."
+                  placeholder="Describe what you want to build, or paste a spec from Plan..."
                   className="tech-input h-48 p-6 resize-none"
                 />
               </section>
@@ -1090,7 +1090,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         className="tech-button flex items-center gap-2 px-4 py-2"
                       >
                         {isPublishing ? <RefreshCcw size={14} className="animate-spin" /> : <Rocket size={14} />}
-                        Publish to Ship
+                        Deploy
                       </button>
                       <div className="h-8 w-px bg-[#222222] mx-1" />
                       <button 
@@ -1273,7 +1273,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               <div className="space-y-2">
                 <h3 className="tech-label text-[#555555]">No Active Build</h3>
                 <p className="text-[10px] text-[#555555] max-w-xs mx-auto uppercase tracking-widest leading-relaxed">
-                  Configure your project goals on the left to synthesize a new project architecture.
+                  Describe your app on the left to generate code, or send a spec from Plan.
                 </p>
               </div>
             </div>
