@@ -9,6 +9,7 @@ import { db, auth } from '../firebase';
 import { collection, query, getDocs, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { getDefaultPipelineProjectState } from '../lib/projectState';
 
 // --- SEED DATA ---
 const DEFAULT_MARKETPLACE_ITEMS = [
@@ -211,6 +212,7 @@ export default function Marketplace({ profile }: { profile?: any }) {
         ownerId: auth.currentUser.uid,
         autopilot: false,
         isLaunched: false,
+        ...getDefaultPipelineProjectState(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });

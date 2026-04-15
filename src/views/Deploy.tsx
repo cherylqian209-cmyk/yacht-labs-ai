@@ -72,7 +72,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function Deploy({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
-  const { spec, latestBuild, saveDeployment } = useAppState();
+  const { spec, latestBuild, saveDeployment, canDeploy, project } = useAppState();
 
   const [deployments, setDeployments] = useState<DeploymentRecord[]>([]);
   const [isDeploying, setIsDeploying] = useState(false);
@@ -95,13 +95,10 @@ export default function Deploy({ profile }: { profile: any }) {
 
   const latestDeployment = deployments[0] ?? null;
 
-  // Gate: can only deploy from a successful build
-  const canDeploy =
-    latestBuild?.status === 'succeeded' &&
-    !isDeploying;
+  const canDeployNow = canDeploy && !isDeploying && latestBuild?.status === 'succeeded';
 
   const handleDeploy = async (environment: 'preview' | 'production' = 'production') => {
-    if (!canDeploy || !spec || !latestBuild || !projectId) return;
+    if (!canDeployNow || !spec || !latestBuild || !projectId) return;
 
     setIsDeploying(true);
     const id = deploymentId();
@@ -204,7 +201,7 @@ export default function Deploy({ profile }: { profile: any }) {
         </header>
 
         {/* Gate: no successful build */}
-        {latestBuild?.status !== 'succeeded' && (
+        {!project.build.lastSuccessfulBuildId && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6">
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle size={14} className="text-amber-500" />
@@ -296,16 +293,16 @@ export default function Deploy({ profile }: { profile: any }) {
             <div className="flex gap-3">
               <button
                 onClick={() => handleDeploy('preview')}
-                disabled={!canDeploy}
-                className="flex items-center gap-2 px-4 py-2 border border-[#222] rounded-lg font-mono uppercase text-xs tracking-widest text-[#666] hover:text-white hover:border-[#333] transition-colors disabled:opacity-30"
+                disabled={!canDeployNow}
+                className="flex items-center gap-2 px-4 py-2 border border-[#222] rounded-lg font-mono uppercase text-xs tracking-widest text-[#666] hover:text-white hover:border-[#333] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 {isDeploying ? <Loader2 size={12} className="animate-spin" /> : <Rocket size={12} />}
                 Deploy Preview
               </button>
               <button
                 onClick={() => handleDeploy('production')}
-                disabled={!canDeploy}
-                className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30"
+                disabled={!canDeployNow}
+                className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 {isDeploying ? <Loader2 size={12} className="animate-spin" /> : <Rocket size={12} />}
                 Deploy to Production

@@ -10,6 +10,7 @@ import { useUpgradeAction } from './studio/useUpgradeAction';
 import { useAppState } from '../context/AppStateContext';
 import { derivePhase } from '../lib/appState';
 import type { ProjectPhase } from '../lib/appState';
+import { getDefaultPipelineProjectState } from '../lib/projectState';
 
 enum OperationType {
   CREATE = 'create',
@@ -92,6 +93,7 @@ export default function Studio({ profile }: { profile: any }) {
         ownerId: auth.currentUser.uid,
         isLaunched: false,
         autopilot: false,
+        ...getDefaultPipelineProjectState(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

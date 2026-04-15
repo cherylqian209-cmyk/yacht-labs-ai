@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
   Layers, LayoutDashboard, MousePointer2, Check,
   RotateCcw, RotateCw, Sun, Moon, Save, Code2,
+  AlertTriangle,
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
@@ -229,7 +230,7 @@ function uiSchemaToSpecPatches(schema: UISchema): any[] {
 export default function Playground() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving } = useAppState();
+  const { spec, patchSpecBatch, saving, canOpenPlayground } = useAppState();
 
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
@@ -458,6 +459,28 @@ export default function Playground() {
 
   const appSlug = schema.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
   const appUrl = `${appSlug}.yacht-labs.app`;
+
+  if (!canOpenPlayground) {
+    return (
+      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6">
+        <div className="max-w-lg w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6 text-center">
+          <div className="flex items-center justify-center gap-2 text-amber-400 mb-3">
+            <AlertTriangle size={14} />
+            <span className="text-xs font-mono uppercase tracking-widest">Playground locked</span>
+          </div>
+          <p className="text-sm font-mono text-[#888] mb-4">
+            Create and save an AppSpec in Plan before opening Playground.
+          </p>
+          <Link
+            to={`/studio/${projectId}/plan`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors"
+          >
+            Open Plan
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] overflow-hidden">
