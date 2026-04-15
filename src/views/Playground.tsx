@@ -284,65 +284,6 @@ export default function Playground() {
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    if (!projectId) return;
-    const ref = doc(db, `projects/${projectId}/appState/current`);
-    const unsubscribe = onSnapshot(ref, (snap) => {
-      if (!snap.exists()) {
-        const defaultState = createDefaultAppState({
-          projectId,
-          ownerId: auth.currentUser?.uid,
-          name: 'Yacht Labs Workspace',
-        });
-        appStateRef.current = defaultState;
-        const mappedSchema = appStateToUISchema(defaultState);
-        isHydratingRef.current = true;
-        dispatch({ type: 'SET', schema: mappedSchema });
-        lastPersistedSchemaRef.current = JSON.stringify(mappedSchema);
-        return;
-      }
-
-      const data = snap.data();
-      if (!isAppStateLike(data)) return;
-      appStateRef.current = data;
-      const mappedSchema = appStateToUISchema(data);
-      const serialized = JSON.stringify(mappedSchema);
-      if (serialized === lastPersistedSchemaRef.current) return;
-      isHydratingRef.current = true;
-      dispatch({ type: 'SET', schema: mappedSchema });
-      lastPersistedSchemaRef.current = serialized;
-    });
-
-    return () => unsubscribe();
-  }, [projectId]);
-
-  useEffect(() => {
-    if (!projectId || !appStateRef.current) return;
-    if (isHydratingRef.current) {
-      isHydratingRef.current = false;
-      return;
-    }
-
-    const serialized = JSON.stringify(schema);
-    if (serialized === lastPersistedSchemaRef.current) return;
-    lastPersistedSchemaRef.current = serialized;
-
-    const timeout = setTimeout(async () => {
-      const nextAppState = applyUISchemaToAppState(appStateRef.current as AppState, schema);
-      appStateRef.current = nextAppState;
-      await setDoc(
-        doc(db, `projects/${projectId}/appState/current`),
-        {
-          ...nextAppState,
-          updatedAt: serverTimestamp(),
-          projectId,
-        },
-        { merge: true }
-      );
-    }, 500);
-
-    return () => clearTimeout(timeout);
-  }, [schema, projectId]);
 
   const hideHint = useCallback(() => setShowHint(false), []);
 
@@ -578,11 +519,10 @@ export default function Playground() {
             <button
               key={page.id}
               onClick={() => switchPage(i)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                schema.activePageIndex === i
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${schema.activePageIndex === i
                   ? 'bg-[#1a1a1a] text-white border border-[#2a2a2a]'
                   : 'text-[#555] hover:text-[#aaa] hover:bg-[#111]'
-              }`}
+                }`}
             >
               {page.name}
             </button>
@@ -610,11 +550,10 @@ export default function Playground() {
               title={key}
               onClick={() => setPalette(key)}
               style={{ backgroundColor: hex }}
-              className={`w-4 h-4 rounded-full transition-all ${
-                schema.palette === key
+              className={`w-4 h-4 rounded-full transition-all ${schema.palette === key
                   ? 'ring-2 ring-offset-1 ring-offset-[#080808] ring-white scale-110'
                   : 'opacity-50 hover:opacity-100'
-              }`}
+                }`}
             />
           ))}
         </div>
@@ -656,22 +595,20 @@ export default function Playground() {
         <div className="flex items-center bg-[#111] border border-[#222] rounded-lg p-0.5 shrink-0">
           <button
             onClick={() => setViewMode('desktop')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all ${
-              viewMode === 'desktop'
+            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all ${viewMode === 'desktop'
                 ? 'bg-white text-gray-900 shadow-sm'
                 : 'text-[#555] hover:text-[#aaa]'
-            }`}
+              }`}
           >
             <Monitor size={12} />
             <span className="hidden sm:block">Desktop</span>
           </button>
           <button
             onClick={() => setViewMode('mobile')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all ${
-              viewMode === 'mobile'
+            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-all ${viewMode === 'mobile'
                 ? 'bg-white text-gray-900 shadow-sm'
                 : 'text-[#555] hover:text-[#aaa]'
-            }`}
+              }`}
           >
             <Smartphone size={12} />
             <span className="hidden sm:block">Mobile</span>
