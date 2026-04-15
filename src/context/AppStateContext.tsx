@@ -1,11 +1,8 @@
 /**
  * AppStateContext — canonical shared state for one project.
  *
- * Provides: AppSpec, latest BuildRecord, latest DeploymentRecord, and
- * mutation helpers that go through the patch system.
- *
- * Mount this once per project route. Every module (Plan, Playground,
- * Build, Deploy) reads from this context — nothing invents local state.
+ * Exposes a single project model that all screens consume:
+ * { spec, readiness, build, deployment }
  */
 
 import React, {
@@ -18,7 +15,6 @@ import React, {
 } from 'react';
 import {
   db,
-  auth,
   doc,
   onSnapshot,
   setDoc,
@@ -29,7 +25,6 @@ import {
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
-  blankAppSpec,
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
@@ -38,55 +33,68 @@ import {
 } from '../lib/appSpec';
 import type { SpecPatch } from '../lib/specPatch';
 import { applyPatch } from '../lib/specPatch';
+import {
+  assertProjectInvariants,
+  canBuild,
+  canDeploy,
+  createProjectModel,
+  type ProjectModel,
+} from '../lib/projectState';
 
 // ---------------------------------------------------------------------------
 // Context shape
 // ---------------------------------------------------------------------------
 export interface AppStateContextValue {
-  /** Current AppSpec for this project. Null while loading or if spec doesn't exist yet. */
+  /** Single canonical project model that all modules read. */
+  project: ProjectModel;
+  /** Convenience alias to project.spec */
   spec: AppSpec | null;
-  /** Most recent build record. */
+  /** Most recent build record (full payload). */
   latestBuild: BuildRecord | null;
-  /** Most recent deployment record. */
+  /** Most recent deployment record (full payload). */
   latestDeployment: DeploymentRecord | null;
-  /** Derived project status from real state. Never invented. */
+  /** Derived project status from real state. */
   projectStatus: ProjectStatus;
+  /** Capability flags derived from canonical state. */
+  canBuild: boolean;
+  canDeploy: boolean;
   /** True while the first Firestore snapshot is in flight. */
   loading: boolean;
   /** Firestore error message, if any. */
   error: string | null;
-  /** True while a patch write is in flight. */
+  /** True while a mutation write is in flight. */
   saving: boolean;
 
-  /**
-   * Apply a single spec patch and persist to Firestore.
-   * source identifies which module applied the patch.
-   */
   patchSpec: (
     patch: SpecPatch,
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
 
-  /**
-   * Apply multiple patches atomically and persist.
-   */
   patchSpecBatch: (
     patches: SpecPatch[],
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
 
-  /** Write a new BuildRecord. Called by Build module when a build completes. */
   saveBuild: (build: BuildRecord) => Promise<void>;
 
-  /** Write a new DeploymentRecord. Called by Deploy module. */
   saveDeployment: (deployment: DeploymentRecord) => Promise<void>;
 }
 
+const EMPTY_PROJECT: ProjectModel = {
+  spec: null,
+  readiness: 0,
+  build: null,
+  deployment: null,
+};
+
 const AppStateContext = createContext<AppStateContextValue>({
+  project: EMPTY_PROJECT,
   spec: null,
   latestBuild: null,
   latestDeployment: null,
   projectStatus: 'draft',
+  canBuild: false,
+  canDeploy: false,
   loading: false,
   error: null,
   saving: false,
@@ -96,20 +104,13 @@ const AppStateContext = createContext<AppStateContextValue>({
   saveDeployment: async () => {},
 });
 
-// ---------------------------------------------------------------------------
-// Provider
-// ---------------------------------------------------------------------------
 interface AppStateProviderProps {
   projectId: string;
   projectName?: string;
   children: React.ReactNode;
 }
 
-export function AppStateProvider({
-  projectId,
-  projectName,
-  children,
-}: AppStateProviderProps) {
+export function AppStateProvider({ projectId, children }: AppStateProviderProps) {
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
@@ -117,9 +118,6 @@ export function AppStateProvider({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // ---------------------------------------------------------------------------
-  // Subscribe to spec
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!projectId) {
       setSpec(null);
@@ -135,21 +133,7 @@ export function AppStateProvider({
     const unsub = onSnapshot(
       specRef,
       (snap) => {
-        if (snap.exists()) {
-          setSpec(snap.data() as AppSpec);
-        } else {
-          // First time seeing this project — seed a blank spec
-          const uid = auth.currentUser?.uid ?? '';
-          const seed = {
-            id: `spec_${projectId}`,
-            ...blankAppSpec(projectId, projectName ?? 'Untitled'),
-            ownerId: uid,
-          } as AppSpec;
-          setDoc(specRef, seed).catch(() => {
-            // Write failed (permissions). Set locally so UI is not stuck.
-            setSpec(seed);
-          });
-        }
+        setSpec(snap.exists() ? (snap.data() as AppSpec) : null);
         setLoading(false);
       },
       (err) => {
@@ -160,11 +144,8 @@ export function AppStateProvider({
     );
 
     return () => unsub();
-  }, [projectId, projectName]);
+  }, [projectId]);
 
-  // ---------------------------------------------------------------------------
-  // Subscribe to latest build
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!projectId) return;
     const q = query(
@@ -183,9 +164,6 @@ export function AppStateProvider({
     return () => unsub();
   }, [projectId]);
 
-  // ---------------------------------------------------------------------------
-  // Subscribe to latest deployment
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!projectId) return;
     const q = query(
@@ -207,32 +185,47 @@ export function AppStateProvider({
     return () => unsub();
   }, [projectId]);
 
-  // ---------------------------------------------------------------------------
-  // Derived status — never invented
-  // ---------------------------------------------------------------------------
+  const project = useMemo(
+    () => createProjectModel(spec, latestBuild, latestDeployment),
+    [spec, latestBuild, latestDeployment],
+  );
+
+  useEffect(() => {
+    try {
+      assertProjectInvariants(project);
+      setError((prev) => (prev?.startsWith('Invariant failed') ? null : prev));
+    } catch (err: any) {
+      console.error('[AppStateContext] invariant violation:', err);
+      setError(err.message ?? 'Invariant failed');
+    }
+  }, [project]);
+
   const projectStatus = useMemo(
     () => deriveProjectStatus(spec, latestBuild, latestDeployment),
     [spec, latestBuild, latestDeployment],
   );
 
-  // ---------------------------------------------------------------------------
-  // Mutation helpers
-  // ---------------------------------------------------------------------------
   const patchSpec = useCallback(
     async (
       patch: SpecPatch,
       source: AppSpec['source']['lastModifiedBy'],
     ) => {
-      if (!spec || !projectId) return;
+      if (!spec || !projectId) {
+        throw new Error('Cannot patch spec: no spec exists for this project yet.');
+      }
+
+      const next = applyPatch(spec, patch, source);
+      const nextProject = createProjectModel(next, latestBuild, latestDeployment);
+      assertProjectInvariants(nextProject);
+
       setSaving(true);
       try {
-        const next = applyPatch(spec, patch, source);
         await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);
       }
     },
-    [spec, projectId],
+    [spec, projectId, latestBuild, latestDeployment],
   );
 
   const patchSpecBatch = useCallback(
@@ -240,47 +233,61 @@ export function AppStateProvider({
       patches: SpecPatch[],
       source: AppSpec['source']['lastModifiedBy'],
     ) => {
-      if (!spec || !projectId || patches.length === 0) return;
+      if (!spec || !projectId) {
+        throw new Error('Cannot patch spec: no spec exists for this project yet.');
+      }
+      if (patches.length === 0) return;
+
+      const next = patches.reduce(
+        (s, p) => applyPatch(s, p, source),
+        spec,
+      );
+      const nextProject = createProjectModel(next, latestBuild, latestDeployment);
+      assertProjectInvariants(nextProject);
+
       setSaving(true);
       try {
-        const next = patches.reduce(
-          (s, p) => applyPatch(s, p, source),
-          spec,
-        );
         await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);
       }
     },
-    [spec, projectId],
+    [spec, projectId, latestBuild, latestDeployment],
   );
 
   const saveBuild = useCallback(
     async (build: BuildRecord) => {
       if (!projectId) return;
+      const nextProject = createProjectModel(spec, build, latestDeployment);
+      assertProjectInvariants(nextProject);
       await setDoc(doc(db, `projects/${projectId}/builds/${build.id}`), build);
     },
-    [projectId],
+    [projectId, spec, latestDeployment],
   );
 
   const saveDeployment = useCallback(
     async (deployment: DeploymentRecord) => {
       if (!projectId) return;
+      const nextProject = createProjectModel(spec, latestBuild, deployment);
+      assertProjectInvariants(nextProject);
       await setDoc(
         doc(db, `projects/${projectId}/deployments/${deployment.id}`),
         deployment,
       );
     },
-    [projectId],
+    [projectId, spec, latestBuild],
   );
 
   return (
     <AppStateContext.Provider
       value={{
+        project,
         spec,
         latestBuild,
         latestDeployment,
         projectStatus,
+        canBuild: canBuild(project),
+        canDeploy: canDeploy(project),
         loading,
         error,
         saving,
@@ -295,9 +302,6 @@ export function AppStateProvider({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 export function useAppState() {
   return useContext(AppStateContext);
 }

@@ -28,7 +28,6 @@ import {
 import { chatWithLlm } from '../lib/llm';
 import { useAppState } from '../context/AppStateContext';
 import type { SpecPatch } from '../lib/specPatch';
-import { applyPatches } from '../lib/specPatch';
 import type { AppSpec } from '../lib/appSpec';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -120,7 +119,7 @@ const QUICK_ACTIONS = [
 export default function Plan({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving } = useAppState();
+  const { project, spec, patchSpecBatch, saving } = useAppState();
 
   const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [input, setInput] = useState('');
@@ -186,12 +185,14 @@ export default function Plan({ profile }: { profile: any }) {
         parsed = { message: raw, patches: [] };
       }
 
-      // Apply patches to AppSpec
-      if (parsed.patches && parsed.patches.length > 0 && spec) {
+      // Apply patches to AppSpec and only report success if persistence succeeds.
+      let patchPersistenceFailed = false;
+      if (parsed.patches && parsed.patches.length > 0) {
         try {
           await patchSpecBatch(parsed.patches, 'plan');
           trackEvent('plan_spec_patched', { projectId, patchCount: parsed.patches.length });
         } catch (err: any) {
+          patchPersistenceFailed = true;
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
         }
@@ -202,8 +203,10 @@ export default function Plan({ profile }: { profile: any }) {
       // Persist assistant message
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
-        content: parsed.message,
-        patches: parsed.patches ?? [],
+        content: patchPersistenceFailed
+          ? `I could not persist those spec updates, so no changes were applied. Please retry.\n\n${parsed.message}`
+          : parsed.message,
+        patches: patchPersistenceFailed ? [] : (parsed.patches ?? []),
         timestamp: serverTimestamp(),
       };
       if (!realtimeUnavailable && messagesPath) {
@@ -246,6 +249,7 @@ export default function Plan({ profile }: { profile: any }) {
   };
 
   const readiness = spec?.readiness;
+  const readinessScore = project.readiness;
   const isReady = readiness && !readiness.blockers.length;
 
   return (

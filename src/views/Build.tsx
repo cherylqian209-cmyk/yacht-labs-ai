@@ -139,7 +139,7 @@ function StepList({ steps, currentBuild }: { steps: BuildStep[]; currentBuild: B
 export default function Build({ profile }: { profile: any }) {
   const { projectId, buildId: urlBuildId } = useParams<{ projectId: string; buildId?: string }>();
   const navigate = useNavigate();
-  const { spec, latestBuild, saveBuild } = useAppState();
+  const { project, spec, latestBuild, saveBuild, canBuild } = useAppState();
 
   const [builds, setBuilds] = useState<BuildRecord[]>([]);
   const [activeBuildId, setActiveBuildId] = useState<string | null>(urlBuildId ?? null);
@@ -184,7 +184,7 @@ export default function Build({ profile }: { profile: any }) {
   }, []);
 
   const handleStartBuild = async () => {
-    if (!spec || !projectId || !auth.currentUser || isRunning) return;
+    if (!canBuild || !spec || !projectId || !auth.currentUser || isRunning) return;
 
     // Readiness gate — never start if blockers exist
     if (spec.readiness.blockers.length > 0) {
@@ -350,6 +350,7 @@ export default function Build({ profile }: { profile: any }) {
   };
 
   const readiness = spec?.readiness;
+  const readinessScore = project.readiness;
   const isReady = readiness && readiness.blockers.length === 0;
   const buildStatus = activeBuild?.status ?? null;
 
@@ -420,7 +421,7 @@ export default function Build({ profile }: { profile: any }) {
               <div>
                 <p className="text-xs font-mono text-white mb-0.5">{spec.metadata.name}</p>
                 <p className="text-[10px] text-[#444] font-mono">
-                  Spec v{spec.version} · {spec.structure.pages.length} pages · {spec.data.models.length} models
+                  Spec v{spec.version} · {spec.structure.pages.length} pages · {spec.data.models.length} models · readiness {readinessScore}%
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -438,7 +439,7 @@ export default function Build({ profile }: { profile: any }) {
                 )}
                 <button
                   onClick={handleStartBuild}
-                  disabled={!isReady || isRunning}
+                  disabled={!canBuild || !isReady || isRunning}
                   className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30"
                 >
                   {isRunning
