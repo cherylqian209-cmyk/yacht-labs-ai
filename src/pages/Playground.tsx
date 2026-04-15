@@ -1,12 +1,13 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
   Layers, LayoutDashboard, MousePointer2, Check,
+  RotateCcw, RotateCw, Sun, Moon,
 } from 'lucide-react';
 
-import type { UISchema, SchemaComponent } from '../lib/playgroundSchema';
-import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath } from '../lib/playgroundSchema';
+import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
+import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
@@ -20,11 +21,84 @@ function clone<T>(x: T): T {
 }
 
 // ---------------------------------------------------------------------------
+// Undo / redo reducer
+// ---------------------------------------------------------------------------
+
+interface SchemaState {
+  past: UISchema[];
+  present: UISchema;
+  future: UISchema[];
+}
+
+type SchemaAction =
+  | { type: 'SET'; schema: UISchema }
+  | { type: 'UPDATE'; updater: (prev: UISchema) => UISchema }
+  | { type: 'UNDO' }
+  | { type: 'REDO' };
+
+function schemaReducer(state: SchemaState, action: SchemaAction): SchemaState {
+  switch (action.type) {
+    case 'SET':
+      return {
+        past: [...state.past.slice(-49), state.present],
+        present: action.schema,
+        future: [],
+      };
+    case 'UPDATE': {
+      const next = action.updater(state.present);
+      if (next === state.present) return state;
+      return {
+        past: [...state.past.slice(-49), state.present],
+        present: next,
+        future: [],
+      };
+    }
+    case 'UNDO':
+      if (state.past.length === 0) return state;
+      return {
+        past: state.past.slice(0, -1),
+        present: state.past[state.past.length - 1],
+        future: [state.present, ...state.future.slice(0, 49)],
+      };
+    case 'REDO':
+      if (state.future.length === 0) return state;
+      return {
+        past: [...state.past.slice(-49), state.present],
+        present: state.future[0],
+        future: state.future.slice(1),
+      };
+    default:
+      return state;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Template picker
 // ---------------------------------------------------------------------------
 const TEMPLATES = [
   { label: 'SaaS Landing', icon: Layers, schema: SAAS_SCHEMA },
   { label: 'Dashboard', icon: LayoutDashboard, schema: DASHBOARD_SCHEMA },
+];
+
+// ---------------------------------------------------------------------------
+// Palette swatch colours (for the picker dots)
+// ---------------------------------------------------------------------------
+const PALETTE_COLORS: { key: PaletteKey; hex: string }[] = [
+  { key: 'indigo', hex: '#4F46E5' },
+  { key: 'violet', hex: '#7C3AED' },
+  { key: 'emerald', hex: '#059669' },
+  { key: 'rose', hex: '#E11D48' },
+  { key: 'amber', hex: '#D97706' },
+];
+
+// ---------------------------------------------------------------------------
+// Add-section component types grouped by category
+// ---------------------------------------------------------------------------
+const ADD_SECTION_GROUPS: { label: string; types: ComponentType[] }[] = [
+  { label: 'Marketing', types: ['Navbar', 'Hero', 'Features', 'Stats', 'Testimonials', 'CTA', 'Footer'] },
+  { label: 'Commerce', types: ['Pricing'] },
+  { label: 'App', types: ['DashboardHeader', 'MetricCards', 'DataTable'] },
+  { label: 'Auth & Forms', types: ['LoginForm', 'ContactForm'] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -109,7 +183,15 @@ function OnboardingHint({ show }: { show: boolean }) {
 // Main Playground component
 // ---------------------------------------------------------------------------
 export default function Playground() {
-  const [schema, setSchema] = useState<UISchema>(clone(SAAS_SCHEMA));
+  const [state, dispatch] = useReducer(schemaReducer, {
+    past: [],
+    present: clone(SAAS_SCHEMA),
+    future: [],
+  });
+  const schema = state.present;
+  const canUndo = state.past.length > 0;
+  const canRedo = state.future.length > 0;
+
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showBuildModal, setShowBuildModal] = useState(false);
@@ -118,6 +200,7 @@ export default function Playground() {
   const [showHint, setShowHint] = useState(true);
   const [activeTemplate, setActiveTemplate] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
+  const [showAddSection, setShowAddSection] = useState(false);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Hide hint after 8s or first interaction
@@ -129,30 +212,50 @@ export default function Playground() {
   const hideHint = useCallback(() => setShowHint(false), []);
 
   // ---------------------------------------------------------------------------
+  // Keyboard shortcuts: Ctrl/Cmd + Z = undo, Ctrl/Cmd + Shift+Z or Y = redo
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      if (e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        dispatch({ type: 'UNDO' });
+      } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
+        e.preventDefault();
+        dispatch({ type: 'REDO' });
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
+
+  // ---------------------------------------------------------------------------
   // Update a single component's prop
   // ---------------------------------------------------------------------------
   const updateComponentProp = useCallback(
     (componentId: string, path: string, value: string) => {
       hideHint();
-      setSchema((prev) => {
-        const next = clone(prev);
-        const page = next.pages[next.activePageIndex];
-        if (!page) return prev;
-        const comp = page.components.find((c: SchemaComponent) => c.id === componentId);
-        if (!comp) return prev;
-
-        // Special case: JSON-encoded arrays written from array prop editors
-        try {
-          const parsed = JSON.parse(value);
-          if (Array.isArray(parsed)) {
-            comp.props = setAtPath(comp.props, path, parsed);
-            return next;
+      dispatch({
+        type: 'UPDATE',
+        updater: (prev) => {
+          const next = clone(prev);
+          const page = next.pages[next.activePageIndex];
+          if (!page) return prev;
+          const comp = page.components.find((c: SchemaComponent) => c.id === componentId);
+          if (!comp) return prev;
+          try {
+            const parsed = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+              comp.props = setAtPath(comp.props, path, parsed);
+              return next;
+            }
+          } catch {
+            // not JSON — treat as plain string
           }
-        } catch {
-          // not JSON — treat as plain string
-        }
-        comp.props = setAtPath(comp.props, path, value);
-        return next;
+          comp.props = setAtPath(comp.props, path, value);
+          return next;
+        },
       });
     },
     [hideHint]
@@ -162,12 +265,15 @@ export default function Playground() {
   // Delete a component
   // ---------------------------------------------------------------------------
   const deleteComponent = useCallback((componentId: string) => {
-    setSchema((prev) => {
-      const next = clone(prev);
-      const page = next.pages[next.activePageIndex];
-      if (!page) return prev;
-      page.components = page.components.filter((c: SchemaComponent) => c.id !== componentId);
-      return next;
+    dispatch({
+      type: 'UPDATE',
+      updater: (prev) => {
+        const next = clone(prev);
+        const page = next.pages[next.activePageIndex];
+        if (!page) return prev;
+        page.components = page.components.filter((c: SchemaComponent) => c.id !== componentId);
+        return next;
+      },
     });
     setSelectedId(null);
   }, []);
@@ -176,17 +282,52 @@ export default function Playground() {
   // Move a component up or down
   // ---------------------------------------------------------------------------
   const moveComponent = useCallback((componentId: string, direction: 'up' | 'down') => {
-    setSchema((prev) => {
-      const next = clone(prev);
-      const page = next.pages[next.activePageIndex];
-      if (!page) return prev;
-      const idx = page.components.findIndex((c: SchemaComponent) => c.id === componentId);
-      if (idx < 0) return prev;
-      const newIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (newIdx < 0 || newIdx >= page.components.length) return prev;
-      const [removed] = page.components.splice(idx, 1);
-      page.components.splice(newIdx, 0, removed);
-      return next;
+    dispatch({
+      type: 'UPDATE',
+      updater: (prev) => {
+        const next = clone(prev);
+        const page = next.pages[next.activePageIndex];
+        if (!page) return prev;
+        const idx = page.components.findIndex((c: SchemaComponent) => c.id === componentId);
+        if (idx < 0) return prev;
+        const newIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (newIdx < 0 || newIdx >= page.components.length) return prev;
+        const [removed] = page.components.splice(idx, 1);
+        page.components.splice(newIdx, 0, removed);
+        return next;
+      },
+    });
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Add a new section at the bottom of the current page
+  // ---------------------------------------------------------------------------
+  const addSection = useCallback((type: ComponentType) => {
+    hideHint();
+    setShowAddSection(false);
+    dispatch({
+      type: 'UPDATE',
+      updater: (prev) => {
+        const next = clone(prev);
+        const page = next.pages[next.activePageIndex];
+        if (!page) return prev;
+        page.components.push(createDefaultComponent(type));
+        return next;
+      },
+    });
+  }, [hideHint]);
+
+  // ---------------------------------------------------------------------------
+  // Change palette or theme
+  // ---------------------------------------------------------------------------
+  const setPalette = useCallback((palette: PaletteKey) => {
+    dispatch({ type: 'UPDATE', updater: (prev) => ({ ...prev, palette }) });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    dispatch({
+      type: 'UPDATE',
+      updater: (prev) => ({ ...prev, theme: prev.theme === 'light' ? 'dark' : 'light' as ThemeKey }),
     });
   }, []);
 
@@ -202,7 +343,7 @@ export default function Playground() {
       // Simulate ~600ms AI latency
       setTimeout(() => {
         const { schema: nextSchema, message } = processCommand(command, schema);
-        setSchema(nextSchema);
+        dispatch({ type: 'SET', schema: nextSchema });
         setSelectedId(null);
         setAiProcessing(false);
         setLastMessage(message);
@@ -218,7 +359,7 @@ export default function Playground() {
   // ---------------------------------------------------------------------------
   const switchTemplate = useCallback((idx: number) => {
     setActiveTemplate(idx);
-    setSchema(clone(TEMPLATES[idx].schema));
+    dispatch({ type: 'SET', schema: clone(TEMPLATES[idx].schema) });
     setSelectedId(null);
     setShowTemplateMenu(false);
   }, []);
@@ -227,7 +368,7 @@ export default function Playground() {
   // Page switch
   // ---------------------------------------------------------------------------
   const switchPage = useCallback((pageIdx: number) => {
-    setSchema((prev) => ({ ...prev, activePageIndex: pageIdx }));
+    dispatch({ type: 'UPDATE', updater: (prev) => ({ ...prev, activePageIndex: pageIdx }) });
     setSelectedId(null);
   }, []);
 
@@ -245,7 +386,7 @@ export default function Playground() {
       {/* ------------------------------------------------------------------ */}
       {/* Top bar */}
       {/* ------------------------------------------------------------------ */}
-      <div className="h-12 shrink-0 bg-[#080808] border-b border-[#1a1a1a] flex items-center gap-3 px-4">
+      <div className="h-12 shrink-0 bg-[#080808] border-b border-[#1a1a1a] flex items-center gap-2 px-4">
         {/* Logo */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="grid grid-cols-3 gap-0.5 w-4 h-4">
@@ -325,6 +466,56 @@ export default function Playground() {
 
         <div className="w-px h-5 bg-[#1e1e1e]" />
 
+        {/* Palette picker */}
+        <div className="flex items-center gap-1 shrink-0">
+          {PALETTE_COLORS.map(({ key, hex }) => (
+            <button
+              key={key}
+              title={key}
+              onClick={() => setPalette(key)}
+              style={{ backgroundColor: hex }}
+              className={`w-4 h-4 rounded-full transition-all ${
+                schema.palette === key
+                  ? 'ring-2 ring-offset-1 ring-offset-[#080808] ring-white scale-110'
+                  : 'opacity-50 hover:opacity-100'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Theme toggle */}
+        <button
+          onClick={toggleTheme}
+          title={schema.theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          className="shrink-0 p-1.5 text-[#555] hover:text-white hover:bg-[#1a1a1a] rounded-md transition-colors border border-transparent hover:border-[#222]"
+        >
+          {schema.theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+        </button>
+
+        <div className="w-px h-5 bg-[#1e1e1e]" />
+
+        {/* Undo / redo */}
+        <div className="flex items-center shrink-0">
+          <button
+            onClick={() => dispatch({ type: 'UNDO' })}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
+            className="p-1.5 text-[#555] hover:text-white hover:bg-[#1a1a1a] rounded-md transition-colors disabled:opacity-25 disabled:cursor-not-allowed border border-transparent hover:border-[#222] disabled:hover:bg-transparent disabled:hover:border-transparent"
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            onClick={() => dispatch({ type: 'REDO' })}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+            className="p-1.5 text-[#555] hover:text-white hover:bg-[#1a1a1a] rounded-md transition-colors disabled:opacity-25 disabled:cursor-not-allowed border border-transparent hover:border-[#222] disabled:hover:bg-transparent disabled:hover:border-transparent"
+          >
+            <RotateCw size={13} />
+          </button>
+        </div>
+
+        <div className="w-px h-5 bg-[#1e1e1e]" />
+
         {/* View toggle */}
         <div className="flex items-center bg-[#111] border border-[#222] rounded-lg p-0.5 shrink-0">
           <button
@@ -362,11 +553,49 @@ export default function Playground() {
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Quick chips row */}
+      {/* Quick chips row + Add Section */}
       {/* ------------------------------------------------------------------ */}
       <div className="h-9 shrink-0 bg-[#060606] border-b border-[#111] flex items-center px-4 gap-2">
         <span className="text-[10px] text-[#333] font-medium uppercase tracking-widest shrink-0">Quick:</span>
         <QuickCommandChips onSubmit={handleAiCommand} isProcessing={aiProcessing} />
+
+        <div className="ml-auto relative shrink-0">
+          <button
+            onClick={() => setShowAddSection((v) => !v)}
+            className="flex items-center gap-1 px-2 py-1 text-[#555] hover:text-white hover:bg-[#111] rounded-md text-[11px] font-medium transition-colors border border-transparent hover:border-[#222]"
+          >
+            <Plus size={12} />
+            <span>Add section</span>
+          </button>
+          <AnimatePresence>
+            {showAddSection && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.12 }}
+                className="absolute bottom-full mb-1 right-0 bg-[#111] border border-[#222] rounded-xl shadow-2xl z-50 overflow-hidden min-w-[160px] pb-1"
+              >
+                {ADD_SECTION_GROUPS.map((group) => (
+                  <div key={group.label}>
+                    <div className="px-3 pt-2.5 pb-1 text-[9px] font-semibold uppercase tracking-widest text-[#444]">
+                      {group.label}
+                    </div>
+                    {group.types.map((type) => (
+                      <button
+                        key={type}
+                        onClick={() => addSection(type)}
+                        className="w-full text-left px-3 py-1.5 text-xs text-[#aaa] hover:bg-[#1a1a1a] hover:text-white transition-colors font-mono"
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* ------------------------------------------------------------------ */}
@@ -380,7 +609,7 @@ export default function Playground() {
             backgroundImage: `radial-gradient(circle, #1c1c1c 1px, transparent 1px)`,
             backgroundSize: '24px 24px',
           }}
-          onClick={() => setSelectedId(null)}
+          onClick={() => { setSelectedId(null); setShowAddSection(false); }}
         >
           <div className="min-h-full flex items-start justify-center p-6">
             <AnimatePresence mode="wait">
@@ -454,7 +683,7 @@ export default function Playground() {
         <BuildModal schema={schema} onClose={() => setShowBuildModal(false)} />
       )}
 
-      {/* Click-away for template menu */}
+      {/* Click-away overlays */}
       {showTemplateMenu && (
         <div className="fixed inset-0 z-40" onClick={() => setShowTemplateMenu(false)} />
       )}
