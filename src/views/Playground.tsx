@@ -12,6 +12,7 @@ import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } f
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 import { useAppState } from '../context/AppStateContext';
+import { auth, db, doc, onSnapshot, setDoc, serverTimestamp } from '../firebase';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
