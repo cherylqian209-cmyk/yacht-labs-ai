@@ -14,7 +14,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   db,
-  auth,
   collection,
   addDoc,
   serverTimestamp,
@@ -126,6 +125,7 @@ export default function Plan({ profile }: { profile: any }) {
   const [isThinking, setIsThinking] = useState(false);
   const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
+  const [lastAppliedPatchSummary, setLastAppliedPatchSummary] = useState<string>('none');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const messagesPath = useMemo(
@@ -151,6 +151,23 @@ export default function Plan({ profile }: { profile: any }) {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isThinking]);
+
+  useEffect(() => {
+    if (!spec?.readiness) return;
+    const labels: Record<string, string> = {
+      problem_defined: 'Define the core problem and pain point this app solves.',
+      target_users_defined: 'Define the target users and key persona.',
+      core_pages_defined: 'Add core MVP pages with name and purpose.',
+      primary_workflow_defined: 'Describe the primary user workflow from trigger to success.',
+      data_model_defined: 'Define the minimum viable data model and fields.',
+      auth_decided: 'Decide whether auth is required and configure it.',
+      design_direction_defined: 'Set design direction including brand tokens and typography.',
+      integrations_decided: 'Decide and configure required integrations.',
+      acceptance_criteria_defined: 'Write acceptance criteria for the MVP.',
+    };
+    const derived = spec.readiness.missingItems.slice(0, 3).map(item => labels[item] ?? `Address readiness gap: ${item}`);
+    if (derived.length > 0) setSuggestedActions(prev => (prev.length > 0 ? prev : derived));
+  }, [spec]);
 
   const handleSend = async (userMessage: string) => {
     if (!userMessage.trim() || !projectId || isThinking) return;
@@ -189,8 +206,14 @@ export default function Plan({ profile }: { profile: any }) {
       let patchPersistenceFailed = false;
       if (parsed.patches && parsed.patches.length > 0) {
         try {
-          await patchSpecBatch(parsed.patches, 'plan');
-          trackEvent('plan_spec_patched', { projectId, patchCount: parsed.patches.length });
+          const result = await updateProjectSpecFromPlanTurn({ patches: parsed.patches });
+          appliedPatchCount = result.appliedPatchCount;
+          if (appliedPatchCount > 0) {
+            setLastAppliedPatchSummary(
+              `${appliedPatchCount} patch${appliedPatchCount === 1 ? '' : 'es'} at ${new Date().toISOString()}`,
+            );
+          }
+          trackEvent('plan_spec_patched', { projectId, patchCount: appliedPatchCount });
         } catch (err: any) {
           patchPersistenceFailed = true;
           console.error('Spec patch failed:', err);
@@ -201,6 +224,10 @@ export default function Plan({ profile }: { profile: any }) {
       if (parsed.suggestedActions?.length) setSuggestedActions(parsed.suggestedActions.slice(0, 3));
 
       // Persist assistant message
+      const assistantContent = persistedSpec
+        ? parsed.message
+        : 'I generated an AppSpec draft but could not persist it. Nothing was saved yet — please retry.';
+
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
         content: patchPersistenceFailed
@@ -381,15 +408,19 @@ export default function Plan({ profile }: { profile: any }) {
           <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4">
             <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-3">Readiness</p>
             {!spec ? (
-              <p className="text-[10px] text-[#333] font-mono">No spec yet</p>
+              <p className="text-[10px] text-[#333] font-mono">Spec is initializing…</p>
             ) : (
               <div className="space-y-1.5">
                 {[
-                  { label: 'Pages', ok: readiness?.hasPages },
-                  { label: 'Navigation', ok: readiness?.hasNavigation },
-                  { label: 'Primary workflow', ok: readiness?.hasPrimaryFlow },
-                  { label: 'Content', ok: readiness?.hasCoreContent },
-                  { label: 'Data model', ok: readiness?.hasRequiredDataModel },
+                  { label: 'Problem defined', ok: readiness?.problemDefined },
+                  { label: 'Target users', ok: readiness?.targetUsersDefined },
+                  { label: 'Core pages', ok: readiness?.corePagesDefined },
+                  { label: 'Primary workflow', ok: readiness?.primaryWorkflowDefined },
+                  { label: 'Data model', ok: readiness?.dataModelDefined },
+                  { label: 'Auth decided', ok: readiness?.authDecided },
+                  { label: 'Design direction', ok: readiness?.designDirectionDefined },
+                  { label: 'Integrations decided', ok: readiness?.integrationsDecided },
+                  { label: 'Acceptance criteria', ok: readiness?.acceptanceCriteriaDefined },
                 ].map(row => (
                   <div key={row.label} className="flex items-center gap-2">
                     {row.ok
@@ -399,6 +430,11 @@ export default function Plan({ profile }: { profile: any }) {
                   </div>
                 ))}
               </div>
+            )}
+            {spec && (
+              <p className="mt-3 text-[10px] text-[#666] font-mono">
+                Score: {readiness?.readinessScore ?? 0}%
+              </p>
             )}
             {readiness?.blockers && readiness.blockers.length > 0 && (
               <div className="mt-3 space-y-1">
@@ -411,6 +447,20 @@ export default function Plan({ profile }: { profile: any }) {
               </div>
             )}
           </div>
+
+          {import.meta.env.DEV && (
+            <div className="rounded-xl border border-[#1a1a1a] bg-[#080808] p-4 space-y-1.5">
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#666]">Plan Debug</p>
+              <p className="text-[10px] font-mono text-[#555]">appSpec exists: {String(Boolean(spec))}</p>
+              <p className="text-[10px] font-mono text-[#555]">appSpec version: {spec?.version ?? 0}</p>
+              <p className="text-[10px] font-mono text-[#555]">last spec updated at: {spec?.updatedAt ?? 'n/a'}</p>
+              <p className="text-[10px] font-mono text-[#555]">readiness score: {spec?.readiness.readinessScore ?? 0}%</p>
+              <p className="text-[10px] font-mono text-[#555]">
+                missing readiness items: {(spec?.readiness.missingItems ?? []).join(', ') || 'none'}
+              </p>
+              <p className="text-[10px] font-mono text-[#555]">last Plan patch applied: {lastAppliedPatchSummary}</p>
+            </div>
+          )}
 
           {/* Spec snapshot */}
           {spec && (

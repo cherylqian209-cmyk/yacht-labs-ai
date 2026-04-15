@@ -81,7 +81,6 @@ export default function ProjectHome({ profile }: { profile: any }) {
   }
 
   const base = `/studio/${projectId}`;
-  const projectName = spec?.metadata.name ?? 'Untitled Project';
   const readiness = spec?.readiness;
   const readinessScore = project.readiness;
   const hasBlockers = readiness && readiness.blockers.length > 0;
@@ -151,21 +150,22 @@ export default function ProjectHome({ profile }: { profile: any }) {
       <section className="mb-10">
         <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-4">Pipeline</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { step: '01', label: 'Plan', href: `${base}/plan`, icon: Sparkles, done: projectStatus !== 'draft', active: ['draft', 'planned', 'editing'].includes(projectStatus) },
-            { step: '02', label: 'Playground', href: `${base}/playground`, icon: Layers, done: ['ready_to_build', 'building', 'build_failed', 'built', 'deploying', 'live'].includes(projectStatus), active: projectStatus === 'editing' },
-            { step: '03', label: 'Build', href: `${base}/build`, icon: Code2, done: ['built', 'deploying', 'live'].includes(projectStatus), active: ['ready_to_build', 'building', 'build_failed'].includes(projectStatus) },
-            { step: '04', label: 'Deploy', href: `${base}/deploy`, icon: Rocket, done: ['live'].includes(projectStatus), active: ['built', 'deploying'].includes(projectStatus) },
+            {[
+            { step: '01', label: 'Plan', href: `${base}/plan`, icon: Sparkles, done: project.spec.status !== 'empty', active: ['draft', 'planned', 'editing'].includes(projectStatus), enabled: true },
+            { step: '02', label: 'Playground', href: `${base}/playground`, icon: Layers, done: canOpenPlayground, active: projectStatus === 'editing', enabled: canOpenPlayground },
+            { step: '03', label: 'Build', href: `${base}/build`, icon: Code2, done: Boolean(project.build.lastSuccessfulBuildId), active: ['ready_to_build', 'building', 'build_failed'].includes(projectStatus), enabled: canBuild },
+            { step: '04', label: 'Deploy', href: `${base}/deploy`, icon: Rocket, done: project.deploy.status === 'succeeded', active: ['built', 'deploying'].includes(projectStatus), enabled: canDeploy },
           ].map(item => (
             <Link
               key={item.label}
-              to={item.href}
+              to={item.enabled ? item.href : '#'}
+              onClick={item.enabled ? undefined : (e) => e.preventDefault()}
               className={`relative p-4 rounded-xl border transition-all group ${
                 item.active
                   ? 'bg-[#0d1117] border-[#0074D9]/30'
                   : item.done
                   ? 'bg-[#0a0a0a] border-[#1a1a1a] hover:border-[#2a2a2a]'
-                  : 'bg-[#060606] border-[#111] opacity-60 hover:opacity-80'
+                  : 'bg-[#060606] border-[#111] opacity-60'
               }`}
             >
               {item.done && (
@@ -178,8 +178,11 @@ export default function ProjectHome({ profile }: { profile: any }) {
                 <item.icon size={13} className={item.active ? 'text-[#0074D9]' : item.done ? 'text-[#555]' : 'text-[#333]'} />
               </div>
               <p className={`text-xs font-mono uppercase tracking-widest ${item.active ? 'text-white' : item.done ? 'text-[#666]' : 'text-[#333]'}`}>
-                {item.label}
-              </p>
+                  {item.label}
+                </p>
+                {!item.enabled && (
+                  <p className="text-[9px] text-[#444] font-mono mt-1">Locked</p>
+                )}
             </Link>
           ))}
         </div>
@@ -194,16 +197,22 @@ export default function ProjectHome({ profile }: { profile: any }) {
             Spec Readiness ({readinessScore}%)
           </h2>
           {!spec ? (
-            <p className="text-[#444] text-xs">No spec yet — start in Plan.</p>
+            <p className="text-[#444] text-xs">Spec is initializing…</p>
           ) : (
             <div className="space-y-2">
+              <p className="text-[10px] font-mono text-[#666] mb-3">
+                Readiness score: {readiness?.readinessScore ?? 0}%
+              </p>
               {[
-                { label: 'Pages defined', ok: readiness?.hasPages },
-                { label: 'Navigation', ok: readiness?.hasNavigation },
-                { label: 'Primary workflow', ok: readiness?.hasPrimaryFlow },
-                { label: 'Core content', ok: readiness?.hasCoreContent },
-                { label: 'Data model', ok: readiness?.hasRequiredDataModel },
-                { label: 'Auth configured', ok: readiness?.hasAuthConfigured },
+                { label: 'Problem defined', ok: readiness?.problemDefined },
+                { label: 'Target users defined', ok: readiness?.targetUsersDefined },
+                { label: 'Core pages defined', ok: readiness?.corePagesDefined },
+                { label: 'Primary workflow defined', ok: readiness?.primaryWorkflowDefined },
+                { label: 'Data model defined', ok: readiness?.dataModelDefined },
+                { label: 'Auth decided', ok: readiness?.authDecided },
+                { label: 'Design direction defined', ok: readiness?.designDirectionDefined },
+                { label: 'Integrations decided', ok: readiness?.integrationsDecided },
+                { label: 'Acceptance criteria defined', ok: readiness?.acceptanceCriteriaDefined },
               ].map(row => (
                 <div key={row.label} className="flex items-center gap-2">
                   {row.ok
@@ -305,6 +314,18 @@ export default function ProjectHome({ profile }: { profile: any }) {
           </div>
         </section>
       </div>
+
+      <section className="mt-6 bg-[#080808] border border-[#1a1a1a] rounded-xl p-4">
+        <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-2">Debug: canonical project state</p>
+        <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-[#888]">
+          <div>project.id: <span className="text-[#aaa]">{projectId}</span></div>
+          <div>spec.status: <span className="text-[#aaa]">{project.spec.status}</span></div>
+          <div>appSpec exists: <span className="text-[#aaa]">{String(Boolean(project.spec.appSpec))}</span></div>
+          <div>readinessScore: <span className="text-[#aaa]">{project.spec.readinessScore}</span></div>
+          <div>build.status: <span className="text-[#aaa]">{project.build.status}</span></div>
+          <div>lastSuccessfulBuildId: <span className="text-[#aaa]">{project.build.lastSuccessfulBuildId ?? 'null'}</span></div>
+        </div>
+      </section>
     </div>
   );
 }

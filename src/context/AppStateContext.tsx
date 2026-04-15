@@ -18,10 +18,12 @@ import {
   doc,
   onSnapshot,
   setDoc,
+  getDoc,
   collection,
   query,
   orderBy,
   limit,
+  serverTimestamp,
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
@@ -41,9 +43,6 @@ import {
   type ProjectModel,
 } from '../lib/projectState';
 
-// ---------------------------------------------------------------------------
-// Context shape
-// ---------------------------------------------------------------------------
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
   project: ProjectModel;
@@ -60,7 +59,6 @@ export interface AppStateContextValue {
   canDeploy: boolean;
   /** True while the first Firestore snapshot is in flight. */
   loading: boolean;
-  /** Firestore error message, if any. */
   error: string | null;
   /** True while a mutation write is in flight. */
   saving: boolean;
@@ -74,6 +72,9 @@ export interface AppStateContextValue {
     patches: SpecPatch[],
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
+  updateProjectSpecFromPlanTurn: (
+    planTurnInput: { patches: SpecPatch[] },
+  ) => Promise<{ updatedSpec: AppSpec | null; appliedPatchCount: number }>;
 
   saveBuild: (build: BuildRecord) => Promise<void>;
 
@@ -100,6 +101,7 @@ const AppStateContext = createContext<AppStateContextValue>({
   saving: false,
   patchSpec: async () => {},
   patchSpecBatch: async () => {},
+  updateProjectSpecFromPlanTurn: async () => ({ updatedSpec: null, appliedPatchCount: 0 }),
   saveBuild: async () => {},
   saveDeployment: async () => {},
 });
@@ -114,6 +116,8 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
+  const [project, setProject] = useState<PipelineProjectState>(getDefaultPipelineProjectState());
+  const [projectName, setProjectName] = useState(projectNameProp ?? 'Untitled');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -121,6 +125,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
   useEffect(() => {
     if (!projectId) {
       setSpec(null);
+      setProject(getDefaultPipelineProjectState());
       setLoading(false);
       return;
     }
@@ -128,7 +133,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     setLoading(true);
     setError(null);
 
-    const specRef = doc(db, SPEC_DOC_PATH(projectId));
+    const projectRef = doc(db, 'projects', projectId);
 
     const unsub = onSnapshot(
       specRef,
@@ -137,7 +142,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         setLoading(false);
       },
       (err) => {
-        console.error('[AppStateContext] spec snapshot error:', err);
+        console.error('[AppStateContext] project snapshot error:', err);
         setError(err.message);
         setLoading(false);
       },
@@ -261,6 +266,14 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
       const nextProject = createProjectModel(spec, build, latestDeployment);
       assertProjectInvariants(nextProject);
       await setDoc(doc(db, `projects/${projectId}/builds/${build.id}`), build);
+      await updateDoc(doc(db, 'projects', projectId), {
+        build: {
+          status: toProjectBuildStatus(build.status),
+          lastSuccessfulBuildId:
+            build.status === 'succeeded' ? build.id : project.build.lastSuccessfulBuildId,
+        },
+        updatedAt: serverTimestamp(),
+      });
     },
     [projectId, spec, latestDeployment],
   );
@@ -274,6 +287,12 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         doc(db, `projects/${projectId}/deployments/${deployment.id}`),
         deployment,
       );
+      await updateDoc(doc(db, 'projects', projectId), {
+        deploy: {
+          status: toProjectDeployStatus(deployment.status),
+        },
+        updatedAt: serverTimestamp(),
+      });
     },
     [projectId, spec, latestBuild],
   );
@@ -293,6 +312,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         saving,
         patchSpec,
         patchSpecBatch,
+        updateProjectSpecFromPlanTurn,
         saveBuild,
         saveDeployment,
       }}
