@@ -11,6 +11,7 @@ import {
 import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, getRedirectResult } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import LandingPage from './pages/LandingPage';
+import Playground from './pages/Playground';
 import Studio from './pages/Studio';
 import Success from './pages/Success';
 import Inference from './pages/Inference';
@@ -56,6 +57,7 @@ const Sidebar = ({ user }: { user: any }) => {
 
   const navItems = [
     { name: 'Dashboard', path: '/studio', icon: LayoutDashboard },
+    { name: 'Playground', path: '/playground', icon: Layers },
     { name: 'Think', path: '/studio/think', icon: Sparkles },
     { name: 'Build', path: '/studio/build', icon: Layers },
     { name: 'Ship', path: '/studio/ship', icon: Zap },
@@ -329,6 +331,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
+        <Route path="/playground" element={<Playground />} />
         <Route 
           path="/studio/*" 
           element={
