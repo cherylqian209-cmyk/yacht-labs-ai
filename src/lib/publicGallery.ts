@@ -1,4 +1,6 @@
 import { createPreviewSrcDoc } from './previewRuntime';
+import { db } from '../firebase';
+import { Timestamp, collection, getDocs, limit as firestoreLimit, orderBy, query, startAfter } from 'firebase/firestore';
 
 export type PublicGalleryItem = {
   id: string;
@@ -63,6 +65,61 @@ const normalizeItem = (item: Record<string, unknown>): PublicGalleryItem => ({
   previewContent: typeof item.previewContent === 'string' ? item.previewContent : undefined,
 });
 
+const mapFirestoreItem = (id: string, raw: Record<string, unknown>): PublicGalleryItem => {
+  const deployedAtValue = (raw.deployedAt as { toMillis?: () => number } | undefined)?.toMillis?.();
+
+  return normalizeItem({
+    id,
+    title: raw.title,
+    description: raw.description,
+    status: raw.status,
+    deployedAtMs: typeof deployedAtValue === 'number' ? deployedAtValue : raw.deployedAtMs,
+    previewContent: typeof raw.previewContent === 'string' ? raw.previewContent : raw.content,
+  });
+};
+
+const fetchPublicGalleryFromFirestore = async (limit: number, cursor: string | null): Promise<PublicGalleryPage> => {
+  const pageSize = Math.max(1, Math.min(24, Math.floor(limit)));
+  const cursorMs = cursor ? Number(cursor) : null;
+  const hasCursor = Number.isFinite(cursorMs as number);
+  const cursorTimestamp = hasCursor ? Timestamp.fromMillis(cursorMs as number) : null;
+
+  const runQuery = async (collectionName: 'public_gallery' | 'deployments') => {
+    const ref = collection(db, collectionName);
+    const constraints = hasCursor && cursorTimestamp
+      ? [orderBy('deployedAt', 'desc'), startAfter(cursorTimestamp), firestoreLimit(pageSize + 1)]
+      : [orderBy('deployedAt', 'desc'), firestoreLimit(pageSize + 1)];
+    return getDocs(query(ref, ...constraints));
+  };
+
+  let snapshot = await runQuery('public_gallery');
+  if (snapshot.empty && !hasCursor) {
+    snapshot = await runQuery('deployments');
+  }
+
+  const docs = snapshot.docs.slice(0, pageSize);
+  const items = docs.map((entry) => mapFirestoreItem(entry.id, entry.data() as Record<string, unknown>));
+  const tail = docs[docs.length - 1];
+  const tailTimestamp = tail?.get('deployedAt') as { toMillis?: () => number } | undefined;
+  const nextCursor = snapshot.docs.length > pageSize && tailTimestamp?.toMillis ? String(tailTimestamp.toMillis()) : null;
+
+  return {
+    items,
+    nextCursor,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isFirestorePermissionError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const maybeError = error as { code?: string; message?: string };
+  return (
+    maybeError.code === 'permission-denied' ||
+    maybeError.code === 'failed-precondition' ||
+    maybeError.message?.toLowerCase().includes('missing or insufficient permissions') === true
+  );
+};
+
 export const fetchPublicGalleryPage = async ({
   limit,
   cursor = null,
@@ -90,6 +147,27 @@ export const fetchPublicGalleryPage = async ({
 
     const response = await fetch(`/api/public-gallery?${params.toString()}`);
     if (!response.ok) {
+      if (response.status === 404) {
+        try {
+          const fallbackPage = await fetchPublicGalleryFromFirestore(limit, cursor);
+          memoryCache.set(key, fallbackPage);
+          writeStorageCache(key, fallbackPage);
+          return fallbackPage;
+        } catch (firestoreError) {
+          if (isFirestorePermissionError(firestoreError)) {
+            const emptyPage: PublicGalleryPage = {
+              items: [],
+              nextCursor: null,
+              fetchedAt: Date.now(),
+              stale: true,
+            };
+            memoryCache.set(key, emptyPage);
+            writeStorageCache(key, emptyPage);
+            return emptyPage;
+          }
+          throw firestoreError;
+        }
+      }
       throw new Error(`Failed to fetch public gallery (${response.status})`);
     }
 

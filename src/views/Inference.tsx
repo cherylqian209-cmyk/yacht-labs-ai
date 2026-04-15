@@ -17,24 +17,24 @@ import {
 } from '../firebase';
 import { chatWithLlm } from '../lib/llm';
 import { motion } from 'framer-motion';
-import { Send, Plus, Sparkles, Loader2, ArrowLeft, Copy, Rocket, WandSparkles, ArrowRightCircle } from 'lucide-react';
+import { Send, Plus, Sparkles, Loader2, ArrowLeft, Copy, Rocket, FileText, ArrowRightCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import {
-  createEmptyProductState,
-  mergeProductState,
-  parseThinkResponse,
-  ProductState,
+  type BuildSpec,
+  inferMissingSpecFields,
+  parseThinkJson,
+  serializeBuildSpec,
   THINK_SYSTEM_PROMPT,
-  toBuildReadySpec,
+  validateBuildSpec,
 } from '../lib/thinkState';
 
 const QUICK_ACTIONS = [
-  { label: 'Sharpen ICP', value: 'Help me sharpen ICP and segment by highest willingness-to-pay.' },
-  { label: 'Tighten MVP', value: 'Tighten scope. What is the smallest compelling MVP we can ship quickly?' },
-  { label: 'Critique idea', value: 'Critique this strategy hard. Where are we weak or unrealistic?' },
-  { label: 'Decide for me', value: 'Decide for me based on strongest GTM path and continue.' },
+  { label: 'Define user', value: 'Define the primary user persona, pain points, and buying trigger for this product.' },
+  { label: 'Scope MVP', value: 'Tighten scope into a realistic MVP with must-have vs nice-to-have features.' },
+  { label: 'Map workflow', value: 'Map the core user workflow with screens, interactions, and success criteria.' },
+  { label: 'Spec critique', value: 'Critique this draft spec and call out weak assumptions or missing requirements.' },
 ];
 
 const isPermissionDenied = (error: unknown) => {
@@ -94,7 +94,7 @@ export default function Inference({ profile }: { profile: any }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [input, setInput] = useState('');
-  const [productState, setProductState] = useState<ProductState>(createEmptyProductState());
+  const [productState, setProductState] = useState<BuildSpec>(inferMissingSpecFields());
   const [suggestedDirections, setSuggestedDirections] = useState<string[]>([]);
   const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -107,8 +107,8 @@ export default function Inference({ profile }: { profile: any }) {
       stateDocRef,
       (snap) => {
         if (!snap.exists()) return;
-        const data = snap.data() as ProductState;
-        setProductState(mergeProductState(createEmptyProductState(data.rawIdea || ''), data));
+        const data = snap.data() as Partial<BuildSpec>;
+        setProductState(inferMissingSpecFields(data));
         const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
         setSuggestedDirections(dirs.slice(0, 4));
       },
@@ -147,7 +147,7 @@ export default function Inference({ profile }: { profile: any }) {
     }
   }, [messages, isTyping]);
 
-  const persistState = async (nextState: ProductState, nextDirections: string[] = suggestedDirections) => {
+  const persistState = async (nextState: BuildSpec, nextDirections: string[] = suggestedDirections) => {
     if (!stateDocRef || !auth.currentUser) return;
     await setDoc(
       stateDocRef,
@@ -166,8 +166,9 @@ export default function Inference({ profile }: { profile: any }) {
     if (!projectId || !auth.currentUser || isTyping) return;
     setIsTyping(true);
 
-    const normalizedState = mergeProductState(productState, {
-      rawIdea: productState.rawIdea || userMessage,
+    const normalizedState = inferMissingSpecFields({
+      ...productState,
+      summary: productState.summary || userMessage,
     });
 
     try {
@@ -208,8 +209,8 @@ export default function Inference({ profile }: { profile: any }) {
         THINK_SYSTEM_PROMPT
       );
 
-      const parsed = parseThinkResponse(response);
-      const nextState = mergeProductState(normalizedState, parsed.statePatch);
+      const parsed = parseThinkJson(response);
+      const nextState = inferMissingSpecFields({ ...normalizedState, ...parsed.specPatch });
       const nextDirections = parsed.suggestedDirections.length ? parsed.suggestedDirections : suggestedDirections;
 
       try {
@@ -253,33 +254,24 @@ export default function Inference({ profile }: { profile: any }) {
     }
   };
 
-  const handleGenerateLaunchPackage = async () => {
+  const handleGenerateProductSpec = async () => {
     if (!projectId || !auth.currentUser || isTyping) return;
     setIsTyping(true);
     try {
-      const prompt = `Generate a launch package from this validated product state. Return markdown with these sections only:
-1) Launch Package
-2) Landing Page Copy
-3) MVP Feature Summary
-4) GTM Angle
-
-Product state:
-${JSON.stringify(productState, null, 2)}`;
-
-      const response = await chatWithLlm([{ role: 'user', content: prompt }], 'You are Yacht Labs Think. Be concrete and execution-ready.');
+      const productSpec = serializeBuildSpec(inferMissingSpecFields(productState));
 
       await addDoc(collection(db, `projects/${projectId}/thinkMessages`), {
         role: 'model',
-        content: response,
-        mode: 'launch_package',
+        content: `## Product Spec Ready\n\nGenerated a build-ready product specification from the current Think state.\n\n${productSpec}`,
+        mode: 'product_spec',
         timestamp: serverTimestamp(),
         projectId,
       });
 
       await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Launch Package: ${productState.title || productState.rawIdea.slice(0, 30) || 'Untitled'}`,
-        content: response,
-        type: 'launch_package',
+        title: `Product Spec: ${productState.appName || 'Untitled'}`,
+        content: productSpec,
+        type: 'product_spec',
         projectId,
         ownerId: auth.currentUser.uid,
         source: 'think_explicit_action',
@@ -287,10 +279,10 @@ ${JSON.stringify(productState, null, 2)}`;
         updatedAt: serverTimestamp(),
       });
 
-      toast.success('Launch package generated', { description: 'Saved to Asset Vault and kept in this Think thread.' });
-      trackEvent('launch_package_generated_explicit', { projectId });
+      toast.success('Product spec generated', { description: 'Saved to Asset Vault and kept in this Think thread.' });
+      trackEvent('product_spec_generated_explicit', { projectId });
     } catch (error: any) {
-      toast.error('Failed to generate package', { description: error.message || 'Please retry.' });
+      toast.error('Failed to generate product spec', { description: error.message || 'Please retry.' });
     } finally {
       setIsTyping(false);
     }
@@ -300,9 +292,13 @@ ${JSON.stringify(productState, null, 2)}`;
     if (!projectId || !auth.currentUser) return;
 
     try {
-      const buildSpec = toBuildReadySpec(productState);
+      const validation = validateBuildSpec(productState);
+      if (!validation.valid || !validation.data) {
+        throw new Error(`BuildSpec is incomplete: ${validation.errors.join(' ')}`);
+      }
+      const buildSpec = serializeBuildSpec(validation.data);
       const specRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Build Spec: ${productState.title || 'Think handoff'}`,
+        title: `Build Spec: ${productState.appName || 'Think handoff'}`,
         content: buildSpec,
         type: 'build_spec',
         projectId,
@@ -333,7 +329,7 @@ ${JSON.stringify(productState, null, 2)}`;
       snapshot.docs.forEach((d) => batch.delete(d.ref));
       if (stateDocRef) batch.delete(stateDocRef);
       await batch.commit();
-      setProductState(createEmptyProductState());
+      setProductState(inferMissingSpecFields());
       setSuggestedDirections([]);
       toast.success('Think workspace reset', { id: toastId });
     } catch (error) {
@@ -348,7 +344,7 @@ ${JSON.stringify(productState, null, 2)}`;
       const existing = await getDoc(stateDocRef);
       if (existing.exists()) return;
       await setDoc(stateDocRef, {
-        ...createEmptyProductState(),
+        ...inferMissingSpecFields(),
         projectId,
         updatedAt: serverTimestamp(),
       }, { merge: true });
@@ -375,7 +371,7 @@ ${JSON.stringify(productState, null, 2)}`;
             </div>
             <div>
               <h1 className="tech-label text-white">Think Copilot</h1>
-              <p className="text-[10px] text-[#888888] font-sans">Explore Mode · Multi-turn product strategy</p>
+              <p className="text-[10px] text-[#888888] font-sans">Product Spec Generator · Multi-turn requirements drafting</p>
             </div>
           </div>
         </div>
@@ -394,8 +390,8 @@ ${JSON.stringify(productState, null, 2)}`;
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 md:p-10 space-y-8 scroll-smooth no-scrollbar">
               {messages.length === 0 && !isTyping && (
                 <div className="max-w-2xl space-y-6">
-                  <h2 className="text-2xl font-mono uppercase tracking-tight text-white">Let's shape this product.</h2>
-                  <p className="text-[#9A9A9A]">Share the idea. I will challenge assumptions, sharpen positioning, and keep a live Product Snapshot while we iterate.</p>
+                  <h2 className="text-2xl font-mono uppercase tracking-tight text-white">Let&apos;s draft your product spec.</h2>
+                  <p className="text-[#9A9A9A]">Share the idea. Think will convert it into a structured product specification with users, workflows, data model, and build requirements.</p>
                   <div className="flex flex-wrap gap-2">
                     {QUICK_ACTIONS.map((action) => (
                       <button key={action.label} onClick={() => setInput(action.value)} className="px-3 py-1.5 bg-[#111111] border border-[#2A2A2A] rounded-full text-[11px] text-[#9A9A9A] hover:text-white hover:border-[#3B3B3B] transition-all">
@@ -457,21 +453,14 @@ ${JSON.stringify(productState, null, 2)}`;
             <div className="sticky top-0 space-y-4">
               <div className="rounded-xl border border-[#252525] bg-[#0E0E0E]/90 p-4">
                 <h3 className="text-sm font-mono uppercase tracking-wider text-white">Product Snapshot</h3>
-                <p className="text-[11px] text-[#7D7D7D] mt-1">Updates after every turn.</p>
+                <p className="text-[11px] text-[#7D7D7D] mt-1">Live structured state for product spec generation.</p>
 
                 <div className="mt-4 space-y-3 text-sm">
                   <SnapshotField label="Target user" value={productState.targetUser} />
-                  <SnapshotField label="Problem" value={productState.problem} />
-                  <SnapshotField label="Solution" value={productState.solution} />
-                  <SnapshotField label="Differentiation" value={productState.differentiation} />
-                  <SnapshotList label="MVP features" values={productState.mvpFeatures} />
-                  <div>
-                    <p className="text-[10px] text-[#7D7D7D] uppercase tracking-widest">Readiness</p>
-                    <div className="mt-2 h-2 bg-[#1F1F1F] rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#0074D9] to-[#55C0FF]" style={{ width: `${Math.max(5, productState.readinessScore || 5)}%` }} />
-                    </div>
-                    <p className="text-xs text-[#BDBDBD] mt-1">{productState.readinessScore || 5}/100</p>
-                  </div>
+                  <SnapshotField label="Problem" value={productState.coreProblem} />
+                  <SnapshotField label="Value prop" value={productState.valueProp} />
+                  <SnapshotField label="App category" value={productState.appCategory} />
+                  <SnapshotList label="Core features" values={productState.features.map((feature) => feature.name)} />
                 </div>
               </div>
 
@@ -485,14 +474,14 @@ ${JSON.stringify(productState, null, 2)}`;
               </div>
 
               <div className="rounded-xl border border-[#252525] bg-[#0D0D0D] p-4 space-y-2">
-                <button onClick={handleGenerateLaunchPackage} disabled={isTyping} className="w-full tech-button-primary justify-center disabled:opacity-50">
-                  <WandSparkles size={14} /> Generate Launch Package
+                <button onClick={handleGenerateProductSpec} disabled={isTyping} className="w-full tech-button-primary justify-center disabled:opacity-50">
+                  <FileText size={14} /> Generate Product Spec
                 </button>
                 <button onClick={handleSendToBuild} disabled={isTyping} className="w-full tech-button-secondary justify-center">
-                  <ArrowRightCircle size={14} /> Send to Build
+                  <ArrowRightCircle size={14} /> Send Spec to Build
                 </button>
                 <button onClick={() => handleExploreTurn('Build this based on the current snapshot.')} disabled={isTyping} className="w-full tech-button-secondary justify-center">
-                  <Rocket size={14} /> Build this
+                  <Rocket size={14} /> Generate Interactive App
                 </button>
                 {!profile?.isPro && <p className="text-[10px] text-[#666]">Free tier supported in Explore Mode; generation may be slower.</p>}
               </div>
