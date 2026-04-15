@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 // Import the main stylesheet which carries Tailwind v4 + design tokens.
-// PostCSS (@tailwindcss/postcss) processes the `@import "tailwindcss"` directive.
+// PostCSS processes the `@import "tailwindcss"` directive.
 import '../index.css';
 
 export const metadata: Metadata = {
