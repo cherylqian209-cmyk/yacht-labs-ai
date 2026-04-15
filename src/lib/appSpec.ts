@@ -303,6 +303,17 @@ export interface DeploymentTargetSpec {
 // J. Readiness — computed from the spec, used as a build gate
 // ---------------------------------------------------------------------------
 export interface ReadinessSpec {
+  problemDefined: boolean;
+  targetUsersDefined: boolean;
+  corePagesDefined: boolean;
+  primaryWorkflowDefined: boolean;
+  dataModelDefined: boolean;
+  authDecided: boolean;
+  designDirectionDefined: boolean;
+  integrationsDecided: boolean;
+  acceptanceCriteriaDefined: boolean;
+  readinessScore: number;
+  missingItems: string[];
   hasPages: boolean;
   hasNavigation: boolean;
   hasPrimaryFlow: boolean;
@@ -413,6 +424,27 @@ export interface DeploymentRecord {
 // ---------------------------------------------------------------------------
 export function blankReadiness(): ReadinessSpec {
   return {
+    problemDefined: false,
+    targetUsersDefined: false,
+    corePagesDefined: false,
+    primaryWorkflowDefined: false,
+    dataModelDefined: false,
+    authDecided: false,
+    designDirectionDefined: false,
+    integrationsDecided: false,
+    acceptanceCriteriaDefined: false,
+    readinessScore: 0,
+    missingItems: [
+      'problem_defined',
+      'target_users_defined',
+      'core_pages_defined',
+      'primary_workflow_defined',
+      'data_model_defined',
+      'auth_decided',
+      'design_direction_defined',
+      'integrations_decided',
+      'acceptance_criteria_defined',
+    ],
     hasPages: false,
     hasNavigation: false,
     hasPrimaryFlow: false,
@@ -487,6 +519,34 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
 export function computeReadiness(spec: AppSpec): ReadinessSpec {
   const blockers: string[] = [];
 
+  const problemDefined = Boolean(spec.metadata.summary?.trim() || spec.product.coreJobs.length);
+  const targetUsersDefined = spec.product.targetUsers.length > 0;
+  const corePagesDefined = spec.structure.pages.length > 0;
+  const primaryWorkflowDefined = Boolean(spec.product.primaryWorkflow?.trim());
+  const dataModelDefined =
+    !spec.product.constraints.requiresDatabase ||
+    spec.data.models.length > 0;
+  const authDecided = spec.product.constraints.requiresAuthentication ? spec.data.auth !== null : true;
+  const designDirectionDefined =
+    Boolean(spec.design.brand.fontFamily?.trim()) &&
+    Object.keys(spec.design.tokens.colors ?? {}).length > 0;
+  const integrationsDecided = spec.integrations.every(i => !i.enabled || Object.keys(i.config).length > 0);
+  const acceptanceCriteriaDefined = spec.product.successCriteria.length > 0;
+
+  const readinessDimensions: Array<[string, boolean]> = [
+    ['problem_defined', problemDefined],
+    ['target_users_defined', targetUsersDefined],
+    ['core_pages_defined', corePagesDefined],
+    ['primary_workflow_defined', primaryWorkflowDefined],
+    ['data_model_defined', dataModelDefined],
+    ['auth_decided', authDecided],
+    ['design_direction_defined', designDirectionDefined],
+    ['integrations_decided', integrationsDecided],
+    ['acceptance_criteria_defined', acceptanceCriteriaDefined],
+  ];
+  const missingItems = readinessDimensions.filter(([, ok]) => !ok).map(([id]) => id);
+  const readinessScore = Math.round(((readinessDimensions.length - missingItems.length) / readinessDimensions.length) * 100);
+
   const hasPages = spec.structure.pages.length > 0;
   const hasNavigation = spec.structure.navigation.primary.length > 0;
   const hasPrimaryFlow = Boolean(spec.product.primaryWorkflow?.trim());
@@ -509,6 +569,17 @@ export function computeReadiness(spec: AppSpec): ReadinessSpec {
   if (!hasAuthConfigured) blockers.push('App requires authentication but auth config is missing.');
 
   return {
+    problemDefined,
+    targetUsersDefined,
+    corePagesDefined,
+    primaryWorkflowDefined,
+    dataModelDefined,
+    authDecided,
+    designDirectionDefined,
+    integrationsDecided,
+    acceptanceCriteriaDefined,
+    readinessScore,
+    missingItems,
     hasPages,
     hasNavigation,
     hasPrimaryFlow,
