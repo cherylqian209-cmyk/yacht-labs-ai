@@ -213,6 +213,7 @@ export default function Plan({ profile }: { profile: any }) {
           }
           trackEvent('plan_spec_patched', { projectId, patchCount: appliedPatchCount });
         } catch (err: any) {
+          persistedSpec = false;
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
         }
@@ -221,6 +222,10 @@ export default function Plan({ profile }: { profile: any }) {
       if (parsed.suggestedActions?.length) setSuggestedActions(parsed.suggestedActions.slice(0, 3));
 
       // Persist assistant message
+      const assistantContent = persistedSpec
+        ? parsed.message
+        : 'I generated an AppSpec draft but could not persist it. Nothing was saved yet — please retry.';
+
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
         content: appliedPatchCount > 0
