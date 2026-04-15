@@ -1,8 +1,8 @@
 import React from 'react';
 import EditableText from '../EditableText';
 import {
-  Zap, Shield, BarChart2, Globe, Code2, Layers,
-  ArrowRight, Check, Star, Menu, X
+  Zap, Shield, BarChart3, Globe, Code2, Layers,
+  ArrowRight, Check, Star, Menu,
 } from 'lucide-react';
 import type { PaletteKey } from '../../../lib/playgroundSchema';
 
@@ -44,7 +44,7 @@ const PALETTE: Record<PaletteKey, { primary: string; ring: string; light: string
 };
 
 const ICON_MAP: Record<string, React.FC<{ size?: number; className?: string }>> = {
-  Zap, Shield, BarChart2, Globe, Code2, Layers,
+  Zap, Shield, BarChart3, Globe, Code2, Layers,
 };
 
 export interface PreviewProps {

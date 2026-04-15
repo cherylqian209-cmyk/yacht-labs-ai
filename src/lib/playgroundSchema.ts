@@ -107,7 +107,7 @@ export const SAAS_SCHEMA: UISchema = {
                 description: 'SOC 2 compliant with end-to-end encryption.',
               },
               {
-                icon: 'BarChart2',
+                icon: 'BarChart3',
                 title: 'Built-in analytics',
                 description: 'Track every metric that matters to your team.',
               },

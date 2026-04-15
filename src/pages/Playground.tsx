@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent } from '../lib/playgroundSchema';
-import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, gid } from '../lib/playgroundSchema';
+import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';

@@ -1,6 +1,6 @@
 import React from 'react';
 import EditableText from '../EditableText';
-import { Github, Chrome, ArrowRight } from 'lucide-react';
+import { Github, Globe, ArrowRight } from 'lucide-react';
 import type { PaletteKey } from '../../../lib/playgroundSchema';
 
 export interface PreviewProps {
@@ -45,7 +45,7 @@ export function LoginFormPreview({ props, onUpdateProp }: PreviewProps) {
             <div className="space-y-2 mb-6">
               {providers.includes('Google') && (
                 <button className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                  <Chrome size={16} className="text-red-500" />
+                  <Globe size={16} className="text-blue-500" />
                   Continue with Google
                 </button>
               )}
