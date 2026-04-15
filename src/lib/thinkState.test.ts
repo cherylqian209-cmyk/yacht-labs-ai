@@ -1,65 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEmptyProductState, isExplicitThinkAction, mergeProductState, parseThinkResponse, toBuildReadySpec } from './thinkState';
+import { inferMissingSpecFields, isExplicitThinkAction, parseThinkJson, serializeBuildSpec, validateBuildSpec } from './thinkState';
 
-test('mergeProductState updates across turns and recalculates readiness', () => {
-  const start = createEmptyProductState('AI invoicing tool for freelancers');
-  const afterTurnOne = mergeProductState(start, {
-    targetUser: 'Freelancers with 5-20 clients',
-    problem: 'Invoice follow-up and late payment collection takes too much manual time',
-    solution: 'Automated reminders plus one-click payment links',
-    mvpFeatures: ['invoice creation', 'automated reminders'],
-  });
-
-  assert.equal(afterTurnOne.targetUser, 'Freelancers with 5-20 clients');
-  assert.ok((afterTurnOne.readinessScore || 0) > (start.readinessScore || 0));
-
-  const afterTurnTwo = mergeProductState(afterTurnOne, {
-    differentiation: 'Behavior-based reminder timing and tone optimization',
-    monetization: 'Subscription with usage tiers',
-    openQuestions: ['Will users trust automated tone controls?'],
-  });
-
-  assert.equal(afterTurnTwo.differentiation, 'Behavior-based reminder timing and tone optimization');
-  assert.ok((afterTurnTwo.readinessScore || 0) >= 40);
+test('inferMissingSpecFields returns deterministic BuildSpec defaults', () => {
+  const spec = inferMissingSpecFields({ appName: 'RoutePilot', appCategory: 'crm' }, 'CRM for field sales teams');
+  assert.equal(spec.appName, 'RoutePilot');
+  assert.equal(spec.appCategory, 'crm');
+  assert.equal(spec.summary, 'CRM for field sales teams');
+  assert.equal(spec.informationArchitecture.routes.length > 0, true);
 });
 
-test('parseThinkResponse extracts assistant message, state patch, and directions', () => {
-  const raw = `\`\`\`json
+test('validateBuildSpec enforces required workflow and state fields', () => {
+  const invalid = validateBuildSpec({ appName: 'Incomplete' });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.some((error) => error.includes('workflows')));
+
+  const valid = validateBuildSpec(inferMissingSpecFields({
+    appName: 'Ops Hub',
+    appCategory: 'internal_tool',
+    workflows: [{
+      name: 'Close task',
+      trigger: 'User clicks close',
+      steps: ['Open task', 'Set status to done'],
+      successState: 'Task closed',
+      errorState: 'Save failed',
+    }],
+    features: [{ name: 'Task board', priority: 'must', acceptanceCriteria: ['Board renders seeded tasks'] }],
+    seedDataPlan: ['Seed 12 tasks with owners and SLA timestamps'],
+    emptyStates: ['No tasks yet'],
+    loadingStates: ['Loading tasks'],
+    errorStates: ['Task load failed'],
+  }));
+  assert.equal(valid.valid, true);
+});
+
+test('parseThinkJson extracts partial BuildSpec payload', () => {
+  const parsed = parseThinkJson(`\`\`\`json
 {
-  "assistantMessage": "Great angle. Let's tighten ICP and pricing assumptions.",
-  "statePatch": {
-    "targetUser": "Seed-stage SaaS founders",
-    "problem": "No reliable attribution for onboarding drop-off"
+  "assistantMessage": "Great direction.",
+  "buildSpec": {
+    "appCategory": "ai_workspace",
+    "targetUser": "Growth operators"
   },
-  "suggestedDirections": ["Sharpen activation metric", "Pressure-test pricing"]
+  "suggestedDirections": ["Define data entities"]
 }
-\`\`\``;
+\`\`\``);
 
-  const parsed = parseThinkResponse(raw);
-  assert.equal(parsed.statePatch.targetUser, 'Seed-stage SaaS founders');
-  assert.equal(parsed.suggestedDirections.length, 2);
-  assert.match(parsed.assistantMessage, /tighten ICP/i);
+  assert.equal(parsed.specPatch.appCategory, 'ai_workspace');
+  assert.equal(parsed.specPatch.targetUser, 'Growth operators');
+  assert.equal(parsed.suggestedDirections.length, 1);
 });
 
-test('toBuildReadySpec produces structured build handoff prompt', () => {
-  const spec = toBuildReadySpec({
-    rawIdea: 'Scheduling app for field teams',
-    title: 'RoutePilot',
-    targetUser: 'Field service managers',
-    problem: 'Manual route planning wastes time and fuel',
-    solution: 'Auto-optimized routes with live reassignment',
-    differentiation: 'Weather + SLA-aware optimization',
-    mvpFeatures: ['dispatch board', 'route optimizer', 'driver mobile check-in'],
-    monetization: '$99/location/month',
-    positioning: 'Operational command center with clean dashboard UX',
-    risks: ['Driver adoption may lag without offline mode'],
-  });
-
-  assert.match(spec, /Build a production-ready web app/);
-  assert.match(spec, /Target user: Field service managers/);
-  assert.match(spec, /MVP features:\n  - dispatch board/);
-  assert.doesNotMatch(spec, /raw chat transcript/i);
+test('serializeBuildSpec returns machine-readable JSON', () => {
+  const spec = inferMissingSpecFields({ appName: 'Atlas', appCategory: 'saas_dashboard' });
+  const serialized = serializeBuildSpec(spec);
+  assert.match(serialized, /"appCategory": "saas_dashboard"/);
 });
 
 test('launch package/build transitions require explicit user action', () => {

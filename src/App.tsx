@@ -10,43 +10,46 @@ import {
 } from 'react-router-dom';
 import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, getRedirectResult } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import LandingPage from './pages/LandingPage';
-import Studio from './pages/Studio';
-import Success from './pages/Success';
-import Inference from './pages/Inference';
-import Synthesis from './pages/Synthesis';
-import Kinetics from './pages/Kinetics';
-import Acoustics from './pages/Acoustics';
-import Automation from './pages/Automation';
-import Onboarding from './pages/Onboarding';
-import OutreachTracker from './pages/OutreachTracker';
-import Settings from './pages/Settings';
-import PublicView from './pages/PublicView';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import Gallery from './pages/Gallery';
-import Marketplace from './pages/Marketplace';
-import Blog from './pages/Blog';
-import BlogPost from './pages/BlogPost';
-import { Documentation } from './pages/Documentation';
+import LandingPage from './views/LandingPage';
+import Playground from './views/Playground';
+import Studio from './views/Studio';
+import Success from './views/Success';
+import Inference from './views/Inference';
+import Synthesis from './views/Synthesis';
+import Kinetics from './views/Kinetics';
+import Acoustics from './views/Acoustics';
+import Automation from './views/Automation';
+import Onboarding from './views/Onboarding';
+import OutreachTracker from './views/OutreachTracker';
+import Settings from './views/Settings';
+import ImportUpgrade from './views/Import';
+import PublicView from './views/PublicView';
+import Terms from './views/Terms';
+import Privacy from './views/Privacy';
+import Gallery from './views/Gallery';
+import Marketplace from './views/Marketplace';
+import Blog from './views/Blog';
+import BlogPost from './views/BlogPost';
+import { Documentation } from './views/Documentation';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
 import FeedbackButton from './components/FeedbackButton';
 import SentimentSurvey from './components/SentimentSurvey';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
-import { 
-  LayoutDashboard, 
-  Sparkles, 
-  Layers, 
-  Zap, 
-  Waves, 
-  Repeat, 
+import {
+  LayoutDashboard,
+  Sparkles,
+  Layers,
+  Zap,
+  Waves,
+  Repeat,
   LogOut,
   Menu,
   X,
   Settings as SettingsIcon,
-  Store
+  Store,
+  ArrowDownToLine,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -56,11 +59,13 @@ const Sidebar = ({ user }: { user: any }) => {
 
   const navItems = [
     { name: 'Dashboard', path: '/studio', icon: LayoutDashboard },
+    { name: 'Playground', path: '/playground', icon: Layers },
     { name: 'Think', path: '/studio/think', icon: Sparkles },
     { name: 'Build', path: '/studio/build', icon: Layers },
     { name: 'Ship', path: '/studio/ship', icon: Zap },
     { name: 'Listen', path: '/studio/listen', icon: Waves },
     { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
+    { name: 'Import', path: '/studio/import', icon: ArrowDownToLine },
     { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
     { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
@@ -329,6 +334,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
+        <Route path="/playground" element={<Playground />} />
         <Route 
           path="/studio/*" 
           element={
@@ -347,6 +353,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                       <Route path="listen" element={<Acoustics profile={profile} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
                       <Route path="repeat" element={<Automation profile={profile} />} />
+                      <Route path="import" element={<ImportUpgrade profile={profile} />} />
                       <Route path="marketplace" element={<Marketplace profile={profile} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>

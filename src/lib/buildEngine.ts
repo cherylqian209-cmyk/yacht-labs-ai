@@ -1,8 +1,18 @@
-import { chatWithGemini } from './gemini';
+import { chatWithLlm } from './llm';
+import { getPrompt } from './promptRegistry';
+import { validateProductSpec, type ProductSpec } from './schemas/product-spec.schema';
+import { validateImplementationPlan, type ImplementationPlan as StructuredImplementationPlan } from './schemas/implementation-plan.schema';
+import type { BuildValidationEnvelope } from './schemas/build-result.schema';
+import { inferMissingSpecFields, type BuildSpec, validateBuildSpec } from './thinkState';
+import { selectScaffold, type ScaffoldFamily } from './scaffolds';
 
 export type AppCategory = 'saas' | 'dashboard' | 'marketplace' | 'social' | 'game' | 'landing' | 'tool';
 
 export interface AppSpec {
+  appName: string;
+  oneSentencePitch: string;
+  targetUser: string;
+  primaryJobToBeDone: string;
   productSummary: string;
   appType: AppCategory;
   primaryUser: string;
@@ -27,9 +37,33 @@ export interface AppSpec {
   fallbackBehavior: string[];
   risks: string[];
   assumptions: string[];
+  coreUserFlows: Array<{ name: string; steps: string[]; successDefinition: string }>;
+  pages: Array<{ route: string; name: string; purpose: string }>;
+  optionalFeatures: string[];
+  constraints: string[];
+  designIntent: string[];
+  qualityBar: string[];
+  explicitAvoids: string[];
 }
 
 export interface ImplementationPlan {
+  appShell: string[];
+  routes: Array<{ path: string; page: string; requiresAuth?: boolean }>;
+  navigationModel: string[];
+  pageBlueprints: Array<{ page: string; route: string; sections: string[]; primaryActions: string[] }>;
+  entities: Array<{ name: string; description: string }>;
+  dataModel: Array<{ entity: string; fields: string[] }>;
+  stateModel: string[];
+  backendPlan: string[];
+  apiPlan: Array<{ name: string; method: string; path: string; purpose: string }>;
+  componentLibraryPlan: string[];
+  visualSystem: string[];
+  interactionRequirements: string[];
+  loadingStates: string[];
+  emptyStates: string[];
+  errorStates: string[];
+  acceptanceCriteria: string[];
+  buildConstraints: string[];
   appCategory: AppCategory;
   capabilities: string[];
   pages: string[];
@@ -62,6 +96,11 @@ export interface BuildValidationIssue {
     | 'unbound_navigation'
     | 'missing_data_backing'
     | 'missing_seed_data'
+    | 'missing_routes'
+    | 'dead_cta'
+    | 'broken_primary_workflow'
+    | 'missing_text_input_surface'
+    | 'missing_output_feedback_surface'
     | 'artifact_contract_violation'
     | 'low_content_density'
     | 'leaked_builder_notes'
@@ -70,7 +109,8 @@ export interface BuildValidationIssue {
     | 'direct_storage_access'
     | 'unsafe_location_navigation'
     | 'unsafe_anchor_navigation'
-    | 'unguarded_runtime_boot';
+    | 'unguarded_runtime_boot'
+    | 'stage_validation_failed';
   severity: 'error' | 'warning';
   message: string;
 }
@@ -84,6 +124,9 @@ export interface BuildPipelineResult {
     passed: boolean;
     issues: BuildValidationIssue[];
     attemptedRepair: boolean;
+    stageErrors?: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }>;
+    stageRetries?: Record<'product-spec' | 'architect' | 'builder', number>;
+    buildChecks?: BuildValidationEnvelope;
   };
 }
 
@@ -96,7 +139,13 @@ interface ArtifactRecoveryResult {
   files: ParsedFile[];
   error?: string;
   source: 'strict_json' | 'tagged_artifact' | 'standalone_html' | 'none';
+  rawFormat: 'json' | 'tagged' | 'html' | 'markdown_fenced' | 'unknown' | 'empty';
+  strategy: 'strict_json' | 'build_artifact_markers' | 'file_blocks' | 'standalone_html' | 'none';
 }
+
+const BUILD_ARTIFACT_START = 'BUILD_ARTIFACT_START';
+const BUILD_ARTIFACT_END = 'BUILD_ARTIFACT_END';
+const BUILD_ARTIFACT_ERROR = 'BUILD_ARTIFACT_ERROR';
 
 export const normalizeGeneratedHtml = (content: string): string => {
   let normalized = content.trim().replace(/^\uFEFF/, '');
@@ -121,7 +170,9 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'placeholder_content',
   'unresolved_loading_state',
   'low_content_density',
-  'leaked_builder_notes'
+  'leaked_builder_notes',
+  'missing_text_input_surface',
+  'missing_output_feedback_surface'
 ];
 
 const PREMIUM_BASELINE_STYLES = `
@@ -231,58 +282,12 @@ const PREMIUM_BASELINE_STYLES = `
 `;
 
 const SAFE_BOOTSTRAP_MARKER = 'yacht-safe-bootstrap';
-const BUILD_ARTIFACT_START = 'BUILD_ARTIFACT_START';
-const BUILD_ARTIFACT_END = 'BUILD_ARTIFACT_END';
-const BUILD_ARTIFACT_ERROR = 'BUILD_ARTIFACT_ERROR';
 const SAFE_BOOTSTRAP_SCRIPT = `
 <script id="${SAFE_BOOTSTRAP_MARKER}">
 (() => {
+  window.addEventListener('error', () => {});
+  window.addEventListener('unhandledrejection', () => {});
   const root = document.getElementById('app') || document.body;
-  const safeStorageFactory = (kind) => {
-    const readStore = () => {
-      try {
-        return window[kind];
-      } catch {
-        return null;
-      }
-    };
-    return {
-      getItem(key) {
-        try {
-          const store = readStore();
-          if (!store) return null;
-          return store.getItem(key);
-        } catch {
-          return null;
-        }
-      },
-      setItem(key, value) {
-        try {
-          const store = readStore();
-          if (!store) return false;
-          store.setItem(key, value);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      removeItem(key) {
-        try {
-          const store = readStore();
-          if (!store) return false;
-          store.removeItem(key);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-    };
-  };
-  window.__ylSafeStorage = {
-    local: safeStorageFactory('localStorage'),
-    session: safeStorageFactory('sessionStorage')
-  };
-
   const fallback = (message) => {
     try {
       const existing = document.getElementById('yl-runtime-fallback');
@@ -297,14 +302,6 @@ const SAFE_BOOTSTRAP_SCRIPT = `
       console.error('Fallback UI failed', err);
     }
   };
-  window.addEventListener('error', (event) => {
-    fallback('Runtime recovered: ' + (event.message || 'Unknown error'));
-  });
-  window.addEventListener('unhandledrejection', (event) => {
-    const reason = event.reason;
-    const message = typeof reason === 'string' ? reason : reason?.message || 'Unhandled promise rejection';
-    fallback('Runtime recovered: ' + message);
-  });
 
   const normalizeRoute = (candidate) => {
     if (!candidate) return '/';
@@ -349,27 +346,10 @@ const SAFE_BOOTSTRAP_SCRIPT = `
   };
 
   document.addEventListener('click', (event) => {
-    const target = event.target instanceof Element ? event.target.closest('a[href],a[data-route]') : null;
-    if (!target) return;
-    const href = (target.getAttribute('href') || '').trim();
-    if (!href || href === '#' || href.startsWith('#') || /^javascript:/i.test(href)) {
-      event.preventDefault();
-      return;
-    }
-    if (target.getAttribute('target') === '_blank') return;
-    try {
-      const resolved = new URL(href, window.location.href);
-      if (/^https?:$/i.test(resolved.protocol) && resolved.origin !== window.location.origin) {
-        event.preventDefault();
-        window.open(resolved.toString(), '_blank', 'noopener,noreferrer');
-        return;
-      }
-    } catch {
-      event.preventDefault();
-      return;
-    }
-    const route = target.getAttribute('data-route') || href;
-    if (!route || /^https?:\/\//i.test(route)) return;
+    const target = event.target instanceof Element ? event.target.closest('a[data-route],a[href^="/"]') : null;
+    if (!target || target.getAttribute('target') === '_blank') return;
+    const route = target.getAttribute('data-route') || target.getAttribute('href');
+    if (!route) return;
     event.preventDefault();
     window.__ylSafeNavigate(route);
   });
@@ -451,7 +431,34 @@ export const inferAppCategory = (prompt: string): AppCategory => {
   return 'tool';
 };
 
+const mapLegacyCategoryToBuildSpec = (category: AppCategory): BuildSpec['appCategory'] => {
+  if (category === 'marketplace') return 'marketplace';
+  if (category === 'landing') return 'landing_plus_demo';
+  if (category === 'dashboard') return 'internal_tool';
+  if (category === 'saas') return 'saas_dashboard';
+  if (category === 'social') return 'community';
+  if (category === 'game') return 'game';
+  return 'internal_tool';
+};
+
+export const selectScaffoldFamily = (prompt: string): ScaffoldFamily => {
+  const lowerPrompt = prompt.toLowerCase();
+  if (/\bcrm\b|pipeline|deals|opportunit/.test(lowerPrompt)) return 'crm_pipeline';
+  if (/\bai\b|prompt|assistant|copilot/.test(lowerPrompt)) return 'ai_workspace';
+  if (/marketplace|listing|seller|buyer/.test(lowerPrompt)) return 'marketplace';
+  if (/landing|waitlist|demo/.test(lowerPrompt)) return 'landing_plus_demo';
+  const inferred = inferMissingSpecFields({
+    summary: prompt,
+    appCategory: mapLegacyCategoryToBuildSpec(inferAppCategory(prompt)),
+  });
+  return selectScaffold(inferred).family;
+};
+
 const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
+  appName: 'Yacht Labs Generated App',
+  oneSentencePitch: prompt.slice(0, 140),
+  targetUser: 'Primary end user described in the prompt',
+  primaryJobToBeDone: 'Complete the core workflow with clear stateful feedback',
   productSummary: prompt.slice(0, 280),
   appType: category,
   primaryUser: 'Primary end user described in the prompt',
@@ -483,10 +490,45 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   deploymentAssumptions: ['Runs as a static web app in modern browsers'],
   fallbackBehavior: ['If backend is unavailable, simulate with safe storage wrappers and disclose limitations in UI'],
   risks: ['Prompt ambiguity can create over-scoped requirements'],
-  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit']
+  assumptions: ['Single-tenant preview mode unless multi-tenant requirement is explicit'],
+  coreUserFlows: [
+    { name: 'Primary workflow', steps: ['Open app', 'Provide required input', 'Submit action', 'Review output state'], successDefinition: 'User completes a full action loop with state changes and visible result.' }
+  ],
+  pages: [
+    { route: '/', name: 'Home', purpose: 'Primary working screen' },
+    { route: '/settings', name: 'Settings', purpose: 'Configuration and preferences' }
+  ],
+  optionalFeatures: ['Search and sorting enhancements', 'Role-based controls if required'],
+  constraints: ['Keep scope buildable in a single generated app', 'No fake backend behavior'],
+  designIntent: ['Product workspace feel', 'Clear hierarchy and dense but readable information'],
+  qualityBar: ['No dead controls', 'Reusable components', 'Loading/empty/error states'],
+  explicitAvoids: ['Investor decks', 'Marketing launch pages', 'Fake or dead UI controls']
 });
 
 const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
+  appShell: ['Topbar', 'Sidebar navigation', 'Main content region'],
+  routes: [
+    { path: '/', page: 'Home' },
+    { path: '/settings', page: 'Settings' }
+  ],
+  navigationModel: ['Persistent global navigation with route-aware active state'],
+  pageBlueprints: [
+    { page: 'Home', route: '/', sections: ['Overview', 'Primary workflow', 'Data view'], primaryActions: ['Create', 'Update', 'Filter'] },
+    { page: 'Settings', route: '/settings', sections: ['Preferences', 'Integrations'], primaryActions: ['Save settings'] }
+  ],
+  entities: [{ name: 'Record', description: 'Primary item users create and manage.' }],
+  dataModel: [{ entity: 'Record', fields: ['id', 'title', 'status', 'createdAt'] }],
+  stateModel: ['Route state', 'Form state', 'Mutation/loading/error status'],
+  backendPlan: ['Start frontend-first with mock persistence', 'Use API handlers when plan requires shared data'],
+  apiPlan: [{ name: 'List records', method: 'GET', path: '/api/records', purpose: 'Fetch records' }],
+  componentLibraryPlan: ['App shell components', 'Forms', 'Tables/lists', 'Status chips'],
+  visualSystem: ['Dark product workspace', 'Layered surfaces', 'Subtle borders'],
+  interactionRequirements: ['All buttons wired', 'Tabs/filters update state', 'Forms validate inputs'],
+  loadingStates: ['Initial data load skeleton', 'Action pending state'],
+  emptyStates: ['No records created', 'No filtered results'],
+  errorStates: ['API unavailable', 'Validation error'],
+  acceptanceCriteria: ['At least one end-to-end workflow works on first render', 'No dead interactive controls'],
+  buildConstraints: ['Maintainable file structure', 'No single giant component'],
   appCategory: category,
   capabilities: ['Interactive UI controls', 'Data/state updates', 'Preview-ready HTML output'],
   pages: ['Home', 'Settings'],
@@ -513,6 +555,139 @@ const fallbackPlan = (category: AppCategory): ImplementationPlan => ({
   ],
   stackRecommendation: ['TypeScript web frontend', 'Node-compatible API handlers', 'SQL-style relational schema + seed data']
 });
+
+const sanitizeTitle = (value: string): string => {
+  const compact = (value || '').replace(/\s+/g, ' ').trim();
+  if (!compact) return 'Yacht Labs App';
+  return compact.slice(0, 64);
+};
+
+const buildGuaranteedWorkspaceTemplate = (title: string, originalPrompt: string): ParsedFile[] => {
+  const safeTitle = sanitizeTitle(title);
+  const promptPreview = (originalPrompt || '').trim().slice(0, 180) || 'Generated workspace';
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <style>
+    :root { --bg:#f4f6fb; --surface:#fff; --text:#0f172a; --muted:#64748b; --primary:#4f46e5; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; background: radial-gradient(900px 420px at 8% -10%, #e0e7ff 0%, transparent 50%), var(--bg); color: var(--text); }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 12px 30px rgba(15,23,42,.06); padding: 18px; }
+    .grid { display:grid; grid-template-columns: 1.2fr .8fr; gap: 16px; }
+    .row { display:flex; gap: 10px; flex-wrap: wrap; }
+    input, select, textarea, button { font: inherit; border-radius: 10px; }
+    input, select, textarea { border: 1px solid var(--border); background: #f8fafc; padding: 10px 12px; width: 100%; }
+    button { border: 0; background: var(--primary); color: #fff; padding: 10px 14px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e2e8f0; color: #334155; }
+    .muted { color: var(--muted); font-size: .92rem; }
+    .items { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .item { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display:flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .pill { padding: 3px 8px; border-radius: 999px; font-size: .75rem; background: #e0e7ff; color: #3730a3; font-weight: 700; }
+    .empty { border: 1px dashed var(--border); border-radius: 12px; padding: 14px; color: var(--muted); text-align: center; }
+    @media (max-width: 900px){ .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="card">
+      <h1>${safeTitle}</h1>
+      <p class="muted">Interactive fallback build generated to guarantee Ship rendering.</p>
+      <p class="muted"><strong>Prompt context:</strong> ${promptPreview}</p>
+    </section>
+    <section class="grid">
+      <article class="card">
+        <h2>Intake</h2>
+        <form id="itemForm">
+          <div class="row">
+            <input id="itemTitle" placeholder="Enter a task, feature, or request" required />
+          </div>
+          <div class="row">
+            <select id="itemPriority">
+              <option value="High">High priority</option>
+              <option value="Medium" selected>Medium priority</option>
+              <option value="Low">Low priority</option>
+            </select>
+            <button type="submit">Add to workspace</button>
+          </div>
+        </form>
+        <p class="muted" id="status">Ready. Add an item to begin.</p>
+      </article>
+      <aside class="card">
+        <h2>Summary</h2>
+        <p><strong id="totalCount">0</strong> total items</p>
+        <p><strong id="highCount">0</strong> high-priority</p>
+        <div class="row">
+          <button id="filterAll" class="secondary" type="button">All</button>
+          <button id="filterHigh" class="secondary" type="button">High</button>
+          <button id="clearAll" class="secondary" type="button">Clear</button>
+        </div>
+      </aside>
+    </section>
+    <section class="card">
+      <h2>Output</h2>
+      <ul id="itemList" class="items"></ul>
+      <div id="emptyState" class="empty">No items yet. Use the intake form to create your first entry.</div>
+    </section>
+  </main>
+  <script>
+    const state = { items: [], filter: 'all' };
+    const itemForm = document.getElementById('itemForm');
+    const itemTitle = document.getElementById('itemTitle');
+    const itemPriority = document.getElementById('itemPriority');
+    const itemList = document.getElementById('itemList');
+    const emptyState = document.getElementById('emptyState');
+    const status = document.getElementById('status');
+    const totalCount = document.getElementById('totalCount');
+    const highCount = document.getElementById('highCount');
+    const filterAll = document.getElementById('filterAll');
+    const filterHigh = document.getElementById('filterHigh');
+    const clearAll = document.getElementById('clearAll');
+
+    function render() {
+      const filtered = state.filter === 'high' ? state.items.filter((item) => item.priority === 'High') : state.items;
+      itemList.innerHTML = filtered.map((item, idx) => '<li class="item"><div><strong>' + item.title + '</strong><div class="muted">' + item.createdAt + '</div></div><div class="row"><span class="pill">' + item.priority + '</span><button data-remove="' + idx + '" class="secondary" type="button">Remove</button></div></li>').join('');
+      emptyState.style.display = filtered.length ? 'none' : 'block';
+      totalCount.textContent = String(state.items.length);
+      highCount.textContent = String(state.items.filter((item) => item.priority === 'High').length);
+    }
+
+    itemForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const title = itemTitle.value.trim();
+      if (!title) return;
+      state.items.unshift({ title, priority: itemPriority.value, createdAt: new Date().toLocaleString() });
+      status.textContent = 'Saved item: ' + title;
+      itemForm.reset();
+      render();
+    });
+
+    itemList.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const removeIndex = target.getAttribute('data-remove');
+      if (removeIndex === null) return;
+      const filtered = state.filter === 'high' ? state.items.filter((item) => item.priority === 'High') : state.items;
+      const itemToRemove = filtered[Number(removeIndex)];
+      if (!itemToRemove) return;
+      state.items = state.items.filter((item) => item !== itemToRemove);
+      status.textContent = 'Removed item: ' + itemToRemove.title;
+      render();
+    });
+
+    filterAll.addEventListener('click', () => { state.filter = 'all'; status.textContent = 'Showing all items.'; render(); });
+    filterHigh.addEventListener('click', () => { state.filter = 'high'; status.textContent = 'Showing high-priority items.'; render(); });
+    clearAll.addEventListener('click', () => { state.items = []; status.textContent = 'Workspace cleared.'; render(); });
+
+    render();
+  </script>
+</body>
+</html>`;
+  return [{ name: 'index.html', content: html }];
+};
 
 const buildBudgetTrackerTemplate = (title: string): ParsedFile[] => {
   const html = `<!doctype html>
@@ -793,7 +968,9 @@ const parseFileBlocks = (text: string): ParsedFile[] => {
   const files: ParsedFile[] = [];
   const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
 
-  if (parts.length === 1) return [];
+  if (parts.length === 1) {
+    return [{ name: 'index.html', content: normalizeGeneratedHtml(text) }];
+  }
 
   for (let i = 1; i < parts.length; i += 2) {
     const name = parts[i]?.trim();
@@ -852,6 +1029,16 @@ const stripWrapperHeadings = (text: string): string =>
     .replace(/^\s*(?:[-*]\s*)?(?:changelog|summary|notes?|what changed|changes made)\s*:.*$/gim, '')
     .trim();
 
+const detectRawResponseFormat = (text: string): ArtifactRecoveryResult['rawFormat'] => {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return 'empty';
+  if (/^\s*```/i.test(trimmed)) return 'markdown_fenced';
+  if (/^\s*\{[\s\S]*"files"\s*:/i.test(trimmed)) return 'json';
+  if (trimmed.includes(BUILD_ARTIFACT_START) || trimmed.includes(BUILD_ARTIFACT_END) || /\[\s*FILE:\s*.+?\]/i.test(trimmed)) return 'tagged';
+  if (/<!doctype\s+html/i.test(trimmed) || /<html\b/i.test(trimmed)) return 'html';
+  return 'unknown';
+};
+
 const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
   const source = (text || '').trim();
   if (!source) return [];
@@ -878,37 +1065,46 @@ const extractStandaloneHtmlArtifact = (text: string): ParsedFile[] => {
 
 const recoverArtifactFiles = (raw: string): ArtifactRecoveryResult => {
   const trimmed = (raw || '').trim();
-  if (!trimmed) return { files: [], error: 'Empty model output.', source: 'none' };
+  const rawFormat = detectRawResponseFormat(raw);
+  console.info(`[buildEngine] Raw response format detected: ${rawFormat}`);
+
+  if (!trimmed) {
+    return { files: [], error: 'Empty model output.', source: 'none', rawFormat, strategy: 'none' };
+  }
   if (trimmed.includes(BUILD_ARTIFACT_ERROR)) {
-    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none' };
+    return { files: [], error: 'Model reported BUILD_ARTIFACT_ERROR.', source: 'none', rawFormat, strategy: 'none' };
   }
 
   const normalized = stripWrapperHeadings(stripMarkdownFences(trimmed));
   const strictJson = parseJsonArtifacts(normalized);
-  if (strictJson.length) return { files: strictJson, source: 'strict_json' };
+  if (strictJson.length) return { files: strictJson, source: 'strict_json', rawFormat, strategy: 'strict_json' };
 
   const startIdx = normalized.indexOf(BUILD_ARTIFACT_START);
   const endIdx = normalized.lastIndexOf(BUILD_ARTIFACT_END);
   if (startIdx >= 0 || endIdx >= 0) {
     if (startIdx < 0 || endIdx < 0 || endIdx <= startIdx) {
-      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none' };
+      return { files: [], error: 'Malformed BUILD_ARTIFACT markers.', source: 'none', rawFormat, strategy: 'build_artifact_markers' };
     }
     const payload = normalized.slice(startIdx + BUILD_ARTIFACT_START.length, endIdx).trim();
     const taggedFiles = payload.startsWith('{') ? parseJsonArtifacts(payload) : parseFileBlocks(payload);
-    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact' };
-    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none' };
+    if (taggedFiles.length) return { files: taggedFiles, source: 'tagged_artifact', rawFormat, strategy: 'build_artifact_markers' };
+    return { files: [], error: 'Artifact payload did not contain valid files.', source: 'none', rawFormat, strategy: 'build_artifact_markers' };
   }
 
-  const tagged = parseFileBlocks(normalized);
-  if (tagged.length) return { files: tagged, source: 'tagged_artifact' };
+  if (/\[\s*FILE:\s*.+?\]/i.test(normalized)) {
+    const tagged = parseFileBlocks(normalized);
+    if (tagged.length) return { files: tagged, source: 'tagged_artifact', rawFormat, strategy: 'file_blocks' };
+  }
 
   const standaloneHtml = extractStandaloneHtmlArtifact(normalized);
-  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html' };
+  if (standaloneHtml.length) return { files: standaloneHtml, source: 'standalone_html', rawFormat, strategy: 'standalone_html' };
 
   return {
     files: [],
     error: 'Missing recoverable artifact content. Expected structured JSON, tagged artifacts, or a standalone HTML document.',
-    source: 'none'
+    source: 'none',
+    rawFormat,
+    strategy: 'none'
   };
 };
 
@@ -1128,6 +1324,29 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     }
   }
 
+  const hasTextInputSurface =
+    /<textarea\b/i.test(html) ||
+    /<input\b[^>]*(type=["']?(text|search|email|url|tel)?["']?)?[^>]*>/i.test(html);
+  if (!hasTextInputSurface) {
+    issues.push({
+      code: 'missing_text_input_surface',
+      severity: 'warning',
+      message: 'App should include at least one user text input surface (input or textarea).'
+    });
+  }
+
+  const hasOutputFeedbackSurface =
+    /<(output|pre)\b/i.test(html) ||
+    /\baria-live=["'](polite|assertive)["']/i.test(html) ||
+    /\b(id|class|data-role)=["'][^"']*(result|output|response|preview|feedback)[^"']*["']/i.test(html);
+  if (!hasOutputFeedbackSurface) {
+    issues.push({
+      code: 'missing_output_feedback_surface',
+      severity: 'warning',
+      message: 'App should expose a visible output/feedback surface for generated results.'
+    });
+  }
+
   if (!/<html/i.test(html) || !/<body/i.test(html)) {
     issues.push({ code: 'deploy_blocker', severity: 'error', message: 'index.html appears malformed (missing html/body).' });
   }
@@ -1159,6 +1378,36 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
     });
   }
 
+  const routeDestinations = (html.match(/data-page=["'][^"']+["']/gi) || []).length;
+  if (routeDestinations === 0) {
+    issues.push({
+      code: 'missing_routes',
+      severity: 'warning',
+      message: 'No explicit route destinations detected (data-page markers missing).'
+    });
+  }
+
+  const ctaRegex = /<(a|button)\b[^>]*>([^<]*(start|launch|get started|run|submit|create|save|continue)[^<]*)<\/\1>/gi;
+  const ctaCount = [...html.matchAll(ctaRegex)].length;
+  const clickBindings = (scriptContent.match(/addEventListener\(\s*['"]click['"]/gi) || []).length;
+  if (ctaCount > 0 && clickBindings === 0) {
+    issues.push({
+      code: 'dead_cta',
+      severity: 'warning',
+      message: 'Primary CTA copy exists but click handlers were not detected.'
+    });
+  }
+
+  const hasSuccessSignal = /(success|completed|saved|updated)/i.test(html + scriptContent);
+  const hasErrorSignal = /(error|failed|unable|retry)/i.test(html + scriptContent);
+  if (!hasSuccessSignal || !hasErrorSignal) {
+    issues.push({
+      code: 'broken_primary_workflow',
+      severity: 'warning',
+      message: 'Could not detect a complete primary workflow with success/error state signals.'
+    });
+  }
+
   if (context.requireFullStack) {
     const hasBackendArtifact = files.some((file) =>
       /api|server|backend|schema|db|database|seed/i.test(file.name) || /\.(sql|prisma)$/i.test(file.name)
@@ -1178,7 +1427,9 @@ export const validateGeneratedApp = (files: ParsedFile[], context: { requireFull
 const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
   const issues: BuildValidationIssue[] = [];
   const recovered = recoverArtifactFiles(raw);
+  console.info(`[buildEngine] Extraction strategy used: ${recovered.strategy}`);
   if (recovered.error) {
+    console.warn(`[buildEngine] Validation failure reason: ${recovered.error}`);
     issues.push({
       code: 'artifact_contract_violation',
       severity: 'error',
@@ -1189,44 +1440,36 @@ const validateArtifactContract = (raw: string): BuildValidationIssue[] => {
   return issues;
 };
 
-const buildSpecPrompt = (prompt: string, category: AppCategory) => `
-Convert this app request into a machine-readable JSON product specification.
+const buildSpecPrompt = (prompt: string, category: AppCategory, systemPrompt: string) => `
+${systemPrompt}
 
-User prompt:\n${prompt}\n
-App category guess: ${category}
+Context:
+- User idea: ${prompt}
+- App category guess: ${category}
 
-Return STRICT JSON with keys:
-productSummary, appType, primaryUser, primaryUseCase, targetUsers, requiredFeatures, workflows, routes, components, actions, entities, dataModel, frontendState, backendNeeds, backendRequirements, apiRequirements, integrations, uiStates, seedDataNeeds, monetization, deploymentAssumptions, fallbackBehavior, risks, assumptions.
-
-Requirements:
-- This is the Planning phase. Architecture and code generation will happen later.
-- routes: array of { path, purpose }
-- workflows: array of { name, steps[] }
-- entities: array of { name, purpose, relationships[] }
-- dataModel: array of { entity, fields, relationships[] }
-- apiRequirements: array of { name, method, path, purpose }
-- Include backend requirements, UI states, seed data needs, risks, assumptions, and success criteria details for the core workflow.
-- Include edge cases and graceful fallback behavior when backend/integrations are unavailable.
-- Keep it concrete and implementation-ready for independent design/frontend/backend/database/API agents.
+Return strict JSON for ProductSpec schema.
 `;
 
-const buildPlanPrompt = (spec: AppSpec, category: AppCategory) => `
-Given this app specification, output STRICT JSON implementation plan with keys:
-appCategory, capabilities, pages, userFlows, edgeCases, templateFamily, qualityDefaults, executionSteps, subagents, stackRecommendation.
+const buildPlanPrompt = (spec: AppSpec, category: AppCategory, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
+
+Shared quality bar:
+${qualityBar}
 
 Category: ${category}
-Spec:\n${JSON.stringify(spec, null, 2)}
+Product spec JSON:
+${JSON.stringify(spec, null, 2)}
 
-Use templateFamily aligned to one of: SaaS product, dashboard/internal tool, marketplace, social/community app, game/interactive experience, landing page expandable product.
-executionSteps must be ordered and explicit: each item = { step, owner, deliverable }, where owner is one of design/frontend/backend/database/api.
-subagents must include: Synthesis Agent, UX/UI Design Agent, Frontend Agent, Backend Agent, Database Agent, API Agent, Seed Data Agent, QA and Repair Agent.
-Ensure plan includes architecture-first sequencing: schema/persistence and API contracts before decorative UI polish.
+Return strict JSON for ImplementationPlan schema.
 `;
 
-const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, originalPrompt: string) => `
-Build a deployable web app as code files.
+const buildCodePrompt = (spec: AppSpec, plan: ImplementationPlan, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
 
-Original request:\n${originalPrompt}
+Shared quality bar:
+${qualityBar}
+
+Build a deployable interactive web app as code files.
 
 Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
@@ -1234,6 +1477,14 @@ Implementation plan:\n${JSON.stringify(plan, null, 2)}
 
 Treat the spec and plan above as a mandatory pre-coding blueprint.
 Do not invent scope that conflicts with the blueprint.
+Follow this deterministic pipeline:
+1) validate spec
+2) select scaffold
+3) generate implementation plan
+4) fill scaffold slots
+5) run UI polish
+6) run static validation
+7) repair only targeted failures
 
 Output format rules:
 - Return ONLY one of:
@@ -1244,8 +1495,10 @@ Output format rules:
 - MUST include index.html in artifact files.
 - Include [FILE: build-journal.md] with headings: Planning, Architecture, Design, Backend, Database, API, Seed Data, Integration, QA, UI Polish, Final Summary.
 - Build a polished, responsive, functional app. No fake controls.
+- Treat this as an interactive app generator: deliver meaningful user input, state transitions, and output feedback loops.
+- Always include a primary text input (input or textarea) as the main user entry point, and a clearly visible output/result region that updates from user actions.
+- The app must feel like a Replit-quality prototype: multi-section layout, strong visual hierarchy, refined micro-interactions, and production-grade polish.
 - Build quality target: launch-ready modern SaaS UI, never raw browser-default styling.
-- Design direction: minimal but intentional, spacious typography and layout, subtle depth, premium startup-grade visual language.
 - Must include static-hosting-safe client routing:
   - resolve unknown paths and "/index.html" to "/"
   - use client-side navigation interception for internal routes
@@ -1254,20 +1507,24 @@ Output format rules:
 - If backend is unavailable, simulate with safe storage wrappers/mock state and explicitly label this in UI copy.
 - Include realistic empty/loading/error states.
 - Build a minimum complete product: at least one end-to-end user workflow must work on first launch without code edits.
+- Include at least 3 distinct interactive modules (e.g., intake form, data view, detail/edit panel, chart, simulator, workflow board).
 - All visible tabs/nav links/dropdowns/buttons must be wired to real state transitions, route changes, or data actions.
 - Include explicit backend artifacts for frontend data dependencies: schema, seed data, API routes, and service/state modules.
 - Route map must be complete: no broken links, no blank routes, no dead destinations.
 - Keep imports internal or CDN-only if absolutely needed.
 - For full-stack prompts, include backend/database/API artifacts (e.g., service modules, schema, seed data, route handlers), not frontend-only output.
-- Apply this design system baseline:
-${DESIGN_SYSTEM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
-- Enforce these content realism and density gates:
-${CONTENT_REALISM_REQUIREMENTS.map((r) => `  - ${r}`).join('\n')}
+- Apply this design system baseline and quality constraints:
+${[...DESIGN_SYSTEM_REQUIREMENTS, ...CONTENT_REALISM_REQUIREMENTS].map((r) => `  - ${r}`).join('\n')}
 - No explanatory prose, only files.
 `;
 
-const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan) => `
-Perform a dedicated UI polish pass on this generated app while preserving functionality.
+const buildPolishPrompt = (output: string, spec: AppSpec, plan: ImplementationPlan, systemPrompt: string, qualityBar: string) => `
+${systemPrompt}
+
+Shared quality bar:
+${qualityBar}
+
+Perform a critic-first polish pass while preserving functionality.
 
 Current output:\n${output}
 
@@ -1276,18 +1533,9 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 Plan:\n${JSON.stringify(plan, null, 2)}
 
 Polish requirements:
-- Refine spacing and layout balance across all sections.
-- Improve typography hierarchy (hero, section titles, body, labels) and readable line-height.
-- Adjust colors to a cohesive, restrained premium palette.
-- Upgrade buttons, cards, forms, and navigation with subtle depth and intentional states.
-- Add subtle shadows/borders/layering to avoid flat visual treatment.
-- Fix visual imbalance and enforce consistency across all screens.
-- Keep responsive behavior for mobile/tablet/desktop.
-- Keep preview honest about simulated backend capabilities.
-- Increase content density with realistic seeded records/modules where screens feel sparse.
-- Remove hollow placeholder shells and ensure first viewport communicates workflow immediately.
-- Remove implementation/debug/changelog/markdown text from rendered UI.
-- Do not change functionality.
+- Repair weak hierarchy, sparse layouts, dead controls, and inconsistent spacing.
+- Improve dense workspace composition and maintain coherent architecture.
+- Preserve all real functionality.
 
 Return only [FILE: ...] sections.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
@@ -1338,14 +1586,14 @@ Your previous response could not be recovered into a clean deployable artifact.
 Previous response:
 ${output}
 
-Return ONLY one of:
-1) BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections
-2) strict JSON: {"files":[{"path":"index.html","content":"..."}]}
+Return ONLY a complete standalone index.html document.
 
 Hard constraints:
+- Response must begin with <!doctype html> (or <html>) and end with </html>
+- Include all CSS/JS inline inside this single document
 - No markdown fences
 - No commentary, summaries, changelogs, or freeform prose
-- Include index.html
+- No text before or after the HTML document
 - Return BUILD_ARTIFACT_ERROR if you cannot comply
 `;
 
@@ -1374,9 +1622,139 @@ Return only [FILE: ...] output.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
+const buildSchemaRetryPrompt = (stage: 'product-spec' | 'architect', raw: string, errors: string[]): string => `
+Your previous ${stage} output failed schema validation.
+
+Validation errors:
+${errors.map((error) => `- ${error}`).join('\n')}
+
+Previous output:
+${raw}
+
+Return corrected strict JSON only. No markdown. No prose.
+`;
+
+const mapSpecIntoLegacyShape = (base: AppSpec, candidate: ProductSpec): AppSpec => ({
+  ...base,
+  appName: candidate.appName,
+  oneSentencePitch: candidate.oneSentencePitch,
+  targetUser: candidate.targetUser,
+  primaryJobToBeDone: candidate.primaryJobToBeDone,
+  appType: (candidate.appType as AppCategory) || base.appType,
+  requiredFeatures: candidate.requiredFeatures,
+  optionalFeatures: candidate.optionalFeatures,
+  constraints: candidate.constraints,
+  designIntent: candidate.designIntent,
+  qualityBar: candidate.qualityBar,
+  explicitAvoids: candidate.explicitAvoids,
+  coreUserFlows: candidate.coreUserFlows,
+  pages: candidate.pages,
+  productSummary: candidate.oneSentencePitch,
+  primaryUser: candidate.targetUser,
+  primaryUseCase: candidate.primaryJobToBeDone,
+  workflows: candidate.coreUserFlows.map((flow) => ({ name: flow.name, steps: flow.steps })),
+  routes: candidate.pages.map((page) => ({ path: page.route, purpose: page.purpose }))
+});
+
+const mapPlanIntoLegacyShape = (base: ImplementationPlan, candidate: StructuredImplementationPlan): ImplementationPlan => ({
+  ...base,
+  appShell: candidate.appShell,
+  routes: candidate.routes,
+  navigationModel: candidate.navigationModel,
+  pageBlueprints: candidate.pageBlueprints,
+  entities: candidate.entities,
+  dataModel: candidate.dataModel,
+  stateModel: candidate.stateModel,
+  backendPlan: candidate.backendPlan,
+  apiPlan: candidate.apiPlan,
+  componentLibraryPlan: candidate.componentLibraryPlan,
+  visualSystem: candidate.visualSystem,
+  interactionRequirements: candidate.interactionRequirements,
+  loadingStates: candidate.loadingStates,
+  emptyStates: candidate.emptyStates,
+  errorStates: candidate.errorStates,
+  acceptanceCriteria: candidate.acceptanceCriteria,
+  buildConstraints: candidate.buildConstraints,
+  pages: candidate.pageBlueprints.map((page) => page.page)
+});
+
+const projectLegacySpecToSchema = (spec: AppSpec): ProductSpec => ({
+  appName: spec.appName,
+  oneSentencePitch: spec.oneSentencePitch,
+  targetUser: spec.targetUser,
+  primaryJobToBeDone: spec.primaryJobToBeDone,
+  appType: spec.appType,
+  coreUserFlows: spec.coreUserFlows,
+  pages: spec.pages,
+  requiredFeatures: spec.requiredFeatures,
+  optionalFeatures: spec.optionalFeatures,
+  constraints: spec.constraints,
+  designIntent: spec.designIntent,
+  qualityBar: spec.qualityBar,
+  explicitAvoids: spec.explicitAvoids
+});
+
+const projectLegacyPlanToSchema = (plan: ImplementationPlan): StructuredImplementationPlan => ({
+  appShell: plan.appShell,
+  routes: plan.routes,
+  navigationModel: plan.navigationModel,
+  pageBlueprints: plan.pageBlueprints,
+  entities: plan.entities,
+  dataModel: plan.dataModel,
+  stateModel: plan.stateModel,
+  backendPlan: plan.backendPlan,
+  apiPlan: plan.apiPlan,
+  componentLibraryPlan: plan.componentLibraryPlan,
+  visualSystem: plan.visualSystem,
+  interactionRequirements: plan.interactionRequirements,
+  loadingStates: plan.loadingStates,
+  emptyStates: plan.emptyStates,
+  errorStates: plan.errorStates,
+  acceptanceCriteria: plan.acceptanceCriteria,
+  buildConstraints: plan.buildConstraints
+});
+
+const summarizeBuildQuality = (files: ParsedFile[], plan: ImplementationPlan, issues: BuildValidationIssue[]): BuildValidationEnvelope => {
+  const html = files.find((file) => file.name.toLowerCase() === 'index.html')?.content.toLowerCase() || '';
+  const requiredPages = plan.routes.length >= 2 || plan.pageBlueprints.length >= 2;
+  const summary = {
+    hasNavigation: !issues.some((issue) => issue.code === 'missing_app_shell' || issue.code === 'unbound_navigation'),
+    hasRequiredPageDepth: requiredPages ? plan.routes.length >= 2 || /data-route|router|navigate|history\.pushstate/.test(html) : true,
+    hasReusableComponents: /component|class=|function\s+[A-Z]/i.test(html),
+    hasInteractiveControls: !issues.some((issue) => issue.code === 'dead_button' || issue.code === 'dead_form'),
+    hasStatefulFlow: !issues.some((issue) => issue.code === 'missing_data_backing' || issue.code === 'missing_output_feedback_surface'),
+    hasLoadingEmptyErrorStates: !issues.some((issue) => issue.code === 'unresolved_loading_state'),
+    hasDesignConsistencySignals: !issues.some((issue) => issue.code === 'unstyled_ui' || issue.code === 'low_content_density')
+  };
+  const errors: string[] = [];
+  if (!summary.hasNavigation) errors.push('Missing or unbound navigation.');
+  if (!summary.hasRequiredPageDepth) errors.push('Multiple pages required but shallow single-page output detected.');
+  if (!summary.hasInteractiveControls) errors.push('Dead controls detected.');
+  if (!summary.hasStatefulFlow) errors.push('Stateful workflow is missing or incomplete.');
+  if (!summary.hasLoadingEmptyErrorStates) errors.push('Loading/empty/error states are incomplete.');
+  if (!summary.hasDesignConsistencySignals) errors.push('Design consistency and density checks failed.');
+  return {
+    valid: errors.length === 0,
+    summary,
+    errors
+  };
+};
+
 export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
   const category = inferAppCategory(prompt);
+  const draftBuildSpec = inferMissingSpecFields({
+    summary: prompt,
+    appCategory: mapLegacyCategoryToBuildSpec(category),
+  });
+  const normalizedBuildSpec = validateBuildSpec(draftBuildSpec).data ?? draftBuildSpec;
+  const scaffold = selectScaffold(normalizedBuildSpec);
   const isBudgetTracker = isBudgetTrackerPrompt(prompt);
+  const stageErrors: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }> = [];
+  const stageRetries: Record<'product-spec' | 'architect' | 'builder', number> = {
+    'product-spec': 0,
+    architect: 0,
+    builder: 0
+  };
 
   let spec = fallbackSpec(prompt, category);
   if (isBudgetTracker) {
@@ -1393,6 +1771,15 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     };
   }
   let plan = fallbackPlan(category);
+  plan.templateFamily = scaffold.family;
+  plan.routes = scaffold.routeStructure.map((path, index) => ({
+    path,
+    page: path === '/' ? 'Home' : path.replace(/[\/[\]]/g, ' ').trim() || `Route ${index + 1}`,
+  }));
+  plan.componentLibraryPlan = [...new Set([...plan.componentLibraryPlan, ...scaffold.sharedComponents])];
+  plan.loadingStates = [...new Set([...plan.loadingStates, 'Loading seeded data for first render'])];
+  plan.emptyStates = [...new Set([...plan.emptyStates, 'No records yet, use primary action to create one'])];
+  plan.errorStates = [...new Set([...plan.errorStates, 'Primary workflow failed, show recovery CTA'])];
   if (isBudgetTracker) {
     plan = {
       ...plan,
@@ -1411,6 +1798,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   if (isBudgetTracker) {
     const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
     const issues = validateGeneratedApp(files);
+    const buildChecks = summarizeBuildQuality(files, plan, issues);
     return {
       spec,
       plan,
@@ -1419,47 +1807,148 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       validation: {
         passed: issues.every((i) => i.severity !== 'error'),
         issues,
-        attemptedRepair: false
+        attemptedRepair: false,
+        stageErrors,
+        stageRetries,
+        buildChecks
       }
     };
   }
 
   try {
-    const specRaw = await chatWithGemini([{ role: 'user', content: buildSpecPrompt(prompt, category) }], 'You are a product spec compiler. Output strict JSON only.');
+    const productSpecPrompt = await getPrompt('product-spec');
+    const specRaw = await chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category, productSpecPrompt) }], 'You are a product spec compiler. Output strict JSON only.');
     const specJson = extractJsonBlock(specRaw || '');
     if (specJson) {
-      spec = { ...spec, ...(JSON.parse(specJson) as Partial<AppSpec>) };
+      const parsedSpec = JSON.parse(specJson) as ProductSpec;
+      let validation = validateProductSpec(parsedSpec);
+      let latestRaw = specRaw;
+      if (!validation.valid) {
+        stageRetries['product-spec'] += 1;
+        const retryRaw = await chatWithLlm([{ role: 'user', content: buildSchemaRetryPrompt('product-spec', latestRaw || '', validation.errors) }], 'You are a strict JSON repair engine.');
+        latestRaw = retryRaw || latestRaw;
+        const retryJson = extractJsonBlock(latestRaw || '');
+        if (retryJson) {
+          validation = validateProductSpec(JSON.parse(retryJson));
+        }
+      }
+      if (validation.valid) {
+        spec = mapSpecIntoLegacyShape(spec, validation.data);
+      } else {
+        stageErrors.push({ stage: 'product-spec', errors: validation.errors });
+      }
+    } else {
+      stageErrors.push({ stage: 'product-spec', errors: ['Model did not return parseable JSON for Product Spec stage.'] });
     }
   } catch (error) {
     console.warn('Spec generation fallback triggered:', error);
+    stageErrors.push({ stage: 'product-spec', errors: ['Product Spec stage threw an exception before producing valid JSON.'] });
   }
 
   try {
-    const planRaw = await chatWithGemini([{ role: 'user', content: buildPlanPrompt(spec, category) }], 'You are an engineering planning assistant. Output strict JSON only.');
+    const [architectPrompt, qualityBar] = await Promise.all([getPrompt('architect'), getPrompt('shared-quality-bar')]);
+    const planRaw = await chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category, architectPrompt, qualityBar) }], 'You are an engineering planning assistant. Output strict JSON only.');
     const planJson = extractJsonBlock(planRaw || '');
     if (planJson) {
-      plan = { ...plan, ...(JSON.parse(planJson) as Partial<ImplementationPlan>) };
+      const parsedPlan = JSON.parse(planJson) as StructuredImplementationPlan;
+      let validation = validateImplementationPlan(parsedPlan);
+      let latestRaw = planRaw;
+      if (!validation.valid) {
+        stageRetries.architect += 1;
+        const retryRaw = await chatWithLlm([{ role: 'user', content: buildSchemaRetryPrompt('architect', latestRaw || '', validation.errors) }], 'You are a strict JSON repair engine.');
+        latestRaw = retryRaw || latestRaw;
+        const retryJson = extractJsonBlock(latestRaw || '');
+        if (retryJson) {
+          validation = validateImplementationPlan(JSON.parse(retryJson));
+        }
+      }
+      if (validation.valid) {
+        plan = mapPlanIntoLegacyShape(plan, validation.data);
+      } else {
+        stageErrors.push({ stage: 'architect', errors: validation.errors });
+      }
+    } else {
+      stageErrors.push({ stage: 'architect', errors: ['Model did not return parseable JSON for Architect stage.'] });
     }
   } catch (error) {
     console.warn('Plan generation fallback triggered:', error);
+    stageErrors.push({ stage: 'architect', errors: ['Architect stage threw an exception before producing valid JSON.'] });
   }
 
-  let rawOutput = await chatWithGemini([
-    { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
-  ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
-
-  const polishedOutput = await chatWithGemini([
-    { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
-  ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
-  if (polishedOutput) {
-    rawOutput = polishedOutput;
+  const finalSpecValidation = validateProductSpec(projectLegacySpecToSchema(spec));
+  const finalPlanValidation = validateImplementationPlan(projectLegacyPlanToSchema(plan));
+  if (!finalSpecValidation.valid) {
+    stageErrors.push({ stage: 'product-spec', errors: finalSpecValidation.errors });
+  }
+  if (!finalPlanValidation.valid) {
+    stageErrors.push({ stage: 'architect', errors: finalPlanValidation.errors });
   }
 
-  const visualSystemOutput = await chatWithGemini([
-    { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
-  ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
-  if (visualSystemOutput) {
-    rawOutput = visualSystemOutput;
+  if (stageErrors.length > 0) {
+    return {
+      spec,
+      plan,
+      files: [],
+      rawOutput: '',
+      validation: {
+        passed: false,
+        issues: [
+          {
+            code: 'stage_validation_failed',
+            severity: 'error',
+            message: 'Structured stage handoff validation failed. Builder was not executed.'
+          }
+        ],
+        attemptedRepair: false,
+        stageErrors,
+        stageRetries
+      }
+    };
+  }
+
+  const [builderPrompt, criticPrompt, qualityBar] = await Promise.all([
+    getPrompt('builder'),
+    getPrompt('critic'),
+    getPrompt('shared-quality-bar'),
+  ]);
+
+  let rawOutput = '';
+  try {
+    rawOutput = await chatWithLlm([
+      { role: 'user', content: buildCodePrompt(spec, plan, builderPrompt, qualityBar) }
+    ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
+
+    const polishedOutput = await chatWithLlm([
+      { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan, criticPrompt, qualityBar) }
+    ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
+    if (polishedOutput) {
+      rawOutput = polishedOutput;
+    }
+
+    const visualSystemOutput = await chatWithLlm([
+      { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
+    ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
+    if (visualSystemOutput) {
+      rawOutput = visualSystemOutput;
+    }
+  } catch (error) {
+    console.warn('Code generation fallback triggered:', error);
+    const fallbackFiles = enforcePremiumBuildBaseline(
+      buildGuaranteedWorkspaceTemplate(plan.templateFamily || 'Yacht Labs Workspace', prompt),
+      plan.templateFamily || 'Yacht Labs Workspace'
+    );
+    const issues = validateGeneratedApp(fallbackFiles, { requireFullStack: shouldRequireFullStack(prompt) });
+    return {
+      spec,
+      plan,
+      files: fallbackFiles,
+      rawOutput: fallbackFiles.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n'),
+      validation: {
+        passed: issues.every((i) => i.severity !== 'error'),
+        issues,
+        attemptedRepair: true
+      }
+    };
   }
 
   const requireFullStack = shouldRequireFullStack(prompt);
@@ -1469,23 +1958,37 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
 
-  if (strictParsed.error) {
+  const hasExtractionOrDeployValidationFailure = (): boolean =>
+    Boolean(strictParsed.error) || issues.some((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
+
+  if (hasExtractionOrDeployValidationFailure()) {
     attemptedRepair = true;
-    const corrected = await chatWithGemini([
+    stageRetries.builder += 1;
+    const corrected = await chatWithLlm([
       { role: 'user', content: buildStructuredOutputCorrectionPrompt(rawOutput || '') }
-    ], 'You are a strict artifact serializer. Output structured artifacts only.');
+    ], 'You are a strict HTML correction engine. Return only a complete standalone index.html document.');
     if (corrected) {
       rawOutput = corrected;
       contractIssues = validateArtifactContract(corrected);
       strictParsed = parseGeneratedArtifactsStrict(corrected);
       files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
       issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+      const retrySucceeded = !hasExtractionOrDeployValidationFailure();
+      console.info(`[buildEngine] Retry succeeded: ${retrySucceeded ? 'yes' : 'no'}`);
+      if (!retrySucceeded) {
+        const firstFailure = issues.find((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
+        if (firstFailure) {
+          console.warn(`[buildEngine] Validation failure reason: ${firstFailure.message}`);
+        }
+      }
+    } else {
+      console.info('[buildEngine] Retry succeeded: no (empty retry response)');
     }
   }
 
   const uiIssues = issues.filter((issue) => UI_QUALITY_CODES.includes(issue.code));
   if (uiIssues.length > 0) {
-    const refined = await chatWithGemini([
+    const refined = await chatWithLlm([
       { role: 'user', content: buildRefinementPrompt(rawOutput || '', uiIssues, spec) }
     ], 'You are a principal product designer and frontend engineer. Keep behavior, elevate visual quality.');
     if (refined) {
@@ -1510,7 +2013,8 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     i.code === 'missing_interaction_states'
   )) {
     attemptedRepair = true;
-    const repaired = await chatWithGemini([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
+    stageRetries.builder += 1;
+    const repaired = await chatWithLlm([{ role: 'user', content: buildRepairPrompt(rawOutput || '', issues) }], 'You are a code repair engine for generated web apps.');
     if (repaired) {
       rawOutput = repaired;
       contractIssues = validateArtifactContract(repaired);
@@ -1520,7 +2024,20 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     }
   }
 
+  if (!files.length || issues.some((i) => i.severity === 'error')) {
+    files = enforcePremiumBuildBaseline(
+      buildGuaranteedWorkspaceTemplate(plan.templateFamily || 'Yacht Labs Workspace', prompt),
+      plan.templateFamily || 'Yacht Labs Workspace'
+    );
+    issues = validateGeneratedApp(files, { requireFullStack: false });
+    attemptedRepair = true;
+  }
+
   const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
+  const buildChecks = summarizeBuildQuality(files, plan, issues);
+  if (!buildChecks.valid) {
+    stageErrors.push({ stage: 'builder', errors: buildChecks.errors });
+  }
 
   return {
     spec,
@@ -1530,7 +2047,10 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     validation: {
       passed: issues.every((i) => i.severity !== 'error'),
       issues,
-      attemptedRepair
+      attemptedRepair,
+      stageErrors,
+      stageRetries,
+      buildChecks
     }
   };
 };

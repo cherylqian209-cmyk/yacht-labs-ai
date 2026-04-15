@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, validateGeneratedApp } from './buildEngine';
+import { enforcePremiumBuildBaseline, inferAppCategory, normalizeGeneratedHtml, parseGeneratedArtifactsStrict, parseGeneratedFiles, runBuildPipeline, selectScaffoldFamily, validateGeneratedApp } from './buildEngine';
 
 test('inferAppCategory maps representative prompts', () => {
   assert.equal(inferAppCategory('Build an internal KPI dashboard for ops teams'), 'dashboard');
   assert.equal(inferAppCategory('Create a social app with feed and groups'), 'social');
   assert.equal(inferAppCategory('Make a playable arcade game'), 'game');
   assert.equal(inferAppCategory('Need a SaaS billing workspace for teams'), 'saas');
+});
+
+test('selectScaffoldFamily chooses deterministic scaffold families', () => {
+  assert.equal(selectScaffoldFamily('Build a CRM pipeline tool for outbound sales'), 'crm_pipeline');
+  assert.equal(selectScaffoldFamily('Create an AI workspace for prompt management'), 'ai_workspace');
+  assert.equal(selectScaffoldFamily('Need a marketplace for creators'), 'marketplace');
 });
 
 test('parseGeneratedFiles extracts [FILE] blocks and prioritizes index.html', () => {
@@ -61,6 +67,17 @@ test('parseGeneratedArtifactsStrict accepts valid json schema', () => {
   const result = parseGeneratedArtifactsStrict(raw);
   assert.equal(result.error, undefined);
   assert.equal(result.files.length, 1);
+});
+
+test('parseGeneratedArtifactsStrict falls back to marker payload when json parse fails', () => {
+  const raw = `{"files":[{"path":"index.html","content":"<!doctype html><html><body>Broken json"}
+BUILD_ARTIFACT_START
+[FILE: index.html]
+<!doctype html><html><body>From markers</body></html>
+BUILD_ARTIFACT_END`;
+  const result = parseGeneratedArtifactsStrict(raw);
+  assert.equal(result.error, undefined);
+  assert.match(result.files[0].content, /From markers/);
 });
 
 test('parseGeneratedArtifactsStrict recovers html with prose before document', () => {
@@ -133,6 +150,27 @@ test('validateGeneratedApp flags leaked builder notes and sparse shells', () => 
   assert.ok(issues.some((i) => i.code === 'low_content_density'));
 });
 
+test('validateGeneratedApp requires text input and output feedback surfaces', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main>
+        <h1>Generator</h1>
+        <button id="run">Run</button>
+      </main>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+        document.getElementById('run').addEventListener('click', () => {});
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'missing_text_input_surface'));
+  assert.ok(issues.some((i) => i.code === 'missing_output_feedback_surface'));
+});
+
 test('validateGeneratedApp flags shallow full-stack output when full-stack is required', () => {
   const files = [{
     name: 'index.html',
@@ -158,6 +196,24 @@ test('validateGeneratedApp catches unresolved loading, unbound nav, and missing 
   const issues = validateGeneratedApp(files);
   assert.ok(issues.some((i) => i.code === 'missing_route_destination'));
   assert.ok(issues.some((i) => i.code === 'unbound_navigation'));
+});
+
+test('validateGeneratedApp flags missing routes, dead CTA bindings, and broken workflow signals', () => {
+  const files = [{
+    name: 'index.html',
+    content: `<!doctype html><html><body>
+      <main><button>Get Started</button></main>
+      <script>
+        window.addEventListener('error', () => {});
+        window.addEventListener('unhandledrejection', () => {});
+      </script>
+    </body></html>`
+  }];
+
+  const issues = validateGeneratedApp(files);
+  assert.ok(issues.some((i) => i.code === 'missing_routes'));
+  assert.ok(issues.some((i) => i.code === 'dead_cta'));
+  assert.ok(issues.some((i) => i.code === 'broken_primary_workflow'));
 });
 
 test('validateGeneratedApp passes on wired interactive app shell', () => {
@@ -237,4 +293,6 @@ test('runBuildPipeline uses deterministic premium template for budget tracker pr
   assert.ok(/canvas/i.test(html));
   assert.ok(/transactionForm/.test(html));
   assert.equal(result.validation.issues.filter((i) => i.severity === 'error').length, 0);
+  assert.equal(typeof result.validation.buildChecks?.valid, 'boolean');
+  assert.equal(result.validation.stageErrors?.length, 0);
 });
