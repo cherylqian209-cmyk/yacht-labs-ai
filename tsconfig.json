@@ -32,7 +32,6 @@
   "include": [
     "src/app",
     "lib",
-    "api",
     "server.ts",
     "next-env.d.ts",
     ".next/types/**/*.ts",
