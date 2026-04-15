@@ -22,6 +22,7 @@ import Automation from './pages/Automation';
 import Onboarding from './pages/Onboarding';
 import OutreachTracker from './pages/OutreachTracker';
 import Settings from './pages/Settings';
+import ImportUpgrade from './pages/Import';
 import PublicView from './pages/PublicView';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
@@ -36,18 +37,19 @@ import FeedbackButton from './components/FeedbackButton';
 import SentimentSurvey from './components/SentimentSurvey';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
-import { 
-  LayoutDashboard, 
-  Sparkles, 
-  Layers, 
-  Zap, 
-  Waves, 
-  Repeat, 
+import {
+  LayoutDashboard,
+  Sparkles,
+  Layers,
+  Zap,
+  Waves,
+  Repeat,
   LogOut,
   Menu,
   X,
   Settings as SettingsIcon,
-  Store
+  Store,
+  ArrowDownToLine,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -63,6 +65,7 @@ const Sidebar = ({ user }: { user: any }) => {
     { name: 'Ship', path: '/studio/ship', icon: Zap },
     { name: 'Listen', path: '/studio/listen', icon: Waves },
     { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
+    { name: 'Import', path: '/studio/import', icon: ArrowDownToLine },
     { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
     { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
@@ -350,6 +353,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                       <Route path="listen" element={<Acoustics profile={profile} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
                       <Route path="repeat" element={<Automation profile={profile} />} />
+                      <Route path="import" element={<ImportUpgrade profile={profile} />} />
                       <Route path="marketplace" element={<Marketplace profile={profile} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>

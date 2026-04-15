@@ -253,7 +253,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const projectId = searchParams.get('project');
   const thinkSpecId = searchParams.get('thinkSpec');
 
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(() => {
+    // Pre-populate from the Import & Upgrade engine if a brief was handed off
+    const importBrief = sessionStorage.getItem('import_rebuild_brief');
+    if (importBrief) {
+      sessionStorage.removeItem('import_rebuild_brief');
+      return importBrief;
+    }
+    return '';
+  });
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTime, setGenerationTime] = useState(0);
   const [targetOutput, setTargetOutput] = useState<'app' | 'game' | 'simulator' | 'dashboard' | 'creative' | 'experience'>('app');
