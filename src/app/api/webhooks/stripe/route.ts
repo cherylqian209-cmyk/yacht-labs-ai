@@ -195,7 +195,9 @@ export async function POST(request: Request) {
       // ------------------------------------------------------------------
       case 'invoice.payment_succeeded': {
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription ? String(invoice.subscription) : null;
+        const subId = invoice.parent?.subscription_details?.subscription
+          ? String(invoice.parent.subscription_details.subscription)
+          : null;
 
         if (subId) {
           const sub = await stripe.subscriptions.retrieve(subId);
@@ -209,7 +211,9 @@ export async function POST(request: Request) {
 
       case 'invoice.payment_failed': {
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription ? String(invoice.subscription) : null;
+        const subId = invoice.parent?.subscription_details?.subscription
+          ? String(invoice.parent.subscription_details.subscription)
+          : null;
 
         if (subId) {
           const sub = await stripe.subscriptions.retrieve(subId);

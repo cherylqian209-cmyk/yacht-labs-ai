@@ -143,7 +143,7 @@ export const inferMissingSpecFields = (partial: Partial<BuildSpec> = {}, rawIdea
     features: Array.isArray(partial.features)
       ? partial.features.map((feature: any) => {
           const value = isObject(feature) ? feature : {};
-          const priority = value.priority === 'must' || value.priority === 'should' || value.priority === 'could' ? value.priority : 'must';
+          const priority = (value.priority === 'must' || value.priority === 'should' || value.priority === 'could' ? value.priority : 'must') as 'must' | 'should' | 'could';
           return {
             name: String(value.name || 'Core feature').trim(),
             priority,

@@ -1906,14 +1906,20 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     };
   }
 
+  const [builderPrompt, criticPrompt, qualityBar] = await Promise.all([
+    getPrompt('builder'),
+    getPrompt('critic'),
+    getPrompt('shared-quality-bar'),
+  ]);
+
   let rawOutput = '';
   try {
     rawOutput = await chatWithLlm([
-      { role: 'user', content: buildCodePrompt(spec, plan, prompt) }
+      { role: 'user', content: buildCodePrompt(spec, plan, builderPrompt, qualityBar) }
     ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
 
     const polishedOutput = await chatWithLlm([
-      { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan) }
+      { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan, criticPrompt, qualityBar) }
     ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
     if (polishedOutput) {
       rawOutput = polishedOutput;
