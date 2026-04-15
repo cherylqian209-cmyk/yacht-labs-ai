@@ -1,18 +1,19 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
   Layers, LayoutDashboard, MousePointer2, Check,
-  RotateCcw, RotateCw, Sun, Moon,
+  RotateCcw, RotateCw, Sun, Moon, Save, Code2,
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
-import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent } from '../lib/playgroundSchema';
+import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
+import { useAppState } from '../context/AppStateContext';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
-import BuildModal from '../components/playground/BuildModal';
 import PropertiesPanel from '../components/playground/PropertiesPanel';
 
 // Deep clone via JSON
@@ -180,9 +181,54 @@ function OnboardingHint({ show }: { show: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
+// Derive UISchema from AppSpec structure pages (for seeding on open)
+// ---------------------------------------------------------------------------
+function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
+  if (!spec?.structure?.pages?.length) return fallback;
+  return {
+    name: spec.metadata?.name ?? fallback.name,
+    activePageIndex: 0,
+    theme: spec.design?.theme === 'dark' ? 'dark' : 'light',
+    palette: 'indigo',
+    pages: spec.structure.pages.map((p: any) => ({
+      id: p.id ?? gid(),
+      name: p.name ?? 'Page',
+      components: (p.sections ?? []).flatMap((s: any) =>
+        (s.components ?? []).map((c: any) => ({
+          id: c.id ?? gid(),
+          type: c.type ?? 'Hero',
+          props: c.props ?? {},
+        }))
+      ),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Convert UISchema back to spec patches for autosave
+// ---------------------------------------------------------------------------
+function uiSchemaToSpecPatches(schema: UISchema): any[] {
+  return [
+    {
+      op: 'set_design',
+      payload: { theme: schema.theme },
+    },
+    // Sync page names if they've changed
+    ...schema.pages.map((p, i) => ({
+      op: 'update_page',
+      payload: { pageId: p.id, changes: { name: p.name } },
+    })),
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Main Playground component
 // ---------------------------------------------------------------------------
 export default function Playground() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+  const { spec, patchSpecBatch, saving } = useAppState();
+
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
     present: clone(SAAS_SCHEMA),
@@ -194,14 +240,42 @@ export default function Playground() {
 
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showBuildModal, setShowBuildModal] = useState(false);
   const [aiProcessing, setAiProcessing] = useState(false);
   const [lastMessage, setLastMessage] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(true);
   const [activeTemplate, setActiveTemplate] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
+  const [specSeeded, setSpecSeeded] = useState(false);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Seed UISchema from AppSpec on first open
+  useEffect(() => {
+    if (!specSeeded && spec) {
+      const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
+      // Only replace if the spec has real pages (avoid overwriting user's work with blank)
+      if (spec.structure?.pages?.length > 0) {
+        dispatch({ type: 'SET', schema: seeded });
+      }
+      setSpecSeeded(true);
+    }
+  }, [spec, specSeeded]);
+
+  // Autosave UISchema to AppSpec (debounced 2s after last change)
+  useEffect(() => {
+    if (!specSeeded || !spec || !patchSpecBatch) return;
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      const patches = uiSchemaToSpecPatches(schema);
+      if (patches.length > 0) {
+        patchSpecBatch(patches as any, 'playground').catch(err =>
+          console.error('[Playground] autosave failed:', err)
+        );
+      }
+    }, 2000);
+    return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
+  }, [schema, specSeeded]);
 
   // Hide hint after 8s or first interaction
   useEffect(() => {
@@ -379,7 +453,8 @@ export default function Playground() {
     ? schema.pages[schema.activePageIndex]?.components.find((c) => c.id === selectedId) ?? null
     : null;
 
-  const appUrl = `${schema.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}.vercel.app`;
+  const appSlug = schema.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+  const appUrl = `${appSlug}.yacht-labs.app`;
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] overflow-hidden">
@@ -542,12 +617,19 @@ export default function Playground() {
           </button>
         </div>
 
-        {/* Approve → Build */}
+        {/* Save indicator */}
+        {saving && (
+          <span className="shrink-0 text-[10px] font-mono text-[#555] flex items-center gap-1">
+            <Save size={10} className="animate-pulse" /> Saving…
+          </span>
+        )}
+
+        {/* Build → navigates to real Build module */}
         <button
-          onClick={() => setShowBuildModal(true)}
-          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition-all shadow-lg shadow-indigo-950/50 hover:shadow-indigo-900/60"
+          onClick={() => projectId && navigate(`/studio/${projectId}/build`)}
+          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-[#0074D9] hover:bg-[#0060bb] text-white text-xs font-semibold rounded-lg transition-all"
         >
-          <Zap size={13} />
+          <Code2 size={13} />
           <span>Build</span>
         </button>
       </div>
@@ -677,12 +759,6 @@ export default function Playground() {
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Build modal */}
-      {/* ------------------------------------------------------------------ */}
-      {showBuildModal && (
-        <BuildModal schema={schema} onClose={() => setShowBuildModal(false)} />
-      )}
-
       {/* Click-away overlays */}
       {showTemplateMenu && (
         <div className="fixed inset-0 z-40" onClick={() => setShowTemplateMenu(false)} />

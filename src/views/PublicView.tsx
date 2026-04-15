@@ -31,8 +31,9 @@ interface ParsedFile {
   content: string;
 }
 
-export default function PublicView() {
-  const { id } = useParams();
+export default function PublicView({ mode }: { mode?: 'preview' | 'live' } = {}) {
+  const { id, buildId, deploymentId } = useParams();
+  const resolvedId = id ?? buildId ?? deploymentId;
   const [deployment, setDeployment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);

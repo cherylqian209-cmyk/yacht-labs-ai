@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth, collection, query, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Sparkles } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Share2, ShieldCheck, Anchor, AlertCircle, Sparkles, CheckCircle2, CircleDot, Circle } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { useStudioProjects } from './studio/useStudioProjects';
 import { useUpgradeAction } from './studio/useUpgradeAction';
+import { useAppState } from '../context/AppStateContext';
+import { derivePhase } from '../lib/appState';
+import type { ProjectPhase } from '../lib/appState';
 
 enum OperationType {
   CREATE = 'create',
