@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
@@ -9,6 +10,8 @@ import {
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
+import { auth, db, doc, onSnapshot, serverTimestamp, setDoc } from '../firebase';
+import { applyUISchemaToAppState, appStateToUISchema, createDefaultAppState, isAppStateLike, type AppState } from '../lib/appState';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
@@ -183,6 +186,8 @@ function OnboardingHint({ show }: { show: boolean }) {
 // Main Playground component
 // ---------------------------------------------------------------------------
 export default function Playground() {
+  const [searchParams] = useSearchParams();
+  const projectId = searchParams.get('project');
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
     present: clone(SAAS_SCHEMA),
@@ -202,12 +207,75 @@ export default function Playground() {
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appStateRef = useRef<AppState | null>(null);
+  const isHydratingRef = useRef(false);
+  const lastPersistedSchemaRef = useRef('');
 
   // Hide hint after 8s or first interaction
   useEffect(() => {
     const t = setTimeout(() => setShowHint(false), 8000);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const ref = doc(db, `projects/${projectId}/appState/current`);
+    const unsubscribe = onSnapshot(ref, (snap) => {
+      if (!snap.exists()) {
+        const defaultState = createDefaultAppState({
+          projectId,
+          ownerId: auth.currentUser?.uid,
+          name: 'Yacht Labs Workspace',
+        });
+        appStateRef.current = defaultState;
+        const mappedSchema = appStateToUISchema(defaultState);
+        isHydratingRef.current = true;
+        dispatch({ type: 'SET', schema: mappedSchema });
+        lastPersistedSchemaRef.current = JSON.stringify(mappedSchema);
+        return;
+      }
+
+      const data = snap.data();
+      if (!isAppStateLike(data)) return;
+      appStateRef.current = data;
+      const mappedSchema = appStateToUISchema(data);
+      const serialized = JSON.stringify(mappedSchema);
+      if (serialized === lastPersistedSchemaRef.current) return;
+      isHydratingRef.current = true;
+      dispatch({ type: 'SET', schema: mappedSchema });
+      lastPersistedSchemaRef.current = serialized;
+    });
+
+    return () => unsubscribe();
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId || !appStateRef.current) return;
+    if (isHydratingRef.current) {
+      isHydratingRef.current = false;
+      return;
+    }
+
+    const serialized = JSON.stringify(schema);
+    if (serialized === lastPersistedSchemaRef.current) return;
+    lastPersistedSchemaRef.current = serialized;
+
+    const timeout = setTimeout(async () => {
+      const nextAppState = applyUISchemaToAppState(appStateRef.current as AppState, schema);
+      appStateRef.current = nextAppState;
+      await setDoc(
+        doc(db, `projects/${projectId}/appState/current`),
+        {
+          ...nextAppState,
+          updatedAt: serverTimestamp(),
+          projectId,
+        },
+        { merge: true }
+      );
+    }, 500);
+
+    return () => clearTimeout(timeout);
+  }, [schema, projectId]);
 
   const hideHint = useCallback(() => setShowHint(false), []);
 
