@@ -1,0 +1,468 @@
+/**
+ * Plan — agentic planning module.
+ *
+ * Accepts natural-language input and applies typed SpecPatch operations
+ * to the shared AppSpec. Every change is real and visible in Playground,
+ * Build readiness checks, and Deploy.
+ *
+ * No disconnected document generation.
+ * No "send to build" button that does nothing real.
+ * No fake exported artifacts.
+ */
+
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import {
+  db,
+  auth,
+  collection,
+  addDoc,
+  serverTimestamp,
+  query,
+  onSnapshot,
+  orderBy,
+  writeBatch,
+  doc,
+} from '../firebase';
+import { chatWithLlm } from '../lib/llm';
+import { useAppState } from '../context/AppStateContext';
+import type { SpecPatch } from '../lib/specPatch';
+import { applyPatches } from '../lib/specPatch';
+import type { AppSpec } from '../lib/appSpec';
+import { motion } from 'framer-motion';
+import { toast } from 'sonner';
+import { trackEvent } from '../lib/analytics';
+import ReactMarkdown from 'react-markdown';
+import {
+  Send,
+  Loader2,
+  Sparkles,
+  Layers,
+  Code2,
+  Rocket,
+  CheckCircle2,
+  AlertTriangle,
+  Plus,
+  RotateCcw,
+  ArrowRight,
+} from 'lucide-react';
+
+// ---------------------------------------------------------------------------
+// System prompt — returns structured patch operations, not plain text
+// ---------------------------------------------------------------------------
+const PLAN_SYSTEM_PROMPT = `You are Yacht Labs Plan, a product architect that helps users define web apps.
+
+Your job: convert product ideas into a structured AppSpec by returning typed patch operations.
+
+Rules:
+1. Be decisive. Infer missing details rather than asking clarifying questions for every field.
+2. Ask only when a missing detail would block route, data model, or core workflow design.
+3. Always define routes, pages, and a primary workflow. Never leave structure empty.
+4. Produce a real app spec — not a document, pitch deck, or generic description.
+5. Keep the app focused. Optimize for a polished, believable MVP.
+6. Never use placeholder text like "Lorem ipsum" or "coming soon" in spec fields.
+
+Response format (always return valid JSON):
+{
+  "message": "Short markdown message to the user — what you did or need.",
+  "patches": [
+    { "op": "set_metadata", "payload": { "name": "...", "summary": "..." } },
+    { "op": "set_product", "payload": { "primaryWorkflow": "...", "targetUsers": ["..."] } },
+    { "op": "add_page", "payload": { "id": "p1", "name": "Dashboard", "slug": "dashboard", "purpose": "Primary view", "sections": [] } }
+  ],
+  "suggestedActions": ["Add auth", "Define data model", "Sketch the dashboard page"]
+}
+
+Supported patch ops:
+- set_metadata: { name, slug, summary, category, tags }
+- set_product: { targetUsers, coreJobs, primaryWorkflow, successCriteria, constraints }
+- set_constraints: { requiresAuthentication, requiresDatabase, requiresPayments, ... }
+- add_page: { id, name, slug, purpose, sections:[] }
+- update_page: { pageId, changes }
+- remove_page: { pageId }
+- add_section: { pageId, section: { id, type, name, components:[], props:{} } }
+- set_navigation: { primary: [{ label, href }] }
+- set_design: { theme, brand: { primaryColor, fontFamily, density } }
+- add_model: { id, name, tableName, fields:[{ name, type, required }], relations:[] }
+- set_auth: { provider, oauthProviders, sessionStrategy, roles }
+- add_flow: { id, name, trigger, steps, successState, errorState }
+- add_integration: { id, provider, enabled, config:{}, requiredEnvVars:[] }
+- set_build_target: { outputType, framework, styling, backendMode, qualityBar }
+
+When you add pages, generate a nav entry for each in set_navigation.
+When the user's request is complete, suggest 2–3 concrete next steps.`;
+
+// ---------------------------------------------------------------------------
+// Message type stored in Firestore
+// ---------------------------------------------------------------------------
+interface PlanMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  patches?: SpecPatch[];
+  timestamp: any;
+}
+
+const isPermissionDenied = (err: unknown) =>
+  String((err as any)?.message ?? '').toLowerCase().includes('insufficient permissions');
+
+// ---------------------------------------------------------------------------
+// Quick action chips shown before first message
+// ---------------------------------------------------------------------------
+const QUICK_ACTIONS = [
+  { label: 'Define users & problem', prompt: 'Define the primary user persona, their core job to be done, and the main pain point this app solves.' },
+  { label: 'Scope MVP pages', prompt: 'Scope the MVP to the minimum pages needed. Define each page name, purpose, and primary action.' },
+  { label: 'Map primary workflow', prompt: 'Map the core user workflow: what triggers it, what steps it involves, and what success looks like.' },
+  { label: 'Add data models', prompt: 'Define the core data models this app needs — names, key fields, and relationships.' },
+];
+
+export default function Plan({ profile }: { profile: any }) {
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+  const { spec, patchSpecBatch, saving } = useAppState();
+
+  const [messages, setMessages] = useState<PlanMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [isThinking, setIsThinking] = useState(false);
+  const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
+  const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const messagesPath = useMemo(
+    () => (projectId ? `projects/${projectId}/planMessages` : null),
+    [projectId],
+  );
+
+  // Subscribe to plan messages
+  useEffect(() => {
+    if (!messagesPath) return;
+    const q = query(collection(db, messagesPath), orderBy('timestamp', 'asc'));
+    const unsub = onSnapshot(
+      q,
+      snap => setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as PlanMessage))),
+      err => {
+        if (isPermissionDenied(err)) setRealtimeUnavailable(true);
+      },
+    );
+    return () => unsub();
+  }, [messagesPath]);
+
+  // Auto-scroll
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages, isThinking]);
+
+  const handleSend = async (userMessage: string) => {
+    if (!userMessage.trim() || !projectId || isThinking) return;
+    setIsThinking(true);
+    setInput('');
+
+    // Persist user message
+    const userMsg: Omit<PlanMessage, 'id'> = {
+      role: 'user', content: userMessage, timestamp: serverTimestamp(),
+    };
+    if (!realtimeUnavailable && messagesPath) {
+      try { await addDoc(collection(db, messagesPath), userMsg); }
+      catch (err) { if (isPermissionDenied(err)) setRealtimeUnavailable(true); }
+    } else {
+      setMessages(prev => [...prev, { ...userMsg, id: `local-${Date.now()}` }]);
+    }
+
+    try {
+      const contextMessages = [
+        ...messages.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: m.content })),
+        { role: 'user' as const, content: `Current AppSpec:\n${JSON.stringify(spec, null, 2)}\n\nUser request:\n${userMessage}` },
+      ];
+
+      const raw = await chatWithLlm(contextMessages, PLAN_SYSTEM_PROMPT);
+
+      // Parse the JSON response
+      let parsed: { message: string; patches?: SpecPatch[]; suggestedActions?: string[] };
+      try {
+        const jsonStr = raw.match(/```json\s*([\s\S]*?)```/i)?.[1] ?? raw.match(/\{[\s\S]*\}/)?.[0] ?? raw;
+        parsed = JSON.parse(jsonStr);
+      } catch {
+        parsed = { message: raw, patches: [] };
+      }
+
+      // Apply patches to AppSpec
+      if (parsed.patches && parsed.patches.length > 0 && spec) {
+        try {
+          await patchSpecBatch(parsed.patches, 'plan');
+          trackEvent('plan_spec_patched', { projectId, patchCount: parsed.patches.length });
+        } catch (err: any) {
+          console.error('Spec patch failed:', err);
+          toast.error('Spec update failed', { description: err.message });
+        }
+      }
+
+      if (parsed.suggestedActions?.length) setSuggestedActions(parsed.suggestedActions.slice(0, 3));
+
+      // Persist assistant message
+      const assistantMsg: Omit<PlanMessage, 'id'> = {
+        role: 'assistant',
+        content: parsed.message,
+        patches: parsed.patches ?? [],
+        timestamp: serverTimestamp(),
+      };
+      if (!realtimeUnavailable && messagesPath) {
+        try { await addDoc(collection(db, messagesPath), assistantMsg); }
+        catch (err) {
+          if (isPermissionDenied(err)) setRealtimeUnavailable(true);
+          setMessages(prev => [...prev, { ...assistantMsg, id: `local-${Date.now()}` }]);
+        }
+      } else {
+        setMessages(prev => [...prev, { ...assistantMsg, id: `local-${Date.now()}` }]);
+      }
+    } catch (err: any) {
+      console.error('Plan turn failed:', err);
+      const msg = err?.message ?? 'Please try again.';
+      toast.error('Plan failed to respond', {
+        description: msg.includes('MISSING_API_KEY')
+          ? 'No API key configured. Check your server environment.'
+          : msg,
+      });
+    } finally {
+      setIsThinking(false);
+    }
+  };
+
+  const handleClearChat = async () => {
+    if (!projectId || !window.confirm('Clear this Plan conversation?')) return;
+    if (!messagesPath) return;
+    const toastId = toast.loading('Clearing…');
+    try {
+      const snap = await new Promise<any[]>(resolve => {
+        const q = query(collection(db, messagesPath));
+        onSnapshot(q, s => resolve(s.docs), { once: true } as any);
+      });
+      const batch = writeBatch(db);
+      snap.forEach(d => batch.delete(d.ref));
+      await batch.commit();
+      setSuggestedActions([]);
+      toast.success('Conversation cleared', { id: toastId });
+    } catch (err: any) {
+      toast.error('Failed to clear', { id: toastId, description: err.message });
+    }
+  };
+
+  const readiness = spec?.readiness;
+  const isReady = readiness && !readiness.blockers.length;
+
+  return (
+    <div className="h-screen flex flex-col bg-[#050505]">
+
+      {/* Header */}
+      <header className="flex items-center justify-between px-6 py-4 border-b border-[#1a1a1a] flex-shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-[#001830] border border-[#0074D9]/20 rounded-lg flex items-center justify-center">
+            <Sparkles size={15} className="text-[#0074D9]" />
+          </div>
+          <div>
+            <h1 className="font-mono text-sm uppercase tracking-widest text-white">Plan</h1>
+            <p className="text-[10px] text-[#444] font-mono">
+              Describe your app · Plan builds the AppSpec · Playground edits it visually
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {saving && (
+            <div className="flex items-center gap-1.5 text-[#555] text-[10px] font-mono">
+              <Loader2 size={10} className="animate-spin" /> Saving…
+            </div>
+          )}
+          {messages.length > 0 && (
+            <button onClick={handleClearChat}
+              className="text-[#444] hover:text-[#888] transition-colors text-[10px] font-mono uppercase tracking-widest flex items-center gap-1">
+              <RotateCcw size={11} /> Clear
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_300px]">
+
+        {/* Chat pane */}
+        <div className="flex flex-col overflow-hidden border-r border-[#111]">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-6">
+
+            {/* Empty state */}
+            {messages.length === 0 && !isThinking && (
+              <div className="max-w-xl space-y-5 pt-4">
+                <h2 className="text-xl font-mono uppercase tracking-tight text-white">
+                  What are you building?
+                </h2>
+                <p className="text-[#555] text-sm leading-relaxed">
+                  Describe your app idea. Plan will structure it into a real AppSpec — pages, workflows, data models, and design tokens — that flows directly into Playground and Build.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_ACTIONS.map(a => (
+                    <button key={a.label} onClick={() => setInput(a.prompt)}
+                      className="px-3 py-1.5 bg-[#0d0d0d] border border-[#1a1a1a] rounded-full text-[10px] font-mono text-[#666] hover:text-white hover:border-[#2a2a2a] transition-all">
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Messages */}
+            {messages.map(msg => (
+              <motion.div key={msg.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[85%] space-y-1`}>
+                  <span className="text-[9px] font-mono uppercase tracking-widest text-[#333] px-1">
+                    {msg.role === 'user' ? 'You' : 'Plan'}
+                  </span>
+                  <div className={`px-4 py-3 rounded-xl ${
+                    msg.role === 'user'
+                      ? 'bg-white text-black text-sm'
+                      : 'bg-[#0d0d0d] border border-[#1a1a1a] text-[#ccc] text-sm'
+                  }`}>
+                    {msg.role === 'assistant' ? (
+                      <div className="prose prose-sm prose-invert max-w-none prose-p:text-[#ccc] prose-headings:text-white prose-a:text-[#0074D9]">
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p>{msg.content}</p>
+                    )}
+                  </div>
+                  {/* Show patch count if any were applied */}
+                  {msg.role === 'assistant' && msg.patches && msg.patches.length > 0 && (
+                    <p className="text-[9px] font-mono text-[#0074D9] px-1">
+                      ✓ {msg.patches.length} spec update{msg.patches.length !== 1 ? 's' : ''} applied
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+
+            {isThinking && (
+              <div className="flex items-center gap-2 text-[#444]">
+                <Loader2 size={14} className="animate-spin" />
+                <span className="text-[10px] font-mono uppercase tracking-widest">Thinking…</span>
+              </div>
+            )}
+          </div>
+
+          {/* Input */}
+          <div className="p-4 border-t border-[#111] space-y-2 flex-shrink-0">
+            <form onSubmit={e => { e.preventDefault(); handleSend(input); }}
+              className="flex gap-2">
+              <input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder="Describe your app or ask Plan to refine it…"
+                className="flex-1 bg-[#0d0d0d] border border-[#1a1a1a] rounded-lg px-4 py-3 text-sm text-white placeholder-[#333] focus:outline-none focus:border-[#2a2a2a] font-mono transition-colors"
+              />
+              <button type="submit" disabled={!input.trim() || isThinking}
+                className="w-10 h-10 bg-white rounded-lg flex items-center justify-center hover:bg-zinc-200 transition-colors disabled:opacity-30 flex-shrink-0">
+                <Send size={15} className="text-black" />
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_ACTIONS.map(a => (
+                <button key={a.label} onClick={() => handleSend(a.prompt)} disabled={isThinking}
+                  className="px-2.5 py-1 bg-[#0d0d0d] border border-[#111] rounded-full text-[9px] font-mono text-[#444] hover:text-[#888] hover:border-[#1a1a1a] transition-all disabled:opacity-30">
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right panel — spec snapshot + actions */}
+        <aside className="overflow-y-auto p-5 space-y-4 bg-[#030303]">
+
+          {/* Readiness */}
+          <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4">
+            <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-3">Readiness</p>
+            {!spec ? (
+              <p className="text-[10px] text-[#333] font-mono">No spec yet</p>
+            ) : (
+              <div className="space-y-1.5">
+                {[
+                  { label: 'Pages', ok: readiness?.hasPages },
+                  { label: 'Navigation', ok: readiness?.hasNavigation },
+                  { label: 'Primary workflow', ok: readiness?.hasPrimaryFlow },
+                  { label: 'Content', ok: readiness?.hasCoreContent },
+                  { label: 'Data model', ok: readiness?.hasRequiredDataModel },
+                ].map(row => (
+                  <div key={row.label} className="flex items-center gap-2">
+                    {row.ok
+                      ? <CheckCircle2 size={10} className="text-emerald-500 flex-shrink-0" />
+                      : <div className="w-2.5 h-2.5 rounded-full border border-[#2a2a2a] flex-shrink-0" />}
+                    <span className={`text-[10px] font-mono ${row.ok ? 'text-[#888]' : 'text-[#333]'}`}>{row.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {readiness?.blockers && readiness.blockers.length > 0 && (
+              <div className="mt-3 space-y-1">
+                {readiness.blockers.slice(0, 3).map(b => (
+                  <div key={b} className="flex items-start gap-1.5">
+                    <AlertTriangle size={9} className="text-amber-500 flex-shrink-0 mt-0.5" />
+                    <span className="text-[9px] text-amber-600 leading-snug">{b}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Spec snapshot */}
+          {spec && (
+            <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-3">
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#444]">App</p>
+              {spec.metadata.name && <p className="text-sm text-white font-mono">{spec.metadata.name}</p>}
+              {spec.metadata.summary && <p className="text-[10px] text-[#666] leading-relaxed">{spec.metadata.summary}</p>}
+              {spec.product.primaryWorkflow && (
+                <div>
+                  <p className="text-[9px] font-mono uppercase text-[#333] mb-0.5">Workflow</p>
+                  <p className="text-[10px] text-[#666]">{spec.product.primaryWorkflow}</p>
+                </div>
+              )}
+              {spec.structure.pages.length > 0 && (
+                <div>
+                  <p className="text-[9px] font-mono uppercase text-[#333] mb-1">Pages ({spec.structure.pages.length})</p>
+                  <ul className="space-y-0.5">
+                    {spec.structure.pages.slice(0, 6).map(p => (
+                      <li key={p.id} className="text-[10px] text-[#555] font-mono">/{p.slug}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Suggested actions */}
+          {suggestedActions.length > 0 && (
+            <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-2">
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#444]">Suggested</p>
+              {suggestedActions.map(a => (
+                <button key={a} onClick={() => handleSend(a)} disabled={isThinking}
+                  className="w-full text-left text-[10px] text-[#666] bg-[#0d0d0d] hover:bg-[#111] border border-[#111] rounded-lg px-3 py-2 transition-all disabled:opacity-40 font-mono">
+                  {a}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Module navigation */}
+          <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-2">
+            <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-3">Next steps</p>
+            <Link to={`/studio/${projectId}/playground`}
+              className="flex items-center justify-between w-full px-3 py-2 bg-[#0d0d0d] hover:bg-[#111] border border-[#111] rounded-lg transition-all text-[10px] font-mono text-[#666] hover:text-white">
+              <span className="flex items-center gap-2"><Layers size={11} /> Edit in Playground</span>
+              <ArrowRight size={10} />
+            </Link>
+            <Link to={`/studio/${projectId}/build`}
+              className={`flex items-center justify-between w-full px-3 py-2 bg-[#0d0d0d] border border-[#111] rounded-lg transition-all text-[10px] font-mono ${isReady ? 'hover:bg-[#111] text-[#666] hover:text-white' : 'opacity-40 cursor-not-allowed pointer-events-none text-[#333]'}`}>
+              <span className="flex items-center gap-2"><Code2 size={11} /> Build App</span>
+              {isReady ? <ArrowRight size={10} /> : <AlertTriangle size={10} />}
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

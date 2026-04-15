@@ -6,23 +6,33 @@ import {
   Navigate,
   useLocation,
   useNavigate,
-  Link
+  useParams,
+  Link,
 } from 'react-router-dom';
-import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, getRedirectResult } from './firebase';
+import {
+  auth,
+  onAuthStateChanged,
+  signOut,
+  db,
+  doc,
+  onSnapshot,
+  getRedirectResult,
+} from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppStateProvider } from './context/AppStateContext';
+
+// Views
 import LandingPage from './views/LandingPage';
-import Playground from './views/Playground';
-import Studio from './views/Studio';
-import Success from './views/Success';
-import Inference from './views/Inference';
-import Synthesis from './views/Synthesis';
-import Kinetics from './views/Kinetics';
-import Acoustics from './views/Acoustics';
-import Automation from './views/Automation';
 import Onboarding from './views/Onboarding';
-import OutreachTracker from './views/OutreachTracker';
+import Home from './views/Home';
+import ProjectHome from './views/ProjectHome';
+import Plan from './views/Plan';
+import Playground from './views/Playground';
+import Build from './views/Build';
+import Deploy from './views/Deploy';
+import Billing from './views/Billing';
 import Settings from './views/Settings';
-import ImportUpgrade from './views/Import';
+import Success from './views/Success';
 import PublicView from './views/PublicView';
 import Terms from './views/Terms';
 import Privacy from './views/Privacy';
@@ -31,10 +41,8 @@ import Marketplace from './views/Marketplace';
 import Blog from './views/Blog';
 import BlogPost from './views/BlogPost';
 import { Documentation } from './views/Documentation';
-import { useParams } from 'react-router-dom';
-import UITour from './components/UITour';
+
 import FeedbackButton from './components/FeedbackButton';
-import SentimentSurvey from './components/SentimentSurvey';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
 import {
@@ -43,226 +51,231 @@ import {
   Layers,
   Code2,
   Rocket,
+  CreditCard,
+  Settings as SettingsIcon,
   LogOut,
+  ChevronLeft,
   Menu,
   X,
-  Settings as SettingsIcon,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 
-const Sidebar = ({ user }: { user: any }) => {
+// ---------------------------------------------------------------------------
+// Project sidebar — shown for /studio/:projectId/* routes
+// ---------------------------------------------------------------------------
+function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
   const location = useLocation();
-  const [isOpen, setIsOpen] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
 
+  const base = `/studio/${projectId}`;
   const navItems = [
-    { name: 'Dashboard', path: '/studio', icon: LayoutDashboard },
-    { name: 'Plan', path: '/studio/think', icon: Sparkles },
-    { name: 'Playground', path: '/playground', icon: Layers },
-    { name: 'Build', path: '/studio/build', icon: Code2 },
-    { name: 'Deploy', path: '/studio/ship', icon: Rocket },
-    { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
+    { name: 'Home', path: base, icon: LayoutDashboard, exact: true },
+    { name: 'Plan', path: `${base}/plan`, icon: Sparkles },
+    { name: 'Playground', path: `${base}/playground`, icon: Layers },
+    { name: 'Build', path: `${base}/build`, icon: Code2 },
+    { name: 'Deploy', path: `${base}/deploy`, icon: Rocket },
+    { name: 'Billing', path: `${base}/billing`, icon: CreditCard },
+    { name: 'Settings', path: `${base}/settings`, icon: SettingsIcon },
   ];
 
   return (
-    <div 
+    <div
       id="sidebar-nav"
-      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'}`}
+      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col flex-shrink-0 transition-all duration-200 ${
+        collapsed ? 'w-[60px]' : 'w-56'
+      }`}
     >
-      <div className="p-6 flex items-center justify-between border-b border-[#222222]">
-        {isOpen && (
-          <div className="flex items-center gap-3">
-            <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
+      {/* Logo + collapse */}
+      <div className="p-4 flex items-center justify-between border-b border-[#222222] min-h-[56px]">
+        {!collapsed && (
+          <Link to="/app" className="flex items-center gap-2 min-w-0">
+            <div className="grid grid-cols-3 gap-0.5 w-4 h-4 flex-shrink-0">
               {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
+                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#444]'}`} />
               ))}
             </div>
-            <span className="font-mono text-xl tracking-tighter uppercase text-white">Yacht Labs</span>
-          </div>
+            <span className="font-mono text-sm tracking-tighter uppercase text-white truncate">
+              Yacht Labs
+            </span>
+          </Link>
         )}
-        <button onClick={() => setIsOpen(!isOpen)} className="text-[#888888] hover:text-white transition-colors">
-          {isOpen ? <X size={20} /> : <Menu size={20} />}
+        <button
+          onClick={() => setCollapsed(c => !c)}
+          className="text-[#666] hover:text-white transition-colors flex-shrink-0"
+        >
+          {collapsed ? <Menu size={16} /> : <X size={16} />}
         </button>
       </div>
 
-      <nav className="flex-1 px-4 space-y-1 mt-6">
-        {navItems.map((item) => {
-          const isActive = location.pathname === item.path;
-          const projectId = new URLSearchParams(location.search).get('project');
-          const pathWithProject = projectId ? `${item.path}?project=${projectId}` : item.path;
-          
+      {/* Back to workspace */}
+      <div className="px-3 pt-3">
+        <Link
+          to="/app"
+          className="flex items-center gap-2 px-2 py-1.5 rounded text-[#666] hover:text-white hover:bg-[#111] transition-colors text-[10px] font-mono uppercase tracking-widest"
+        >
+          <ChevronLeft size={12} />
+          {!collapsed && 'All Projects'}
+        </Link>
+      </div>
+
+      {/* Nav items */}
+      <nav className="flex-1 px-3 space-y-0.5 mt-2 overflow-y-auto">
+        {navItems.map(item => {
+          const isActive = item.exact
+            ? location.pathname === item.path
+            : location.pathname.startsWith(item.path) &&
+              (item.exact || location.pathname === item.path || location.pathname.startsWith(item.path + '/'));
           return (
             <Link
               key={item.path}
-              to={pathWithProject}
-              className={`flex items-center p-3 rounded-lg transition-colors ${
-                isActive ? 'bg-[#111111] text-white border border-[#333333]' : 'text-[#888888] hover:bg-[#111111] hover:text-white border border-transparent'
+              to={item.path}
+              title={collapsed ? item.name : undefined}
+              className={`flex items-center gap-3 px-2 py-2 rounded-lg transition-colors ${
+                isActive
+                  ? 'bg-[#111] text-white'
+                  : 'text-[#666] hover:bg-[#0d0d0d] hover:text-[#ccc]'
               }`}
             >
-              <item.icon size={18} className={isActive ? 'text-[#0074D9]' : ''} />
-              {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">{item.name}</span>}
+              <item.icon size={16} className={isActive ? 'text-[#0074D9]' : ''} />
+              {!collapsed && (
+                <span className="font-mono text-[11px] uppercase tracking-widest font-medium">
+                  {item.name}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-[#222222] bg-[#0A0A0A]">
-        <div className="flex items-center mb-4 px-2">
-          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full border border-[#333333]" />
-          {isOpen && (
-            <div className="ml-3 overflow-hidden">
-              <p className="font-mono text-xs text-white truncate">{user?.displayName}</p>
-              <p className="font-mono text-[10px] text-[#888888] truncate">{user?.email}</p>
+      {/* User */}
+      <div className="p-3 border-t border-[#222]">
+        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'justify-center' : ''}`}>
+          <img
+            src={user?.photoURL || ''}
+            alt=""
+            className="w-7 h-7 rounded-full border border-[#333] flex-shrink-0"
+          />
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] text-white truncate">{user?.displayName}</p>
+              <p className="font-mono text-[9px] text-[#666] truncate">{user?.email}</p>
             </div>
           )}
         </div>
-        <button 
+        <button
           onClick={() => signOut(auth)}
-          className="w-full flex items-center p-3 text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded-lg transition-colors border border-transparent hover:border-[#FF4444]/20"
+          title="Sign out"
+          className="w-full flex items-center justify-center gap-2 px-2 py-1.5 text-[#666] hover:text-[#ff4444] hover:bg-[#ff4444]/10 rounded transition-colors"
         >
-          <LogOut size={18} />
-          {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">Sign Out</span>}
+          <LogOut size={14} />
+          {!collapsed && (
+            <span className="font-mono text-[10px] uppercase tracking-widest">Sign Out</span>
+          )}
         </button>
       </div>
     </div>
   );
-};
+}
 
-const ThreadRedirect = () => {
-  const { id } = useParams();
-  return <Navigate to={`/studio/outreach?lead=${id}`} replace />;
-};
+// ---------------------------------------------------------------------------
+// Project layout wrapper — provides AppStateProvider + sidebar
+// ---------------------------------------------------------------------------
+function ProjectLayout({ user, profile }: { user: any; profile: any }) {
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) return <Navigate to="/app" replace />;
 
+  return (
+    <AppStateProvider projectId={projectId}>
+      <div className="flex bg-[#050505] min-h-screen">
+        <ProjectSidebar user={user} projectId={projectId} />
+        <main className="flex-1 overflow-auto relative bg-[#050505]">
+          <Routes>
+            <Route index element={<ProjectHome profile={profile} />} />
+            <Route path="plan" element={<Plan profile={profile} />} />
+            <Route path="playground" element={<Playground />} />
+            <Route path="build" element={<Build profile={profile} />} />
+            <Route path="build/run/:buildId" element={<Build profile={profile} />} />
+            <Route path="deploy" element={<Deploy profile={profile} />} />
+            <Route path="billing" element={<Billing profile={profile} />} />
+            <Route path="settings" element={<Settings profile={profile} />} />
+            <Route path="success" element={<Success />} />
+          </Routes>
+        </main>
+      </div>
+    </AppStateProvider>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// App shell
+// ---------------------------------------------------------------------------
 export default function App() {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
-  const AUTH_BOOT_TIMEOUT_MS = 8000;
-  const PROFILE_BOOT_TIMEOUT_MS = 10000;
+
   const PROFILE_CACHE_KEY_PREFIX = 'yl_profile_cache';
 
   const getCachedProfile = (uid: string) => {
     try {
       const raw = localStorage.getItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`);
       return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   };
 
-  const setCachedProfile = (uid: string, nextProfile: any) => {
+  const setCachedProfile = (uid: string, data: any) => {
     try {
-      localStorage.setItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`, JSON.stringify(nextProfile));
-    } catch {
-      // Ignore storage failures.
-    }
+      localStorage.setItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`, JSON.stringify(data));
+    } catch { /* ignore */ }
   };
 
+  // Auth
   useEffect(() => {
-    // Process any pending redirect sign-in result, then subscribe to auth state.
-    // getRedirectResult resolves quickly when there is no pending result (null),
-    // so this does not meaningfully delay the initial render.
     getRedirectResult(auth).catch((err: any) => {
-      if (err.code !== 'auth/no-current-user') {
-        console.error('Redirect sign-in error:', err);
-      }
+      if (err.code !== 'auth/no-current-user') console.error('Redirect sign-in error:', err);
     });
 
-    const authBootTimeout = setTimeout(() => {
-      // Avoid infinite splash-screen if auth bootstrap gets stuck.
-      setLoading(false);
-    }, AUTH_BOOT_TIMEOUT_MS);
-
-    const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
+    const timeout = setTimeout(() => setLoading(false), 8000);
+    const unsub = onAuthStateChanged(auth, u => {
       setUser(u);
-      if (!u) {
-        setProfile(null);
-        setLoading(false);
-      }
-      clearTimeout(authBootTimeout);
+      if (!u) { setProfile(null); setLoading(false); }
+      clearTimeout(timeout);
     });
-    return () => {
-      clearTimeout(authBootTimeout);
-      unsubscribeAuth();
-    };
+    return () => { clearTimeout(timeout); unsub(); };
   }, []);
 
-  // Check for pending surveys (deployments > 24h old)
+  // Profile
   useEffect(() => {
     if (!user) return;
-
-    const checkSurveys = async () => {
-      try {
-        const q = query(
-          collection(db, 'deployments'),
-          where('surveyCompleted', '!=', true)
-        );
-        
-        const querySnapshot = await getDocs(q);
-        const now = new Date().getTime();
-        const oneDayInMs = 24 * 60 * 60 * 1000;
-
-        const overdueDeployment = querySnapshot.docs.find(doc => {
-          const data = doc.data();
-          const deployedAt = data.deployedAt?.seconds * 1000;
-          // Only show survey if it's been 24 hours since deployment
-          return deployedAt && (now - deployedAt) > oneDayInMs;
-        });
-
-        if (overdueDeployment) {
-          setPendingSurvey({
-            id: overdueDeployment.id,
-            projectId: overdueDeployment.data().projectId
-          });
-        }
-      } catch (error) {
-        console.error("Error checking surveys:", error);
-      }
-    };
-
-    checkSurveys();
-  }, [user]);
-
-  useEffect(() => {
-    if (user) {
-      const profileBootTimeout = setTimeout(() => {
-        console.warn('Profile fetch timeout: continuing with onboarding-safe defaults.');
-        setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
+    const timeout = setTimeout(() => {
+      setProfile((p: any) => p || getCachedProfile(user.uid) || { onboarded: false });
+      setLoading(false);
+    }, 10000);
+    const unsub = onSnapshot(
+      doc(db, 'users', user.uid),
+      snap => {
+        const data = snap.exists() ? snap.data() : { onboarded: false };
+        setProfile(data);
+        if (snap.exists()) setCachedProfile(user.uid, data);
         setLoading(false);
-      }, PROFILE_BOOT_TIMEOUT_MS);
-
-      const unsubscribeProfile = onSnapshot(
-        doc(db, 'users', user.uid),
-        (snap) => {
-          const nextProfile = snap.exists() ? snap.data() : { onboarded: false };
-          setProfile(nextProfile);
-          if (snap.exists()) {
-            setCachedProfile(user.uid, nextProfile);
-          }
-          setLoading(false);
-          clearTimeout(profileBootTimeout);
-        },
-        (err) => {
-          // Firestore error (e.g. permission denied) — still unblock the UI.
-          console.error('Profile fetch error:', err);
-          setProfile((prev: any) => prev || getCachedProfile(user.uid) || { onboarded: false });
-          setLoading(false);
-          clearTimeout(profileBootTimeout);
-        }
-      );
-      return () => {
-        clearTimeout(profileBootTimeout);
-        unsubscribeProfile();
-      };
-    }
+        clearTimeout(timeout);
+      },
+      err => {
+        console.error('Profile fetch error:', err);
+        setProfile((p: any) => p || getCachedProfile(user.uid) || { onboarded: false });
+        setLoading(false);
+        clearTimeout(timeout);
+      },
+    );
+    return () => { clearTimeout(timeout); unsub(); };
   }, [user]);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <motion.div 
+        <motion.div
           animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
           className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
         />
       </div>
@@ -272,52 +285,44 @@ export default function App() {
   return (
     <ErrorBoundary>
       <Router>
-        <AppContent 
-          user={user} 
-          profile={profile} 
-          pendingSurvey={pendingSurvey} 
-          setPendingSurvey={setPendingSurvey} 
-        />
+        <AppRoutes user={user} profile={profile} />
       </Router>
     </ErrorBoundary>
   );
 }
 
-function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
+function AppRoutes({ user, profile }: { user: any; profile: any }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
-  const hasOnboardingSessionBypass = sessionStorage.getItem('onboardingComplete') === 'true';
+  const hasOnboardingBypass = sessionStorage.getItem('onboardingComplete') === 'true';
 
-  // After a redirect sign-in, honour the destination that was saved before the redirect.
   useEffect(() => {
     if (user) {
       const redirectTo = sessionStorage.getItem('authRedirectTo');
-      if (redirectTo) {
-        sessionStorage.removeItem('authRedirectTo');
-        navigate(redirectTo, { replace: true });
-      }
+      if (redirectTo) { sessionStorage.removeItem('authRedirectTo'); navigate(redirectTo, { replace: true }); }
     }
   }, [user]);
 
-  // Track page views
   useEffect(() => {
     trackEvent('page_view', { path: location.pathname });
   }, [location.pathname]);
+
+  const isOnboarded = profile?.onboarded || hasOnboardingBypass;
+
+  // Guard for authenticated studio routes
+  const requireAuth = (el: React.ReactNode) => {
+    if (!user) return <Navigate to="/" replace />;
+    if (!isOnboarded) return <Onboarding />;
+    return el;
+  };
 
   return (
     <>
       <Toaster position="top-right" theme="dark" />
       <FeedbackButton user={user} />
-      {pendingSurvey && (
-        <SentimentSurvey 
-          deploymentId={pendingSurvey.id} 
-          projectId={pendingSurvey.projectId} 
-          onClose={() => setPendingSurvey(null)} 
-        />
-      )}
       <Routes>
-        <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
+        {/* Public */}
+        <Route path="/" element={user ? <Navigate to="/app" replace /> : <LandingPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/gallery" element={<Gallery />} />
@@ -325,41 +330,38 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/docs" element={<Documentation />} />
+
+        {/* Public app views (hosted builds) */}
         <Route path="/pub/:id" element={<PublicView />} />
-        <Route path="/thread/:id" element={<ThreadRedirect />} />
-        <Route path="/playground" element={<Playground />} />
-        <Route 
-          path="/studio/*" 
-          element={
-            user ? (
-              (profile?.onboarded || hasOnboardingSessionBypass) ? (
-                <div className="flex bg-[#050505] min-h-screen">
-                  <Sidebar user={user} />
-                  <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">
-                    <UITour />
-                    <Routes>
-                      <Route index element={<Studio profile={profile} />} />
-                      <Route path="success" element={<Success />} />
-                      <Route path="think" element={<Inference profile={profile} />} />
-                      <Route path="build" element={<Synthesis profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
-                      <Route path="ship" element={<Kinetics profile={profile} />} />
-                      <Route path="listen" element={<Acoustics profile={profile} />} />
-                      <Route path="outreach" element={<OutreachTracker profile={profile} />} />
-                      <Route path="repeat" element={<Automation profile={profile} />} />
-                      <Route path="import" element={<ImportUpgrade profile={profile} />} />
-                      <Route path="marketplace" element={<Marketplace profile={profile} />} />
-                      <Route path="settings" element={<Settings profile={profile} />} />
-                    </Routes>
-                  </main>
-                </div>
-              ) : (
-                <Onboarding />
-              )
-            ) : (
-              <Navigate to="/" />
-            )
-          } 
+        <Route path="/preview/:buildId" element={<PublicView mode="preview" />} />
+        <Route path="/live/:deploymentId" element={<PublicView mode="live" />} />
+
+        {/* Workspace home */}
+        <Route
+          path="/app"
+          element={requireAuth(<Home profile={profile} />)}
         />
+        <Route
+          path="/app/projects/new"
+          element={requireAuth(<Home profile={profile} showNewProject />)}
+        />
+
+        {/* Project studio — project-based routes */}
+        <Route
+          path="/studio/:projectId/*"
+          element={requireAuth(<ProjectLayout user={user} profile={profile} />)}
+        />
+
+        {/* Legacy redirects */}
+        <Route path="/studio" element={<Navigate to="/app" replace />} />
+        <Route path="/studio/think" element={<Navigate to="/app" replace />} />
+        <Route path="/studio/build" element={<Navigate to="/app" replace />} />
+        <Route path="/studio/ship" element={<Navigate to="/app" replace />} />
+        <Route path="/studio/settings" element={<Navigate to="/app" replace />} />
+        <Route path="/playground" element={<Navigate to="/app" replace />} />
+
+        {/* Catch-all */}
+        <Route path="*" element={<Navigate to={user ? '/app' : '/'} replace />} />
       </Routes>
     </>
   );
