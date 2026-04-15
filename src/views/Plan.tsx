@@ -28,8 +28,7 @@ import {
 import { chatWithLlm } from '../lib/llm';
 import { useAppState } from '../context/AppStateContext';
 import type { SpecPatch } from '../lib/specPatch';
-import { applyPatches } from '../lib/specPatch';
-import type { AppSpec } from '../lib/appSpec';
+import { isSpecPatch } from '../lib/specPatch';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -66,31 +65,26 @@ Rules:
 Response format (always return valid JSON):
 {
   "message": "Short markdown message to the user — what you did or need.",
-  "patches": [
-    { "op": "set_metadata", "payload": { "name": "...", "summary": "..." } },
-    { "op": "set_product", "payload": { "primaryWorkflow": "...", "targetUsers": ["..."] } },
-    { "op": "add_page", "payload": { "id": "p1", "name": "Dashboard", "slug": "dashboard", "purpose": "Primary view", "sections": [] } }
+  "specPatches": [
+    { "meta": { "name": "...", "summary": "..." } },
+    { "product": { "primaryWorkflow": "...", "targetUsers": ["..."] } },
+    { "pages": [{ "id": "p1", "name": "Dashboard", "slug": "dashboard", "purpose": "Primary view", "sections": [] }] }
   ],
   "suggestedActions": ["Add auth", "Define data model", "Sketch the dashboard page"]
 }
 
-Supported patch ops:
-- set_metadata: { name, slug, summary, category, tags }
-- set_product: { targetUsers, coreJobs, primaryWorkflow, successCriteria, constraints }
-- set_constraints: { requiresAuthentication, requiresDatabase, requiresPayments, ... }
-- add_page: { id, name, slug, purpose, sections:[] }
-- update_page: { pageId, changes }
-- remove_page: { pageId }
-- add_section: { pageId, section: { id, type, name, components:[], props:{} } }
-- set_navigation: { primary: [{ label, href }] }
-- set_design: { theme, brand: { primaryColor, fontFamily, density } }
-- add_model: { id, name, tableName, fields:[{ name, type, required }], relations:[] }
-- set_auth: { provider, oauthProviders, sessionStrategy, roles }
-- add_flow: { id, name, trigger, steps, successState, errorState }
-- add_integration: { id, provider, enabled, config:{}, requiredEnvVars:[] }
-- set_build_target: { outputType, framework, styling, backendMode, qualityBar }
+Supported specPatch keys:
+- meta
+- product
+- navigation
+- pages
+- dataModels
+- workflows
+- ui
+- integrations
+- auth
 
-When you add pages, generate a nav entry for each in set_navigation.
+When you add pages, keep navigation.primary in sync.
 When the user's request is complete, suggest 2–3 concrete next steps.`;
 
 // ---------------------------------------------------------------------------
@@ -178,19 +172,20 @@ export default function Plan({ profile }: { profile: any }) {
       const raw = await chatWithLlm(contextMessages, PLAN_SYSTEM_PROMPT);
 
       // Parse the JSON response
-      let parsed: { message: string; patches?: SpecPatch[]; suggestedActions?: string[] };
+      let parsed: { message: string; specPatches?: unknown[]; suggestedActions?: string[] };
       try {
         const jsonStr = raw.match(/```json\s*([\s\S]*?)```/i)?.[1] ?? raw.match(/\{[\s\S]*\}/)?.[0] ?? raw;
         parsed = JSON.parse(jsonStr);
       } catch {
-        parsed = { message: raw, patches: [] };
+        parsed = { message: raw, specPatches: [] };
       }
+      const parsedPatches = (parsed.specPatches ?? []).filter(isSpecPatch);
 
       // Apply patches to AppSpec
-      if (parsed.patches && parsed.patches.length > 0 && spec) {
+      if (parsedPatches.length > 0 && spec) {
         try {
-          await patchSpecBatch(parsed.patches, 'plan');
-          trackEvent('plan_spec_patched', { projectId, patchCount: parsed.patches.length });
+          await patchSpecBatch(parsedPatches, 'plan');
+          trackEvent('plan_spec_patched', { projectId, patchCount: parsedPatches.length });
         } catch (err: any) {
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
@@ -203,7 +198,7 @@ export default function Plan({ profile }: { profile: any }) {
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
         content: parsed.message,
-        patches: parsed.patches ?? [],
+        patches: parsedPatches,
         timestamp: serverTimestamp(),
       };
       if (!realtimeUnavailable && messagesPath) {
@@ -412,19 +407,19 @@ export default function Plan({ profile }: { profile: any }) {
           {spec && (
             <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-3">
               <p className="text-[10px] font-mono uppercase tracking-widest text-[#444]">App</p>
-              {spec.metadata.name && <p className="text-sm text-white font-mono">{spec.metadata.name}</p>}
-              {spec.metadata.summary && <p className="text-[10px] text-[#666] leading-relaxed">{spec.metadata.summary}</p>}
+              {spec.meta.name && <p className="text-sm text-white font-mono">{spec.meta.name}</p>}
+              {spec.meta.summary && <p className="text-[10px] text-[#666] leading-relaxed">{spec.meta.summary}</p>}
               {spec.product.primaryWorkflow && (
                 <div>
                   <p className="text-[9px] font-mono uppercase text-[#333] mb-0.5">Workflow</p>
                   <p className="text-[10px] text-[#666]">{spec.product.primaryWorkflow}</p>
                 </div>
               )}
-              {spec.structure.pages.length > 0 && (
+              {spec.pages.length > 0 && (
                 <div>
-                  <p className="text-[9px] font-mono uppercase text-[#333] mb-1">Pages ({spec.structure.pages.length})</p>
+                  <p className="text-[9px] font-mono uppercase text-[#333] mb-1">Pages ({spec.pages.length})</p>
                   <ul className="space-y-0.5">
-                    {spec.structure.pages.slice(0, 6).map(p => (
+                    {spec.pages.slice(0, 6).map(p => (
                       <li key={p.id} className="text-[10px] text-[#555] font-mono">/{p.slug}</li>
                     ))}
                   </ul>

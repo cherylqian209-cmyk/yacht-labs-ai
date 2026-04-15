@@ -223,7 +223,7 @@ export default function Build({ profile }: { profile: any }) {
     trackEvent('build_started', { projectId, buildId: id });
 
     addLog('Build started');
-    addLog(`Spec: ${spec.metadata.name} v${spec.version}`);
+    addLog(`Spec: ${spec.meta.name} v${spec.version}`);
 
     try {
       // Step 1: Validate
@@ -240,13 +240,13 @@ export default function Build({ profile }: { profile: any }) {
       updateStep('plan', 'running');
       addLog('Deriving build plan from AppSpec…', 'info', 'plan');
       const buildPrompt = [
-        `App: ${spec.metadata.name}`,
-        `Summary: ${spec.metadata.summary}`,
-        `Pages: ${spec.structure.pages.map(p => p.name).join(', ')}`,
+        `App: ${spec.meta.name}`,
+        `Summary: ${spec.meta.summary}`,
+        `Pages: ${spec.pages.map(p => p.name).join(', ')}`,
         `Primary workflow: ${spec.product.primaryWorkflow}`,
         `Target users: ${spec.product.targetUsers.join(', ')}`,
-        `Features: ${spec.behavior.actions.map(a => a.name).join(', ')}`,
-        `Theme: ${spec.design.theme}, palette: ${spec.design.brand.primaryColor}`,
+        `Workflows: ${spec.workflows.map(w => w.name).join(', ')}`,
+        `Theme: ${spec.ui.theme}, palette: ${spec.ui.brand.primaryColor}`,
         `Auth required: ${spec.product.constraints.requiresAuthentication}`,
         `Database required: ${spec.product.constraints.requiresDatabase}`,
       ].join('\n');
@@ -418,9 +418,9 @@ export default function Build({ profile }: { profile: any }) {
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-xs font-mono text-white mb-0.5">{spec.metadata.name}</p>
+                <p className="text-xs font-mono text-white mb-0.5">{spec.meta.name}</p>
                 <p className="text-[10px] text-[#444] font-mono">
-                  Spec v{spec.version} · {spec.structure.pages.length} pages · {spec.data.models.length} models
+                  Spec v{spec.version} · {spec.pages.length} pages · {spec.dataModels.length} models
                 </p>
               </div>
               <div className="flex items-center gap-3">
