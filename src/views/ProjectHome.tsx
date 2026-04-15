@@ -69,18 +69,7 @@ function StatusIcon({ status }: { status: ProjectStatus }) {
 
 export default function ProjectHome({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
-  const {
-    spec,
-    latestBuild,
-    latestDeployment,
-    projectStatus,
-    loading,
-    project,
-    projectName,
-    canOpenPlayground,
-    canBuild,
-    canDeploy,
-  } = useAppState();
+  const { project, spec, latestBuild, latestDeployment, projectStatus, loading } = useAppState();
 
   if (loading) {
     return (
@@ -93,6 +82,7 @@ export default function ProjectHome({ profile }: { profile: any }) {
 
   const base = `/studio/${projectId}`;
   const readiness = spec?.readiness;
+  const readinessScore = project.readiness;
   const hasBlockers = readiness && readiness.blockers.length > 0;
 
   // Primary CTA depends on current status
@@ -204,7 +194,7 @@ export default function ProjectHome({ profile }: { profile: any }) {
         {/* Spec readiness */}
         <section className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">
           <h2 className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-4">
-            Spec Readiness
+            Spec Readiness ({readinessScore}%)
           </h2>
           {!spec ? (
             <p className="text-[#444] text-xs">Spec is initializing…</p>

@@ -72,7 +72,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function Deploy({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
-  const { spec, latestBuild, saveDeployment, canDeploy, project } = useAppState();
+  const { project, spec, latestBuild, saveDeployment, canDeploy } = useAppState();
 
   const [deployments, setDeployments] = useState<DeploymentRecord[]>([]);
   const [isDeploying, setIsDeploying] = useState(false);
@@ -95,7 +95,8 @@ export default function Deploy({ profile }: { profile: any }) {
 
   const latestDeployment = deployments[0] ?? null;
 
-  const canDeployNow = canDeploy && !isDeploying && latestBuild?.status === 'succeeded';
+  // Gate: can only deploy from a successful build
+  const canDeployNow = canDeploy && !isDeploying;
 
   const handleDeploy = async (environment: 'preview' | 'production' = 'production') => {
     if (!canDeployNow || !spec || !latestBuild || !projectId) return;
@@ -285,7 +286,7 @@ export default function Deploy({ profile }: { profile: any }) {
               <div className="flex items-center gap-2 bg-[#050505] border border-[#111] rounded-lg px-3 py-2">
                 <Globe size={11} className="text-[#333]" />
                 <span className="text-[11px] font-mono text-[#555]">
-                  {spec.deployment.subdomain ?? spec.metadata.slug}.yacht-labs.app
+                  {project.deployment?.url ?? `${spec.deployment.subdomain ?? spec.metadata.slug}.yacht-labs.app`}
                 </span>
               </div>
             )}
@@ -294,7 +295,7 @@ export default function Deploy({ profile }: { profile: any }) {
               <button
                 onClick={() => handleDeploy('preview')}
                 disabled={!canDeployNow}
-                className="flex items-center gap-2 px-4 py-2 border border-[#222] rounded-lg font-mono uppercase text-xs tracking-widest text-[#666] hover:text-white hover:border-[#333] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-4 py-2 border border-[#222] rounded-lg font-mono uppercase text-xs tracking-widest text-[#666] hover:text-white hover:border-[#333] transition-colors disabled:opacity-30"
               >
                 {isDeploying ? <Loader2 size={12} className="animate-spin" /> : <Rocket size={12} />}
                 Deploy Preview
@@ -302,7 +303,7 @@ export default function Deploy({ profile }: { profile: any }) {
               <button
                 onClick={() => handleDeploy('production')}
                 disabled={!canDeployNow}
-                className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30"
               >
                 {isDeploying ? <Loader2 size={12} className="animate-spin" /> : <Rocket size={12} />}
                 Deploy to Production

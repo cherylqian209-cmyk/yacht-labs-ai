@@ -1,8 +1,8 @@
 /**
  * AppStateContext — canonical shared state for one project.
  *
- * Provides: canonical project pipeline state (from projects/{id}), latest BuildRecord,
- * latest DeploymentRecord, and mutation helpers.
+ * Exposes a single project model that all screens consume:
+ * { spec, readiness, build, deployment }
  */
 
 import React, {
@@ -15,7 +15,6 @@ import React, {
 } from 'react';
 import {
   db,
-  auth,
   doc,
   onSnapshot,
   setDoc,
@@ -28,7 +27,7 @@ import {
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
-  blankAppSpec,
+  SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
   deriveProjectStatus,
@@ -37,32 +36,38 @@ import {
 import type { SpecPatch } from '../lib/specPatch';
 import { applyPatch } from '../lib/specPatch';
 import {
-  BUILD_READINESS_THRESHOLD,
-  deriveSpecStatus,
-  getDefaultPipelineProjectState,
-  scoreReadiness,
-  toProjectBuildStatus,
-  toProjectDeployStatus,
-  type PipelineProjectState,
+  assertProjectInvariants,
+  canBuild,
+  canDeploy,
+  createProjectModel,
+  type ProjectModel,
 } from '../lib/projectState';
 
 export interface AppStateContextValue {
+  /** Single canonical project model that all modules read. */
+  project: ProjectModel;
+  /** Convenience alias to project.spec */
   spec: AppSpec | null;
+  /** Most recent build record (full payload). */
   latestBuild: BuildRecord | null;
+  /** Most recent deployment record (full payload). */
   latestDeployment: DeploymentRecord | null;
+  /** Derived project status from real state. */
   projectStatus: ProjectStatus;
-  project: PipelineProjectState;
-  projectName: string;
-  canOpenPlayground: boolean;
+  /** Capability flags derived from canonical state. */
   canBuild: boolean;
   canDeploy: boolean;
+  /** True while the first Firestore snapshot is in flight. */
   loading: boolean;
   error: string | null;
+  /** True while a mutation write is in flight. */
   saving: boolean;
+
   patchSpec: (
     patch: SpecPatch,
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
+
   patchSpecBatch: (
     patches: SpecPatch[],
     source: AppSpec['source']['lastModifiedBy'],
@@ -71,19 +76,24 @@ export interface AppStateContextValue {
     planTurnInput: { patches: SpecPatch[] },
   ) => Promise<{ updatedSpec: AppSpec | null; appliedPatchCount: number }>;
 
-  /** Write a new BuildRecord. Called by Build module when a build completes. */
   saveBuild: (build: BuildRecord) => Promise<void>;
+
   saveDeployment: (deployment: DeploymentRecord) => Promise<void>;
 }
 
+const EMPTY_PROJECT: ProjectModel = {
+  spec: null,
+  readiness: 0,
+  build: null,
+  deployment: null,
+};
+
 const AppStateContext = createContext<AppStateContextValue>({
+  project: EMPTY_PROJECT,
   spec: null,
   latestBuild: null,
   latestDeployment: null,
   projectStatus: 'draft',
-  project: getDefaultPipelineProjectState(),
-  projectName: 'Untitled',
-  canOpenPlayground: false,
   canBuild: false,
   canDeploy: false,
   loading: false,
@@ -102,11 +112,7 @@ interface AppStateProviderProps {
   children: React.ReactNode;
 }
 
-export function AppStateProvider({
-  projectId,
-  projectName: projectNameProp,
-  children,
-}: AppStateProviderProps) {
+export function AppStateProvider({ projectId, children }: AppStateProviderProps) {
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
@@ -130,44 +136,9 @@ export function AppStateProvider({
     const projectRef = doc(db, 'projects', projectId);
 
     const unsub = onSnapshot(
-      projectRef,
-      async (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as any;
-          const defaults = getDefaultPipelineProjectState();
-          const merged: PipelineProjectState = {
-            spec: {
-              ...defaults.spec,
-              ...(data.spec ?? {}),
-            },
-            build: {
-              ...defaults.build,
-              ...(data.build ?? {}),
-            },
-            deploy: {
-              ...defaults.deploy,
-              ...(data.deploy ?? {}),
-            },
-          };
-
-          setProject(merged);
-          setSpec(merged.spec.appSpec ?? null);
-          setProjectName(data.name ?? projectNameProp ?? 'Untitled');
-
-          const missingPipeline = !data.spec || !data.build || !data.deploy;
-          if (missingPipeline) {
-            await updateDoc(projectRef, {
-              spec: merged.spec,
-              build: merged.build,
-              deploy: merged.deploy,
-              updatedAt: serverTimestamp(),
-            });
-          }
-        } else {
-          setSpec(null);
-          setProject(getDefaultPipelineProjectState());
-          setProjectName(projectNameProp ?? 'Untitled');
-        }
+      specRef,
+      (snap) => {
+        setSpec(snap.exists() ? (snap.data() as AppSpec) : null);
         setLoading(false);
       },
       (err) => {
@@ -178,7 +149,7 @@ export function AppStateProvider({
     );
 
     return () => unsub();
-  }, [projectId, projectNameProp]);
+  }, [projectId]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -219,41 +190,47 @@ export function AppStateProvider({
     return () => unsub();
   }, [projectId]);
 
+  const project = useMemo(
+    () => createProjectModel(spec, latestBuild, latestDeployment),
+    [spec, latestBuild, latestDeployment],
+  );
+
+  useEffect(() => {
+    try {
+      assertProjectInvariants(project);
+      setError((prev) => (prev?.startsWith('Invariant failed') ? null : prev));
+    } catch (err: any) {
+      console.error('[AppStateContext] invariant violation:', err);
+      setError(err.message ?? 'Invariant failed');
+    }
+  }, [project]);
+
   const projectStatus = useMemo(
     () => deriveProjectStatus(spec, latestBuild, latestDeployment),
     [spec, latestBuild, latestDeployment],
   );
-
-  const canOpenPlayground = Boolean(project.spec.appSpec);
-  const canBuild = Boolean(project.spec.appSpec) && project.spec.readinessScore >= BUILD_READINESS_THRESHOLD;
-  const canDeploy = Boolean(project.build.lastSuccessfulBuildId);
 
   const patchSpec = useCallback(
     async (
       patch: SpecPatch,
       source: AppSpec['source']['lastModifiedBy'],
     ) => {
-      if (!projectId) return;
+      if (!spec || !projectId) {
+        throw new Error('Cannot patch spec: no spec exists for this project yet.');
+      }
+
+      const next = applyPatch(spec, patch, source);
+      const nextProject = createProjectModel(next, latestBuild, latestDeployment);
+      assertProjectInvariants(nextProject);
+
       setSaving(true);
       try {
-        const baseSpec = spec ?? ({
-          id: `spec_${projectId}`,
-          ...blankAppSpec(projectId, projectName),
-        } as AppSpec);
-        const next = applyPatch(baseSpec, patch, source);
-        await updateDoc(doc(db, 'projects', projectId), {
-          spec: {
-            status: deriveSpecStatus(next),
-            readinessScore: scoreReadiness(next),
-            appSpec: next,
-          },
-          updatedAt: serverTimestamp(),
-        });
+        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);
       }
     },
-    [projectId, projectName, spec],
+    [spec, projectId, latestBuild, latestDeployment],
   );
 
   const patchSpecBatch = useCallback(
@@ -261,67 +238,33 @@ export function AppStateProvider({
       patches: SpecPatch[],
       source: AppSpec['source']['lastModifiedBy'],
     ) => {
-      if (!projectId || patches.length === 0) return;
+      if (!spec || !projectId) {
+        throw new Error('Cannot patch spec: no spec exists for this project yet.');
+      }
+      if (patches.length === 0) return;
+
+      const next = patches.reduce(
+        (s, p) => applyPatch(s, p, source),
+        spec,
+      );
+      const nextProject = createProjectModel(next, latestBuild, latestDeployment);
+      assertProjectInvariants(nextProject);
+
       setSaving(true);
       try {
-        const baseSpec = spec ?? ({
-          id: `spec_${projectId}`,
-          ...blankAppSpec(projectId, projectName),
-        } as AppSpec);
-        const next = patches.reduce(
-          (s, p) => applyPatch(s, p, source),
-          baseSpec,
-        );
-        await updateDoc(doc(db, 'projects', projectId), {
-          spec: {
-            status: deriveSpecStatus(next),
-            readinessScore: scoreReadiness(next),
-            appSpec: next,
-          },
-          updatedAt: serverTimestamp(),
-        });
+        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);
       }
     },
-    [projectId, projectName, spec],
-  );
-
-  const updateProjectSpecFromPlanTurn = useCallback(
-    async ({ patches }: { patches: SpecPatch[] }) => {
-      if (!projectId || patches.length === 0) {
-        return { updatedSpec: spec, appliedPatchCount: 0 };
-      }
-
-      setSaving(true);
-      try {
-        const specRef = doc(db, SPEC_DOC_PATH(projectId));
-        const currentSnap = await getDoc(specRef);
-        const currentSpec = currentSnap.exists()
-          ? (currentSnap.data() as AppSpec)
-          : ({
-              id: `spec_${projectId}`,
-              ...blankAppSpec(projectId, projectName ?? 'Untitled'),
-              ownerId: auth.currentUser?.uid ?? '',
-            } as AppSpec);
-
-        const updatedSpec = patches.reduce(
-          (draft, patch) => applyPatch(draft, patch, 'plan'),
-          currentSpec,
-        );
-        await setDoc(specRef, updatedSpec, { merge: false });
-        setSpec(updatedSpec);
-        return { updatedSpec, appliedPatchCount: patches.length };
-      } finally {
-        setSaving(false);
-      }
-    },
-    [projectId, projectName, spec],
+    [spec, projectId, latestBuild, latestDeployment],
   );
 
   const saveBuild = useCallback(
     async (build: BuildRecord) => {
       if (!projectId) return;
+      const nextProject = createProjectModel(spec, build, latestDeployment);
+      assertProjectInvariants(nextProject);
       await setDoc(doc(db, `projects/${projectId}/builds/${build.id}`), build);
       await updateDoc(doc(db, 'projects', projectId), {
         build: {
@@ -332,12 +275,14 @@ export function AppStateProvider({
         updatedAt: serverTimestamp(),
       });
     },
-    [project.build.lastSuccessfulBuildId, projectId],
+    [projectId, spec, latestDeployment],
   );
 
   const saveDeployment = useCallback(
     async (deployment: DeploymentRecord) => {
       if (!projectId) return;
+      const nextProject = createProjectModel(spec, latestBuild, deployment);
+      assertProjectInvariants(nextProject);
       await setDoc(
         doc(db, `projects/${projectId}/deployments/${deployment.id}`),
         deployment,
@@ -349,21 +294,19 @@ export function AppStateProvider({
         updatedAt: serverTimestamp(),
       });
     },
-    [projectId],
+    [projectId, spec, latestBuild],
   );
 
   return (
     <AppStateContext.Provider
       value={{
+        project,
         spec,
         latestBuild,
         latestDeployment,
         projectStatus,
-        project,
-        projectName,
-        canOpenPlayground,
-        canBuild,
-        canDeploy,
+        canBuild: canBuild(project),
+        canDeploy: canDeploy(project),
         loading,
         error,
         saving,

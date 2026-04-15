@@ -27,6 +27,7 @@ import {
 import { chatWithLlm } from '../lib/llm';
 import { useAppState } from '../context/AppStateContext';
 import type { SpecPatch } from '../lib/specPatch';
+import type { AppSpec } from '../lib/appSpec';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -117,7 +118,7 @@ const QUICK_ACTIONS = [
 export default function Plan({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, updateProjectSpecFromPlanTurn, saving } = useAppState();
+  const { project, spec, patchSpecBatch, saving } = useAppState();
 
   const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [input, setInput] = useState('');
@@ -201,7 +202,8 @@ export default function Plan({ profile }: { profile: any }) {
         parsed = { message: raw, patches: [] };
       }
 
-      let appliedPatchCount = 0;
+      // Apply patches to AppSpec and only report success if persistence succeeds.
+      let patchPersistenceFailed = false;
       if (parsed.patches && parsed.patches.length > 0) {
         try {
           const result = await updateProjectSpecFromPlanTurn({ patches: parsed.patches });
@@ -213,7 +215,7 @@ export default function Plan({ profile }: { profile: any }) {
           }
           trackEvent('plan_spec_patched', { projectId, patchCount: appliedPatchCount });
         } catch (err: any) {
-          persistedSpec = false;
+          patchPersistenceFailed = true;
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
         }
@@ -228,10 +230,10 @@ export default function Plan({ profile }: { profile: any }) {
 
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
-        content: appliedPatchCount > 0
-          ? parsed.message
-          : `${parsed.message}\n\n_No persisted AppSpec updates were applied on this turn._`,
-        patches: appliedPatchCount > 0 ? (parsed.patches ?? []) : [],
+        content: patchPersistenceFailed
+          ? `I could not persist those spec updates, so no changes were applied. Please retry.\n\n${parsed.message}`
+          : parsed.message,
+        patches: patchPersistenceFailed ? [] : (parsed.patches ?? []),
         timestamp: serverTimestamp(),
       };
       if (!realtimeUnavailable && messagesPath) {
@@ -274,6 +276,7 @@ export default function Plan({ profile }: { profile: any }) {
   };
 
   const readiness = spec?.readiness;
+  const readinessScore = project.readiness;
   const isReady = readiness && !readiness.blockers.length;
 
   return (

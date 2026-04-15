@@ -1,5 +1,4 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -13,7 +12,6 @@ import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } f
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 import { useAppState } from '../context/AppStateContext';
-import { auth, db, doc, onSnapshot, setDoc, serverTimestamp } from '../firebase';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
@@ -230,7 +228,7 @@ function uiSchemaToSpecPatches(schema: UISchema): any[] {
 export default function Playground() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving, canOpenPlayground } = useAppState();
+  const { project, spec, patchSpecBatch, saving } = useAppState();
 
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
@@ -250,20 +248,28 @@ export default function Playground() {
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
   const [specSeeded, setSpecSeeded] = useState(false);
+  const lastSyncedSpecVersion = useRef<number | null>(null);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Seed UISchema from AppSpec on first open
+  // Keep the editor synced to the canonical spec state.
   useEffect(() => {
-    if (!specSeeded && spec) {
-      const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
-      // Only replace if the spec has real pages (avoid overwriting user's work with blank)
-      if (spec.structure?.pages?.length > 0) {
-        dispatch({ type: 'SET', schema: seeded });
-      }
-      setSpecSeeded(true);
+    if (!spec) {
+      setSpecSeeded(false);
+      lastSyncedSpecVersion.current = null;
+      return;
     }
-  }, [spec, specSeeded]);
+
+    if (lastSyncedSpecVersion.current === spec.version) return;
+
+    const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
+    if (spec.structure?.pages?.length > 0) {
+      dispatch({ type: 'SET', schema: seeded });
+    }
+
+    lastSyncedSpecVersion.current = spec.version;
+    setSpecSeeded(true);
+  }, [spec]);
 
   // Autosave UISchema to AppSpec (debounced 2s after last change)
   useEffect(() => {
@@ -279,6 +285,37 @@ export default function Playground() {
     }, 2000);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
   }, [schema, specSeeded]);
+
+
+  if (!spec) {
+    return (
+      <div className="min-h-screen bg-[#050505] p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-8">
+            <p className="text-white font-mono text-sm mb-2">No AppSpec yet</p>
+            <p className="text-[#555] text-xs mb-4">
+              Playground uses the live project spec. Create a spec in Plan, then come back to edit it visually.
+            </p>
+            <p className="text-[#444] text-[10px] font-mono mb-5">Readiness: {project.readiness}%</p>
+            <div className="flex gap-3">
+              <Link
+                to={`/studio/${projectId}/plan`}
+                className="px-4 py-2 bg-white text-black rounded-lg text-xs font-mono uppercase tracking-widest"
+              >
+                Go to Plan
+              </Link>
+              <button
+                onClick={() => dispatch({ type: 'SET', schema: clone(SAAS_SCHEMA) })}
+                className="px-4 py-2 border border-[#222] rounded-lg text-xs font-mono uppercase tracking-widest text-[#888] hover:text-white"
+              >
+                Load Demo Template
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Hide hint after 8s or first interaction
   useEffect(() => {

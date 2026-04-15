@@ -1,73 +1,74 @@
 import type { AppSpec, BuildRecord, DeploymentRecord } from './appSpec';
 
-export type ProjectSpecStatus = 'empty' | 'draft' | 'ready';
-export type ProjectBuildStatus = 'idle' | 'queued' | 'running' | 'failed' | 'succeeded';
-export type ProjectDeployStatus = 'idle' | 'queued' | 'running' | 'failed' | 'succeeded';
-
-export interface ProjectSpecState {
-  status: ProjectSpecStatus;
-  readinessScore: number;
-  appSpec: AppSpec | null;
-}
-
 export interface ProjectBuildState {
-  status: ProjectBuildStatus;
-  lastSuccessfulBuildId: string | null;
+  status: BuildRecord['status'];
+  id: string;
 }
 
-export interface ProjectDeployState {
-  status: ProjectDeployStatus;
+export interface ProjectDeploymentState {
+  status: DeploymentRecord['status'];
+  url: string;
 }
 
-export interface PipelineProjectState {
-  spec: ProjectSpecState;
-  build: ProjectBuildState;
-  deploy: ProjectDeployState;
+export interface ProjectModel {
+  spec: AppSpec | null;
+  readiness: number;
+  build: ProjectBuildState | null;
+  deployment: ProjectDeploymentState | null;
 }
 
-export const BUILD_READINESS_THRESHOLD = 80;
+const readinessChecks = (spec: AppSpec) => [
+  spec.readiness.hasPages,
+  spec.readiness.hasNavigation,
+  spec.readiness.hasPrimaryFlow,
+  spec.readiness.hasCoreContent,
+  spec.readiness.hasRequiredDataModel,
+  spec.readiness.hasAuthConfigured,
+  spec.readiness.hasIntegrationConfig,
+];
 
-export function getDefaultPipelineProjectState(): PipelineProjectState {
+export function computeProjectReadiness(spec: AppSpec | null): number {
+  if (!spec) return 0;
+  const checks = readinessChecks(spec);
+  const passed = checks.filter(Boolean).length;
+  const score = Math.round((passed / checks.length) * 100);
+  return Math.max(score, 1);
+}
+
+export function createProjectModel(
+  spec: AppSpec | null,
+  latestBuild: BuildRecord | null,
+  latestDeployment: DeploymentRecord | null,
+): ProjectModel {
   return {
-    spec: { status: 'empty', readinessScore: 0, appSpec: null },
-    build: { status: 'idle', lastSuccessfulBuildId: null },
-    deploy: { status: 'idle' },
+    spec,
+    readiness: computeProjectReadiness(spec),
+    build: latestBuild ? { status: latestBuild.status, id: latestBuild.id } : null,
+    deployment: latestDeployment
+      ? { status: latestDeployment.status, url: latestDeployment.yachtLabsUrl }
+      : null,
   };
 }
 
-export function scoreReadiness(spec: AppSpec): number {
-  const checks = [
-    spec.readiness.hasPages,
-    spec.readiness.hasNavigation,
-    spec.readiness.hasPrimaryFlow,
-    spec.readiness.hasCoreContent,
-    spec.readiness.hasRequiredDataModel,
-    spec.readiness.hasAuthConfigured,
-    spec.readiness.hasIntegrationConfig,
-  ];
-  const completed = checks.filter(Boolean).length;
-  return Math.round((completed / checks.length) * 100);
+/** Enforce strict invariants so screens cannot drift into contradictory states. */
+export function assertProjectInvariants(project: ProjectModel): void {
+  if (project.spec === null && project.readiness !== 0) {
+    throw new Error('Invariant failed: spec === null requires readiness = 0.');
+  }
+
+  if (project.spec !== null && project.readiness <= 0) {
+    throw new Error('Invariant failed: spec !== null requires readiness > 0.');
+  }
+
+  if (project.deployment !== null && (!project.build || project.build.status !== 'succeeded')) {
+    throw new Error('Invariant failed: deployment requires a successful build.');
+  }
 }
 
-export function deriveSpecStatus(spec: AppSpec | null): ProjectSpecStatus {
-  if (!spec) return 'empty';
-  return spec.readiness.blockers.length === 0 ? 'ready' : 'draft';
+export function canBuild(project: ProjectModel): boolean {
+  return project.spec !== null;
 }
 
-export function toProjectBuildStatus(status: BuildRecord['status']): ProjectBuildStatus {
-  if (status === 'queued') return 'queued';
-  if (status === 'building') return 'running';
-  if (status === 'failed' || status === 'cancelled') return 'failed';
-  if (status === 'succeeded') return 'succeeded';
-  return 'idle';
-}
-
-export function toProjectDeployStatus(
-  status: DeploymentRecord['status'],
-): ProjectDeployStatus {
-  if (status === 'pending') return 'queued';
-  if (status === 'deploying') return 'running';
-  if (status === 'failed' || status === 'rolled_back') return 'failed';
-  if (status === 'live') return 'succeeded';
-  return 'idle';
+export function canDeploy(project: ProjectModel): boolean {
+  return project.build?.status === 'succeeded';
 }
