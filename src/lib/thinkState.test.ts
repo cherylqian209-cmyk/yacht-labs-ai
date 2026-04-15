@@ -51,6 +51,35 @@ test('parseThinkJson extracts partial BuildSpec payload', () => {
   assert.equal(parsed.suggestedDirections.length, 1);
 });
 
+test('parseThinkJson supports structured pipeline payload format', () => {
+  const parsed = parseThinkJson(`{
+    "summary": "Generated complete app spec.",
+    "specPatch": {
+      "appCategory": "analytics"
+    },
+    "fullSpec": {
+      "targetUser": "Revenue operations teams"
+    },
+    "buildPlan": {
+      "frontend": ["Build 3-page workspace"],
+      "backend": ["Create API handlers"],
+      "data": ["Seed sample opportunities"],
+      "uiPolish": ["Refine spacing and hover states"]
+    },
+    "validationReport": {
+      "valid": true,
+      "checks": [
+        { "name": "navigation", "passed": true, "details": "All routes wired." }
+      ]
+    }
+  }`);
+
+  assert.equal(parsed.assistantMessage.includes('Generated complete app spec.'), true);
+  assert.equal(parsed.assistantMessage.includes('Validation passed.'), true);
+  assert.equal(parsed.specPatch.appCategory, 'analytics');
+  assert.equal(parsed.specPatch.targetUser, 'Revenue operations teams');
+});
+
 test('serializeBuildSpec returns machine-readable JSON', () => {
   const spec = inferMissingSpecFields({ appName: 'Atlas', appCategory: 'saas_dashboard' });
   const serialized = serializeBuildSpec(spec);
