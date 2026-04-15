@@ -1,7 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { UISchema, SchemaComponent, PaletteKey } from '../../lib/playgroundSchema';
-import { setAtPath } from '../../lib/playgroundSchema';
 
 import {
   NavbarPreview,
