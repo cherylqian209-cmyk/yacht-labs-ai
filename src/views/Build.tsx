@@ -31,7 +31,7 @@ import {
   serverTimestamp,
 } from '../firebase';
 import { useAppState } from '../context/AppStateContext';
-import { runBuildPipeline, parseGeneratedFiles } from '../lib/buildEngine';
+import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import type { BuildRecord, BuildStep, BuildLogEntry } from '../lib/appSpec';
 import { BUILDS_COLLECTION } from '../lib/appSpec';
@@ -263,8 +263,8 @@ export default function Build({ profile }: { profile: any }) {
 
       let generatedFiles: { name: string; content: string }[] = [];
       try {
-        const raw = await runBuildPipeline(buildPrompt);
-        generatedFiles = parseGeneratedFiles(raw);
+        const pipeline = await runBuildPipeline(buildPrompt);
+        generatedFiles = pipeline.files;
         addLog(`Generated ${generatedFiles.length} file(s) ✓`, 'info', 'generate');
       } catch (genErr: any) {
         addLog(`Code generation error: ${genErr.message}`, 'error', 'generate');

@@ -20,6 +20,7 @@ import {
   serverTimestamp,
   query,
   onSnapshot,
+  getDocs,
   orderBy,
   writeBatch,
   doc,
@@ -232,12 +233,10 @@ export default function Plan({ profile }: { profile: any }) {
     if (!messagesPath) return;
     const toastId = toast.loading('Clearing…');
     try {
-      const snap = await new Promise<any[]>(resolve => {
-        const q = query(collection(db, messagesPath));
-        onSnapshot(q, s => resolve(s.docs), { once: true } as any);
-      });
+      const q = query(collection(db, messagesPath));
+      const snap = await getDocs(q);
       const batch = writeBatch(db);
-      snap.forEach(d => batch.delete(d.ref));
+      snap.docs.forEach(d => batch.delete(d.ref));
       await batch.commit();
       setSuggestedActions([]);
       toast.success('Conversation cleared', { id: toastId });
