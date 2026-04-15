@@ -12,6 +12,8 @@ import { trackEvent } from '../lib/analytics';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
+import { appStateToBuildSpec, isAppStateLike } from '../lib/appState';
+import { serializeBuildSpec } from '../lib/thinkState';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -368,6 +370,22 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       if (cachedSpec) {
         setPrompt(cachedSpec);
         return;
+      }
+
+      try {
+        const appStateRef = doc(db, `projects/${projectId}/appState/current`);
+        const appStateSnap = await getDoc(appStateRef);
+        if (appStateSnap.exists()) {
+          const data = appStateSnap.data();
+          if (isAppStateLike(data)) {
+            const normalized = serializeBuildSpec(appStateToBuildSpec(data));
+            setPrompt(normalized);
+            sessionStorage.setItem(`thinkBuildSpec:${projectId}`, normalized);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to legacy thinkSpec behavior.
       }
 
       if (!thinkSpecId) return;

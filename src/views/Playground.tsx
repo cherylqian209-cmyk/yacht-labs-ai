@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -282,6 +283,66 @@ export default function Playground() {
     const t = setTimeout(() => setShowHint(false), 8000);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const ref = doc(db, `projects/${projectId}/appState/current`);
+    const unsubscribe = onSnapshot(ref, (snap) => {
+      if (!snap.exists()) {
+        const defaultState = createDefaultAppState({
+          projectId,
+          ownerId: auth.currentUser?.uid,
+          name: 'Yacht Labs Workspace',
+        });
+        appStateRef.current = defaultState;
+        const mappedSchema = appStateToUISchema(defaultState);
+        isHydratingRef.current = true;
+        dispatch({ type: 'SET', schema: mappedSchema });
+        lastPersistedSchemaRef.current = JSON.stringify(mappedSchema);
+        return;
+      }
+
+      const data = snap.data();
+      if (!isAppStateLike(data)) return;
+      appStateRef.current = data;
+      const mappedSchema = appStateToUISchema(data);
+      const serialized = JSON.stringify(mappedSchema);
+      if (serialized === lastPersistedSchemaRef.current) return;
+      isHydratingRef.current = true;
+      dispatch({ type: 'SET', schema: mappedSchema });
+      lastPersistedSchemaRef.current = serialized;
+    });
+
+    return () => unsubscribe();
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId || !appStateRef.current) return;
+    if (isHydratingRef.current) {
+      isHydratingRef.current = false;
+      return;
+    }
+
+    const serialized = JSON.stringify(schema);
+    if (serialized === lastPersistedSchemaRef.current) return;
+    lastPersistedSchemaRef.current = serialized;
+
+    const timeout = setTimeout(async () => {
+      const nextAppState = applyUISchemaToAppState(appStateRef.current as AppState, schema);
+      appStateRef.current = nextAppState;
+      await setDoc(
+        doc(db, `projects/${projectId}/appState/current`),
+        {
+          ...nextAppState,
+          updatedAt: serverTimestamp(),
+          projectId,
+        },
+        { merge: true }
+      );
+    }, 500);
+
+    return () => clearTimeout(timeout);
+  }, [schema, projectId]);
 
   const hideHint = useCallback(() => setShowHint(false), []);
 

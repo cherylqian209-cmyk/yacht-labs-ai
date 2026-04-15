@@ -29,6 +29,7 @@ import {
   THINK_SYSTEM_PROMPT,
   validateBuildSpec,
 } from '../lib/thinkState';
+import { appStateFromBuildSpec, appStateToBuildSpec, createDefaultAppState, isAppStateLike } from '../lib/appState';
 
 const QUICK_ACTIONS = [
   { label: 'Define user', value: 'Define the primary user persona, pain points, and buying trigger for this product.' },
@@ -99,7 +100,7 @@ export default function Inference({ profile }: { profile: any }) {
   const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const stateDocRef = useMemo(() => (projectId ? doc(db, `projects/${projectId}/thinkState/current`) : null), [projectId]);
+  const stateDocRef = useMemo(() => (projectId ? doc(db, `projects/${projectId}/appState/current`) : null), [projectId]);
 
   useEffect(() => {
     if (!stateDocRef) return;
@@ -108,7 +109,10 @@ export default function Inference({ profile }: { profile: any }) {
       (snap) => {
         if (!snap.exists()) return;
         const data = snap.data() as Partial<BuildSpec>;
-        setProductState(inferMissingSpecFields(data));
+        const nextSpec = isAppStateLike(data)
+          ? appStateToBuildSpec(data)
+          : inferMissingSpecFields(data);
+        setProductState(nextSpec);
         const dirs = Array.isArray((data as any).suggestedDirections) ? (data as any).suggestedDirections : [];
         setSuggestedDirections(dirs.slice(0, 4));
       },
@@ -149,10 +153,15 @@ export default function Inference({ profile }: { profile: any }) {
 
   const persistState = async (nextState: BuildSpec, nextDirections: string[] = suggestedDirections) => {
     if (!stateDocRef || !auth.currentUser) return;
+    const nextAppState = appStateFromBuildSpec(nextState, {
+      projectId: projectId || 'unknown',
+      ownerId: auth.currentUser.uid,
+      previousVersion: 0,
+    });
     await setDoc(
       stateDocRef,
       {
-        ...nextState,
+        ...nextAppState,
         suggestedDirections: nextDirections.slice(0, 4),
         updatedAt: serverTimestamp(),
         ownerId: auth.currentUser.uid,
@@ -305,6 +314,11 @@ export default function Inference({ profile }: { profile: any }) {
         ownerId: auth.currentUser.uid,
         source: 'think_structured_state',
         structuredState: productState,
+        appState: appStateFromBuildSpec(productState, {
+          projectId,
+          ownerId: auth.currentUser.uid,
+          previousVersion: 0,
+        }),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -344,7 +358,11 @@ export default function Inference({ profile }: { profile: any }) {
       const existing = await getDoc(stateDocRef);
       if (existing.exists()) return;
       await setDoc(stateDocRef, {
-        ...inferMissingSpecFields(),
+        ...createDefaultAppState({
+          projectId,
+          ownerId: auth.currentUser?.uid,
+          name: 'Yacht Labs Workspace',
+        }),
         projectId,
         updatedAt: serverTimestamp(),
       }, { merge: true });

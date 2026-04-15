@@ -82,24 +82,6 @@ export default function Studio({ profile }: { profile: any }) {
     }
   }, [searchParams, profile?.isPro]);
 
-  const [activeVisitors, setActiveVisitors] = useState(0);
-
-  useEffect(() => {
-    if (currentProject?.isLaunched) {
-      const interval = setInterval(() => {
-        setActiveVisitors(prev => {
-          const change = Math.floor(Math.random() * 3) - 1; // -1, 0, 1, or 2
-          return Math.max(0, prev + change);
-        });
-      }, 5000);
-      
-      // Initial burst
-      setActiveVisitors(Math.floor(Math.random() * 10) + 5);
-      
-      return () => clearInterval(interval);
-    }
-  }, [currentProject?.isLaunched]);
-
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProjectName || !auth.currentUser) return;
@@ -142,14 +124,6 @@ export default function Studio({ profile }: { profile: any }) {
       timestamp: new Date().toISOString()
     };
     console.log("Cargo Prep Complete:", launchPackage);
-
-    // Step 2: The Pitch (Inference)
-    // In a real app, we'd call Gemini here. For the demo, we'll simulate the AI generation.
-    const pitches = {
-      x: `I just launched ${currentProject.name} using @YachtLabs. It solves the manual build problem in under 5 minutes. Check it out: ${launchPackage.url}`,
-      linkedin: `Excited to announce the launch of ${currentProject.name}. Built entirely on the Yacht Labs platform, this project represents a new standard in rapid development. View the live build: ${launchPackage.url}`,
-      indiehackers: `Just shipped ${currentProject.name}. Technical stack: React, Tailwind, Firebase. Built in record time using Yacht Labs' synthesis engine. Feedback welcome! ${launchPackage.url}`
-    };
 
     const steps = [
       "Cargo Prep: Bundling Launch Package...",
@@ -264,27 +238,29 @@ export default function Studio({ profile }: { profile: any }) {
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                 <TrendingUp size={80} className="text-white" />
               </div>
-              <p className="tech-label mb-2">Velocity</p>
-              <p className="text-4xl font-mono text-white mb-1">{activeVisitors}</p>
+              <p className="tech-label mb-2">Project</p>
+              <p className="text-2xl font-mono text-white mb-1">Live</p>
               <p className="text-[10px] font-mono text-green-500 uppercase tracking-widest flex items-center gap-1">
-                <Activity size={10} /> Active Visitors
+                <Activity size={10} /> Deployment Status
               </p>
             </div>
             <div className="tech-panel p-8 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                 <MessageSquare size={80} className="text-white" />
               </div>
-              <p className="tech-label mb-2">Resonance</p>
-              <p className="text-4xl font-mono text-white mb-1">48</p>
-              <p className="text-[10px] font-mono text-[#0074D9] uppercase tracking-widest">Social Mentions</p>
+              <p className="tech-label mb-2">Current Build</p>
+              <p className="text-2xl font-mono text-white mb-1">{currentProject.id.slice(0, 8)}</p>
+              <p className="text-[10px] font-mono text-[#0074D9] uppercase tracking-widest">Project Identifier</p>
             </div>
             <div className="tech-panel p-8 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
                 <Users size={80} className="text-white" />
               </div>
-              <p className="tech-label mb-2">Conversion</p>
-              <p className="text-4xl font-mono text-white mb-1">3 <span className="text-lg text-[#555555]">/ 50</span></p>
-              <p className="text-[10px] font-mono text-purple-500 uppercase tracking-widest">Early Adopters</p>
+              <p className="tech-label mb-2">Updated</p>
+              <p className="text-2xl font-mono text-white mb-1">
+                {currentProject.updatedAt?.toDate ? new Date(currentProject.updatedAt.toDate()).toLocaleDateString() : '—'}
+              </p>
+              <p className="text-[10px] font-mono text-purple-500 uppercase tracking-widest">Last Project Update</p>
             </div>
           </div>
           
