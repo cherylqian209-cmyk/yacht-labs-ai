@@ -193,16 +193,22 @@ export default function ProjectHome({ profile }: { profile: any }) {
             Spec Readiness
           </h2>
           {!spec ? (
-            <p className="text-[#444] text-xs">No spec yet — start in Plan.</p>
+            <p className="text-[#444] text-xs">Spec is initializing…</p>
           ) : (
             <div className="space-y-2">
+              <p className="text-[10px] font-mono text-[#666] mb-3">
+                Readiness score: {readiness?.readinessScore ?? 0}%
+              </p>
               {[
-                { label: 'Pages defined', ok: readiness?.hasPages },
-                { label: 'Navigation', ok: readiness?.hasNavigation },
-                { label: 'Primary workflow', ok: readiness?.hasPrimaryFlow },
-                { label: 'Core content', ok: readiness?.hasCoreContent },
-                { label: 'Data model', ok: readiness?.hasRequiredDataModel },
-                { label: 'Auth configured', ok: readiness?.hasAuthConfigured },
+                { label: 'Problem defined', ok: readiness?.problemDefined },
+                { label: 'Target users defined', ok: readiness?.targetUsersDefined },
+                { label: 'Core pages defined', ok: readiness?.corePagesDefined },
+                { label: 'Primary workflow defined', ok: readiness?.primaryWorkflowDefined },
+                { label: 'Data model defined', ok: readiness?.dataModelDefined },
+                { label: 'Auth decided', ok: readiness?.authDecided },
+                { label: 'Design direction defined', ok: readiness?.designDirectionDefined },
+                { label: 'Integrations decided', ok: readiness?.integrationsDecided },
+                { label: 'Acceptance criteria defined', ok: readiness?.acceptanceCriteriaDefined },
               ].map(row => (
                 <div key={row.label} className="flex items-center gap-2">
                   {row.ok

@@ -22,6 +22,7 @@ import {
   doc,
   onSnapshot,
   setDoc,
+  getDoc,
   collection,
   query,
   orderBy,
@@ -74,6 +75,9 @@ export interface AppStateContextValue {
     patches: SpecPatch[],
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
+  updateProjectSpecFromPlanTurn: (
+    planTurnInput: { patches: SpecPatch[] },
+  ) => Promise<{ updatedSpec: AppSpec | null; appliedPatchCount: number }>;
 
   /** Write a new BuildRecord. Called by Build module when a build completes. */
   saveBuild: (build: BuildRecord) => Promise<void>;
@@ -92,6 +96,7 @@ const AppStateContext = createContext<AppStateContextValue>({
   saving: false,
   patchSpec: async () => {},
   patchSpecBatch: async () => {},
+  updateProjectSpecFromPlanTurn: async () => ({ updatedSpec: null, appliedPatchCount: 0 }),
   saveBuild: async () => {},
   saveDeployment: async () => {},
 });
@@ -255,6 +260,38 @@ export function AppStateProvider({
     [spec, projectId],
   );
 
+  const updateProjectSpecFromPlanTurn = useCallback(
+    async ({ patches }: { patches: SpecPatch[] }) => {
+      if (!projectId || patches.length === 0) {
+        return { updatedSpec: spec, appliedPatchCount: 0 };
+      }
+
+      setSaving(true);
+      try {
+        const specRef = doc(db, SPEC_DOC_PATH(projectId));
+        const currentSnap = await getDoc(specRef);
+        const currentSpec = currentSnap.exists()
+          ? (currentSnap.data() as AppSpec)
+          : ({
+              id: `spec_${projectId}`,
+              ...blankAppSpec(projectId, projectName ?? 'Untitled'),
+              ownerId: auth.currentUser?.uid ?? '',
+            } as AppSpec);
+
+        const updatedSpec = patches.reduce(
+          (draft, patch) => applyPatch(draft, patch, 'plan'),
+          currentSpec,
+        );
+        await setDoc(specRef, updatedSpec, { merge: false });
+        setSpec(updatedSpec);
+        return { updatedSpec, appliedPatchCount: patches.length };
+      } finally {
+        setSaving(false);
+      }
+    },
+    [projectId, projectName, spec],
+  );
+
   const saveBuild = useCallback(
     async (build: BuildRecord) => {
       if (!projectId) return;
@@ -286,6 +323,7 @@ export function AppStateProvider({
         saving,
         patchSpec,
         patchSpecBatch,
+        updateProjectSpecFromPlanTurn,
         saveBuild,
         saveDeployment,
       }}
