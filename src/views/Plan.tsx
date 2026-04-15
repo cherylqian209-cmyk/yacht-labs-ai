@@ -186,12 +186,14 @@ export default function Plan({ profile }: { profile: any }) {
         parsed = { message: raw, patches: [] };
       }
 
+      let persistedSpec = true;
       // Apply patches to AppSpec
-      if (parsed.patches && parsed.patches.length > 0 && spec) {
+      if (parsed.patches && parsed.patches.length > 0) {
         try {
           await patchSpecBatch(parsed.patches, 'plan');
           trackEvent('plan_spec_patched', { projectId, patchCount: parsed.patches.length });
         } catch (err: any) {
+          persistedSpec = false;
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
         }
@@ -200,10 +202,14 @@ export default function Plan({ profile }: { profile: any }) {
       if (parsed.suggestedActions?.length) setSuggestedActions(parsed.suggestedActions.slice(0, 3));
 
       // Persist assistant message
+      const assistantContent = persistedSpec
+        ? parsed.message
+        : 'I generated an AppSpec draft but could not persist it. Nothing was saved yet — please retry.';
+
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
-        content: parsed.message,
-        patches: parsed.patches ?? [],
+        content: assistantContent,
+        patches: persistedSpec ? (parsed.patches ?? []) : [],
         timestamp: serverTimestamp(),
       };
       if (!realtimeUnavailable && messagesPath) {
