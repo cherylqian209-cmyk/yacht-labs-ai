@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth, collection, query, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -242,15 +242,15 @@ export default function Studio({ profile }: { profile: any }) {
                 <span className="px-2 py-0.5 bg-[#001F3F] text-[#0074D9] text-[10px] font-mono uppercase tracking-widest rounded border border-[#0074D9]/30">Live</span>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
-              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Mission Control — Distribution & Growth Active</p>
+              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Live — App is deployed and accessible</p>
             </div>
           </div>
           <div className="flex gap-4">
-            <Link 
-              to={`/studio/think?project=${currentProject.id}`}
+            <Link
+              to={`/studio?project=${currentProject.id}`}
               className="tech-button-secondary"
             >
-              Back to Workbench
+              Back to Dashboard
             </Link>
           </div>
         </header>
@@ -465,12 +465,12 @@ export default function Studio({ profile }: { profile: any }) {
               </div>
               
               <p className="text-sm font-mono text-[#888888] uppercase tracking-widest h-8">
-                {launchStep === 1 && "Igniting Distribution Megaphone..."}
-                {launchStep === 2 && "Blasting to X & LinkedIn..."}
-                {launchStep === 3 && "Submitting to Product Hunt..."}
-                {launchStep === 4 && "Triggering Hunter Outreach..."}
-                {launchStep === 5 && "Initializing Acoustics Radar..."}
-                {launchStep === 6 && "Mission Control Online."}
+                {launchStep === 1 && "Bundling build package..."}
+                {launchStep === 2 && "Generating share copy..."}
+                {launchStep === 3 && "Opening Product Hunt submission..."}
+                {launchStep === 4 && "Publishing deployment record..."}
+                {launchStep === 5 && "Setting up live URL..."}
+                {launchStep === 6 && "App is live."}
               </p>
             </motion.div>
           )}
@@ -478,50 +478,55 @@ export default function Studio({ profile }: { profile: any }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
-            <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[
-                { label: 'Inference', path: '/studio/think', icon: Zap, desc: 'Identify pain signals & leads' },
-                { label: 'Synthesis', path: '/studio/build', icon: Folder, desc: 'Generate assets & bait' },
-                { label: 'Kinetics', path: '/studio/ship', icon: Rocket, desc: 'Deploy technical build' },
-                { label: 'Acoustics', path: '/studio/listen', icon: Activity, desc: 'Monitor resonance' },
-              ].map((lab) => (
-                <Link 
-                  key={lab.label}
-                  to={`${lab.path}?project=${currentProject.id}`}
-                  className="tech-panel p-6 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all group"
-                >
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center group-hover:border-[#333333] transition-colors">
-                      <lab.icon size={18} className="text-[#888888] group-hover:text-white transition-colors" />
+            {/* Core workflow strip */}
+            <section>
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#555555] mb-4">Your workflow</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { step: '01', label: 'Plan', path: '/studio/think', icon: Sparkles, desc: 'Define your idea and spec' },
+                  { step: '02', label: 'Playground', path: '/playground', icon: Folder, desc: 'Design the UI visually' },
+                  { step: '03', label: 'Build', path: '/studio/build', icon: Zap, desc: 'Generate working code' },
+                  { step: '04', label: 'Deploy', path: '/studio/ship', icon: Rocket, desc: 'Publish and share' },
+                ].map((item) => (
+                  <Link
+                    key={item.label}
+                    to={item.path === '/playground' ? `/playground?project=${currentProject.id}` : `${item.path}?project=${currentProject.id}`}
+                    className="tech-panel p-5 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all group"
+                  >
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className="text-[10px] font-mono text-[#333333]">{item.step}</span>
+                      <div className="w-8 h-8 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center group-hover:border-[#333333] transition-colors">
+                        <item.icon size={14} className="text-[#888888] group-hover:text-white transition-colors" />
+                      </div>
                     </div>
-                    <h3 className="text-lg font-mono uppercase tracking-tighter text-white">{lab.label}</h3>
-                  </div>
-                  <p className="text-xs text-zinc-500">{lab.desc}</p>
-                </Link>
-              ))}
+                    <h3 className="text-sm font-mono uppercase tracking-tighter text-white mb-1">{item.label}</h3>
+                    <p className="text-[10px] text-zinc-500">{item.desc}</p>
+                  </Link>
+                ))}
+              </div>
             </section>
 
             <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-100">Distribution Strategy</h2>
-                <Megaphone size={16} className="text-zinc-500" />
+                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-100">After you deploy</h2>
+                <Share2 size={16} className="text-zinc-500" />
               </div>
               <div className="space-y-6">
                 <div className="flex gap-6">
                   <div className="w-1 h-auto bg-blue-600 rounded-full" />
                   <div>
-                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Multi-Channel Blast</h4>
+                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Share your link</h4>
                     <p className="text-xs text-zinc-500 leading-relaxed">
-                      Automatically announce your launch to X, LinkedIn, and Product Hunt. No manual copying required.
+                      Every deployed project gets a live public URL. Copy it from the Deploy screen and share it anywhere.
                     </p>
                   </div>
                 </div>
                 <div className="flex gap-6">
                   <div className="w-1 h-auto bg-purple-600 rounded-full" />
                   <div>
-                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Hunter Outreach</h4>
+                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Generate launch copy</h4>
                     <p className="text-xs text-zinc-500 leading-relaxed">
-                      Directly message the top 10 leads identified in the Inference stage with personalized invites.
+                      Use the Share Kit in Deploy to get ready-to-paste copy for Product Hunt, X, and LinkedIn.
                     </p>
                   </div>
                 </div>

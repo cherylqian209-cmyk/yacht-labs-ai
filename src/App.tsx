@@ -41,15 +41,12 @@ import {
   LayoutDashboard,
   Sparkles,
   Layers,
-  Zap,
-  Waves,
-  Repeat,
+  Code2,
+  Rocket,
   LogOut,
   Menu,
   X,
   Settings as SettingsIcon,
-  Store,
-  ArrowDownToLine,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -59,14 +56,10 @@ const Sidebar = ({ user }: { user: any }) => {
 
   const navItems = [
     { name: 'Dashboard', path: '/studio', icon: LayoutDashboard },
+    { name: 'Plan', path: '/studio/think', icon: Sparkles },
     { name: 'Playground', path: '/playground', icon: Layers },
-    { name: 'Think', path: '/studio/think', icon: Sparkles },
-    { name: 'Build', path: '/studio/build', icon: Layers },
-    { name: 'Ship', path: '/studio/ship', icon: Zap },
-    { name: 'Listen', path: '/studio/listen', icon: Waves },
-    { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
-    { name: 'Import', path: '/studio/import', icon: ArrowDownToLine },
-    { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
+    { name: 'Build', path: '/studio/build', icon: Code2 },
+    { name: 'Deploy', path: '/studio/ship', icon: Rocket },
     { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
 
