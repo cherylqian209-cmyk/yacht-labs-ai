@@ -84,6 +84,7 @@ export default function Automation({ profile }: { profile: any }) {
   };
 
   const handleConnect = async (id: string, url: string) => {
+    if (!projectId) return;
     setConnectingId(id);
     const toastId = toast.loading(`Connecting to ${id.toUpperCase()}...`);
     try {
@@ -176,6 +177,7 @@ export default function Automation({ profile }: { profile: any }) {
   };
 
   const handleDisconnect = async (id: string) => {
+    if (!projectId) return;
     const toastId = toast.loading(`Disconnecting ${id.toUpperCase()}...`);
     try {
       const updatedIntegrations = { ...(project?.integrations || {}) };
