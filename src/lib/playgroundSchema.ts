@@ -397,6 +397,87 @@ export const DASHBOARD_SCHEMA: UISchema = {
 };
 
 // ---------------------------------------------------------------------------
+// Default props for each component type (used by "Add Section")
+// ---------------------------------------------------------------------------
+const DEFAULT_PROPS: Record<ComponentType, Record<string, unknown>> = {
+  Navbar: { brand: 'Brand', links: ['Home', 'About', 'Contact'], ctaText: 'Get Started' },
+  Hero: {
+    badge: 'New',
+    headline: 'Your headline here',
+    subheadline: 'A short description of your product or service.',
+    ctaText: 'Get Started',
+    ctaSecondaryText: 'See how it works →',
+  },
+  Features: {
+    headline: 'Features',
+    subheadline: 'Everything you need to succeed.',
+    items: [
+      { icon: 'Zap', title: 'Fast', description: 'Built for speed from day one.' },
+      { icon: 'Shield', title: 'Secure', description: 'Enterprise-grade security.' },
+      { icon: 'Globe', title: 'Global', description: 'Deployed to 200+ regions.' },
+    ],
+  },
+  Stats: {
+    items: [
+      { value: '10K+', label: 'Users' },
+      { value: '99.9%', label: 'Uptime' },
+      { value: '< 1s', label: 'Response' },
+      { value: '4.9★', label: 'Rating' },
+    ],
+  },
+  Pricing: {
+    headline: 'Simple pricing',
+    subheadline: 'No hidden fees. Cancel anytime.',
+    tiers: [
+      { name: 'Free', price: '0', period: 'month', description: 'For individuals', features: ['Up to 3 projects', 'Basic support'], ctaText: 'Get started', highlighted: false },
+      { name: 'Pro', price: '29', period: 'month', description: 'For growing teams', features: ['Unlimited projects', 'Priority support', 'Analytics'], ctaText: 'Start trial', highlighted: true },
+    ],
+  },
+  Testimonials: {
+    headline: 'What our users say',
+    items: [
+      { quote: 'This changed how our team works entirely.', name: 'Alex Kim', role: 'CTO, Startup Inc.', avatar: 'AK' },
+    ],
+  },
+  CTA: {
+    headline: 'Ready to get started?',
+    subheadline: 'Join thousands of happy users today.',
+    ctaText: 'Start for free',
+    ctaSecondaryText: 'Talk to sales',
+  },
+  Footer: {
+    brand: 'Brand',
+    tagline: 'Building the future.',
+    columns: [
+      { title: 'Product', links: ['Features', 'Pricing', 'Docs'] },
+      { title: 'Company', links: ['About', 'Blog', 'Careers'] },
+    ],
+    copyright: `© ${new Date().getFullYear()} Brand, Inc. All rights reserved.`,
+  },
+  DashboardHeader: { title: 'Dashboard', subtitle: 'Welcome back', ctaText: 'New project' },
+  MetricCards: {
+    items: [
+      { label: 'Revenue', value: '$0', change: '+0%', trend: 'up', icon: 'DollarSign' },
+      { label: 'Users', value: '0', change: '+0%', trend: 'up', icon: 'Users' },
+    ],
+  },
+  DataTable: {
+    title: 'Recent Items',
+    columns: ['Name', 'Status', 'Date'],
+    rows: [
+      { Name: 'Item 1', Status: 'Active', Date: 'Today' },
+      { Name: 'Item 2', Status: 'Pending', Date: 'Yesterday' },
+    ],
+  },
+  LoginForm: { brand: 'Brand', headline: 'Welcome back', subheadline: 'Sign in to your account', ctaText: 'Sign in' },
+  ContactForm: { headline: 'Get in touch', subheadline: "We'd love to hear from you.", ctaText: 'Send message' },
+};
+
+export function createDefaultComponent(type: ComponentType): SchemaComponent {
+  return { id: gid(), type, props: JSON.parse(JSON.stringify(DEFAULT_PROPS[type])) };
+}
+
+// ---------------------------------------------------------------------------
 // Helper to deep-set a value at a dot-path in a props object
 // e.g. setAtPath({ a: { b: 1 } }, 'a.b', 2) => { a: { b: 2 } }
 // ---------------------------------------------------------------------------
