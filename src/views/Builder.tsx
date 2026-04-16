@@ -163,6 +163,34 @@ export default function Builder() {
     return { spec: normalizeSpec(body.spec), diagnostics: body.diagnostics };
   };
 
+  const specToBuildPrompt = (spec: AppSpec, userPrompt: string): string => {
+    const pages = spec.structure.pages
+      .map((p) => `  - ${p.name} (/${p.slug}): ${p.purpose}`)
+      .join('\n');
+    const models = spec.data.models
+      .map((m) => `  - ${m.name}: ${m.fields.map((f) => f.name).join(', ')}`)
+      .join('\n');
+    const flows = spec.behavior.userFlows
+      .map((f) => `  - ${f.name}: ${f.steps.join(' → ')}`)
+      .join('\n');
+    const actions = spec.behavior.actions.map((a) => `  - ${a.name} (${a.type})`).join('\n');
+    const nav = spec.structure.navigation.primary.map((n) => n.label).join(', ');
+
+    return [
+      `Build: ${spec.metadata.name}`,
+      `Summary: ${spec.metadata.summary}`,
+      `Framework: ${spec.build?.framework ?? 'nextjs'}, Styling: ${spec.build?.styling ?? 'tailwind'}`,
+      pages ? `Pages:\n${pages}` : '',
+      models ? `Data models:\n${models}` : '',
+      flows ? `User flows:\n${flows}` : '',
+      actions ? `Actions:\n${actions}` : '',
+      nav ? `Navigation: ${nav}` : '',
+      `User request: ${userPrompt}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  };
+
   const runBuild = async (activeSpec: AppSpec, prompt: string): Promise<void> => {
     if (!projectId) throw new Error('Missing project id for build.');
 
@@ -180,7 +208,7 @@ export default function Builder() {
     ];
 
     try {
-      const result = await runBuildPipeline(`${prompt}\n\nSpec summary: ${activeSpec.metadata.summary}`);
+      const result = await runBuildPipeline(specToBuildPrompt(activeSpec, prompt));
       const html = result.files.find((file) => file.name === 'index.html')?.content ?? '';
       if (html) {
         setPreviewHtml(createPreviewSrcDoc(html));
@@ -308,7 +336,7 @@ export default function Builder() {
         blockers: payload.spec.readiness.blockers.length,
       });
       logLifecycle('update_right_rail_state', 'success', {
-        mode: activeSpec === null ? 'patch' : mode,
+        mode: activeSpec === null ? 'create' : mode,
         specExists: true,
       });
 
