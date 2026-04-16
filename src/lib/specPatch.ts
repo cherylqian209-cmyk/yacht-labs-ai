@@ -663,3 +663,40 @@ export function describePatch(patch: SpecPatch): string {
     default: return `Applied spec patch`;
   }
 }
+
+const SPEC_PATCH_OPS: ReadonlySet<SpecPatch['op']> = new Set([
+  'set_metadata',
+  'set_product',
+  'set_constraints',
+  'add_page',
+  'update_page',
+  'remove_page',
+  'add_section',
+  'update_section',
+  'remove_section',
+  'add_component',
+  'update_component',
+  'remove_component',
+  'set_navigation',
+  'set_design',
+  'set_ui',
+  'add_model',
+  'update_model',
+  'remove_model',
+  'set_auth',
+  'add_flow',
+  'update_flow',
+  'remove_flow',
+  'add_action',
+  'update_action',
+  'add_integration',
+  'update_integration',
+  'set_build_target',
+  'set_deployment',
+]);
+
+export function isSpecPatch(value: unknown): value is SpecPatch {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as { op?: unknown; payload?: unknown };
+  return typeof candidate.op === 'string' && SPEC_PATCH_OPS.has(candidate.op as SpecPatch['op']) && 'payload' in candidate;
+}

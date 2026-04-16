@@ -1,0 +1,243 @@
+import { blankAppSpec, computeReadiness, normalizeSpec, type AppSpec } from './appSpec';
+import type { SpecPatch } from './specPatch';
+import { applyPatches } from './specPatch';
+
+export const BUILDER_READINESS_THRESHOLD = 70;
+
+export type BuilderPreviewState = 'empty' | 'generating_spec' | 'preview_ready' | 'build_in_progress' | 'build_failed';
+
+export interface BuilderChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  error?: boolean;
+}
+
+export interface BuilderSpecContract {
+  id: string;
+  version: number;
+  title: string;
+  summary: string;
+  userPrompt: string;
+  sections: string[];
+  entities: string[];
+  routes: string[];
+  components: string[];
+  actions: string[];
+  readiness: {
+    score: number;
+    blockers: string[];
+  };
+}
+
+export interface BuilderAgentSuccessResponse {
+  ok: true;
+  message: Pick<BuilderChatMessage, 'role' | 'content'>;
+  patches: SpecPatch[];
+  spec: BuilderSpecContract;
+}
+
+export interface BuilderAgentErrorResponse {
+  ok: false;
+  error: {
+    code: 'INVALID_REQUEST' | 'SPEC_GENERATION_FAILED';
+    message: string;
+    hint?: string;
+  };
+}
+
+export type BuilderAgentResponse = BuilderAgentSuccessResponse | BuilderAgentErrorResponse;
+
+export interface BuilderAgentRequest {
+  prompt: string;
+  projectId: string;
+  currentSpec: AppSpec | null;
+}
+
+const slugify = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48) || 'app';
+
+const makeId = (prefix: string): string => `${prefix}_${Date.now()}`;
+
+export function generateSpecPatches(currentSpec: AppSpec | null, prompt: string): SpecPatch[] {
+  const normalizedPrompt = prompt.trim();
+  const sentence = normalizedPrompt.split(/[.!?]/)[0]?.trim() || 'New app idea';
+  const title = sentence
+    .split(' ')
+    .slice(0, 5)
+    .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
+    .join(' ');
+  const slug = slugify(title);
+
+  const pageId = makeId('page');
+  const sectionId = makeId('section');
+  const modelId = makeId('model');
+  const flowId = makeId('flow');
+  const actionId = makeId('action');
+
+  const patches: SpecPatch[] = [
+    {
+      op: 'set_metadata',
+      payload: {
+        name: title,
+        slug,
+        summary: normalizedPrompt,
+      },
+    },
+    {
+      op: 'set_product',
+      payload: {
+        primaryWorkflow: normalizedPrompt,
+        targetUsers: ['Product teams'],
+        coreJobs: ['Describe the product intent', 'Review generated spec', 'Build and iterate quickly'],
+        successCriteria: ['Builder generates a runnable app shell', 'Core user workflow is represented in routes and actions'],
+      },
+    },
+  ];
+
+  if (!currentSpec || currentSpec.structure.pages.length === 0) {
+    patches.push(
+      {
+        op: 'add_page',
+        payload: {
+          id: pageId,
+          name: 'Home',
+          slug: 'home',
+          purpose: 'Primary workspace for users',
+          sections: [],
+        },
+      },
+      {
+        op: 'add_section',
+        payload: {
+          pageId,
+          section: {
+            id: sectionId,
+            type: 'hero',
+            name: 'Hero',
+            components: [
+              {
+                id: makeId('component'),
+                type: 'summary_card',
+                name: 'SummaryCard',
+                props: { title, description: normalizedPrompt },
+              },
+            ],
+            props: {
+              headline: title,
+              summary: normalizedPrompt,
+            },
+          },
+        },
+      },
+      {
+        op: 'set_navigation',
+        payload: {
+          primary: [{ label: 'Home', href: '/home' }],
+        },
+      },
+      {
+        op: 'add_model',
+        payload: {
+          id: modelId,
+          name: 'Item',
+          tableName: 'items',
+          fields: [
+            { name: 'id', type: 'uuid', required: true },
+            { name: 'title', type: 'string', required: true },
+            { name: 'status', type: 'enum', required: true, enumValues: ['todo', 'doing', 'done'] },
+          ],
+          relations: [],
+        },
+      },
+      {
+        op: 'add_flow',
+        payload: {
+          id: flowId,
+          name: 'Primary workflow',
+          trigger: 'User opens Home and starts task flow',
+          steps: ['Open dashboard', 'Review summary', 'Create or update item'],
+          successState: 'User completes a core action in one pass',
+          errorState: 'Show inline error with retry action',
+        },
+      },
+      {
+        op: 'add_action',
+        payload: {
+          id: actionId,
+          name: 'Create item',
+          type: 'form_submit',
+          successFeedback: 'Item created successfully',
+          errorFeedback: 'Unable to create item. Try again.',
+        },
+      },
+      {
+        op: 'set_build_target',
+        payload: {
+          outputType: 'nextjs',
+          framework: 'nextjs',
+          styling: 'tailwind',
+          backendMode: 'api_routes',
+          qualityBar: 'mvp',
+        },
+      },
+    );
+  }
+
+  return patches;
+}
+
+export function deriveSpecContract(spec: AppSpec, userPrompt: string): BuilderSpecContract {
+  const readiness = computeReadiness(spec);
+
+  return {
+    id: spec.id,
+    version: spec.version,
+    title: spec.metadata.name,
+    summary: spec.metadata.summary,
+    userPrompt,
+    sections: spec.structure.pages.flatMap((page) => page.sections.map((section) => `${page.name}: ${section.name}`)),
+    entities: spec.data.models.map((model) => model.name),
+    routes: spec.structure.routes.map((route) => route.path),
+    components: spec.structure.pages.flatMap((page) =>
+      page.sections.flatMap((section) => section.components.map((component) => component.name)),
+    ),
+    actions: spec.behavior.actions.map((action) => action.name),
+    readiness: {
+      score: readiness.score,
+      blockers: readiness.blockers,
+    },
+  };
+}
+
+export function buildSpecFromPrompt(request: BuilderAgentRequest): BuilderAgentSuccessResponse {
+  const prompt = request.prompt.trim();
+  if (!prompt) {
+    throw new Error('Prompt is required to generate a spec.');
+  }
+
+  const base = request.currentSpec
+    ? normalizeSpec(request.currentSpec)
+    : normalizeSpec({
+        id: `spec_${request.projectId}`,
+        ...blankAppSpec(request.projectId, 'Untitled app'),
+      } as AppSpec);
+
+  const patches = generateSpecPatches(base, prompt);
+  const nextSpec = normalizeSpec(applyPatches(base, patches, 'plan'));
+
+  return {
+    ok: true,
+    message: {
+      role: 'assistant',
+      content: `Generated spec v${nextSpec.version} with readiness ${nextSpec.readiness.score}%.`,
+    },
+    patches,
+    spec: deriveSpecContract(nextSpec, prompt),
+  };
+}
