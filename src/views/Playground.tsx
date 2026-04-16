@@ -1,18 +1,17 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
   Layers, LayoutDashboard, MousePointer2, Check,
   RotateCcw, RotateCw, Sun, Moon, Save, Code2,
+  AlertTriangle,
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 import { useAppState } from '../context/AppStateContext';
-import { auth, db, doc, onSnapshot, setDoc, serverTimestamp } from '../firebase';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
@@ -241,7 +240,7 @@ function uiSchemaToSpecPatches(schema: UISchema): any[] {
 export default function Playground() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving } = useAppState();
+  const { project, spec, patchSpecBatch, saving } = useAppState();
 
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
@@ -261,10 +260,11 @@ export default function Playground() {
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
   const [specSeeded, setSpecSeeded] = useState(false);
+  const lastSyncedSpecVersion = useRef<number | null>(null);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Seed UISchema from AppSpec on first open
+  // Keep the editor synced to the canonical spec state.
   useEffect(() => {
     if (!specSeeded && spec) {
       const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
@@ -274,7 +274,17 @@ export default function Playground() {
       }
       setSpecSeeded(true);
     }
-  }, [spec, specSeeded]);
+
+    if (lastSyncedSpecVersion.current === spec.version) return;
+
+    const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
+    if (spec.structure?.pages?.length > 0) {
+      dispatch({ type: 'SET', schema: seeded });
+    }
+
+    lastSyncedSpecVersion.current = spec.version;
+    setSpecSeeded(true);
+  }, [spec]);
 
   // Autosave UISchema to AppSpec (debounced 2s after last change)
   useEffect(() => {
@@ -290,6 +300,37 @@ export default function Playground() {
     }, 2000);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
   }, [schema, specSeeded]);
+
+
+  if (!spec) {
+    return (
+      <div className="min-h-screen bg-[#050505] p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-8">
+            <p className="text-white font-mono text-sm mb-2">No AppSpec yet</p>
+            <p className="text-[#555] text-xs mb-4">
+              Playground uses the live project spec. Create a spec in Plan, then come back to edit it visually.
+            </p>
+            <p className="text-[#444] text-[10px] font-mono mb-5">Readiness: {project.readiness}%</p>
+            <div className="flex gap-3">
+              <Link
+                to={`/studio/${projectId}/plan`}
+                className="px-4 py-2 bg-white text-black rounded-lg text-xs font-mono uppercase tracking-widest"
+              >
+                Go to Plan
+              </Link>
+              <button
+                onClick={() => dispatch({ type: 'SET', schema: clone(SAAS_SCHEMA) })}
+                className="px-4 py-2 border border-[#222] rounded-lg text-xs font-mono uppercase tracking-widest text-[#888] hover:text-white"
+              >
+                Load Demo Template
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Hide hint after 8s or first interaction
   useEffect(() => {
@@ -470,6 +511,28 @@ export default function Playground() {
 
   const appSlug = schema.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
   const appUrl = `${appSlug}.yacht-labs.app`;
+
+  if (!canOpenPlayground) {
+    return (
+      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6">
+        <div className="max-w-lg w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6 text-center">
+          <div className="flex items-center justify-center gap-2 text-amber-400 mb-3">
+            <AlertTriangle size={14} />
+            <span className="text-xs font-mono uppercase tracking-widest">Playground locked</span>
+          </div>
+          <p className="text-sm font-mono text-[#888] mb-4">
+            Create and save an AppSpec in Plan before opening Playground.
+          </p>
+          <Link
+            to={`/studio/${projectId}/plan`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors"
+          >
+            Open Plan
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] overflow-hidden">
