@@ -330,11 +330,11 @@ export default function Build({ profile }: { profile: any }) {
       const buildPrompt = await withTimeout(Promise.resolve([
         `App: ${spec.meta.name}`,
         `Summary: ${spec.meta.summary}`,
-        `Pages: ${spec.pages.map(p => p.name).join(', ')}`,
+        `Pages: ${spec.structure.pages.map(p => p.name).join(', ')}`,
         `Primary workflow: ${spec.product.primaryWorkflow}`,
         `Target users: ${spec.product.targetUsers.join(', ')}`,
-        `Workflows: ${spec.workflows.map(w => w.name).join(', ')}`,
-        `Theme: ${spec.ui.theme}, palette: ${spec.ui.brand.primaryColor}`,
+        `Workflows: ${spec.behavior.userFlows.map(w => w.name).join(', ')}`,
+        `Theme: ${spec.design.theme}, palette: ${spec.design.brand.primaryColor}`,
         `Auth required: ${spec.product.constraints.requiresAuthentication}`,
         `Database required: ${spec.product.constraints.requiresDatabase}`,
       ].join('\n')), STAGE_TIMEOUT_MS.planning, 'plan generation');
@@ -552,7 +552,7 @@ export default function Build({ profile }: { profile: any }) {
         )}
 
         {/* No spec yet */}
-        {!project.spec.appSpec && (
+        {!project.spec && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-8 text-center">
             <p className="text-[#444] font-mono text-sm mb-4">No AppSpec yet. Start in Plan.</p>
             <Link to={`/studio/${projectId}/plan`}
@@ -563,13 +563,13 @@ export default function Build({ profile }: { profile: any }) {
         )}
 
         {/* Build controls */}
-        {project.spec.appSpec && spec && (
+        {project.spec && spec && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-xs font-mono text-white mb-0.5">{spec.meta.name}</p>
                 <p className="text-[10px] text-[#444] font-mono">
-                  Spec v{spec.version} · {spec.pages.length} pages · {spec.dataModels.length} models
+                  Spec v{spec.version} · {spec.structure.pages.length} pages · {spec.data.models.length} models
                 </p>
               </div>
               <div className="flex items-center gap-3">

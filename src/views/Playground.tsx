@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Layers, LayoutDashboard, MousePointer2, Check,
   RotateCcw, RotateCw, Sun, Moon, Save, Code2,
-  Bookmark, Pin, PinOff, History, Trash2,
+  Bookmark, Pin, PinOff, History, Trash2, AlertTriangle,
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
@@ -290,12 +290,13 @@ export default function Playground() {
     if (!specSeeded && spec) {
       const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
       // Only replace if the spec has real pages (avoid overwriting user's work with blank)
-      if (spec.pages?.length > 0) {
+      if (spec.structure.pages.length > 0) {
         dispatch({ type: 'SET', schema: seeded });
       }
       setSpecSeeded(true);
     }
 
+    if (!spec) return;
     if (lastSyncedSpecVersion.current === spec.version) return;
 
     const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));

@@ -202,7 +202,7 @@ export default function Deploy({ profile }: { profile: any }) {
         </header>
 
         {/* Gate: no successful build */}
-        {!project.build.lastSuccessfulBuildId && (
+        {latestBuild?.status !== 'succeeded' && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6">
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle size={14} className="text-amber-500" />
