@@ -411,7 +411,6 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
 
       setSaving(true);
       try {
-        const next = applyPatch(spec, patch, source);
         const batch = writeBatch(db);
         batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
         batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
@@ -449,11 +448,6 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
 
       setSaving(true);
       try {
-        // Pipeline: merge → normalize → validate → computeReadiness → persist
-        const merged = patches.reduce(
-          (s, p) => applyPatch(s, p, source),
-          spec,
-        );
         const batch = writeBatch(db);
         batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
         batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
