@@ -307,7 +307,7 @@ export default function Builder() {
       const detailedMessage = diagnostics
         ? `${message} (table: ${diagnostics.targetWriteDestination}, op: ${diagnostics.operation}, stage: ${maybe.failedStage ?? 'persist_spec'})`
         : message;
-      setInlineError(detailedMessage);
+      setInlineError(maybe?.hint ? `${detailedMessage} — ${maybe.hint}` : detailedMessage);
       if (maybe?.code) {
         console.error('[Builder] permission failure', {
           code: maybe.code,

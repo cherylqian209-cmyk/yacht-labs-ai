@@ -68,15 +68,6 @@ export interface WriteSpecRuntimeDiagnostic {
   permissionMode: string;
 }
 
-export interface WriteSpecRuntimeDiagnostic {
-  stage: 'write_spec_record';
-  writeEnvironment: 'browser' | 'server';
-  sdkType: string;
-  targetPath: string;
-  authUid: string | null;
-  permissionMode: string;
-}
-
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
   project: ProjectModel;
@@ -552,13 +543,18 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           diagnostic?: WriteSpecRuntimeDiagnostic;
           error?: { code?: string; message?: string; stage?: string; hint?: string };
           diagnostics?: SpecPersistenceDiagnostics;
+          missingRequiredFields?: string[];
+          validationErrorCodes?: string[];
         };
         if (!response.ok || !payload.ok || !payload.diagnostic) {
+          const missingFieldsHint = payload.missingRequiredFields?.length
+            ? `Missing required fields: ${payload.missingRequiredFields.join(', ')}`
+            : payload.error?.hint;
           throw new SpecPersistenceError({
             code: (payload.error?.code as SpecPersistenceError['code']) ?? 'DB_UNKNOWN_WRITE_ERROR',
             message: payload.error?.message ?? 'Server failed to persist initial spec.',
             stage: payload.error?.stage ?? 'write_spec_record',
-            hint: payload.error?.hint,
+            hint: missingFieldsHint,
             diagnostics: payload.diagnostics,
           });
         }

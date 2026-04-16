@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import {
   SPEC_DOC_PATH,
   SPEC_VERSION_DOC_PATH,
+  blankAppSpec,
   computeReadiness,
   normalizeSpec,
   type AppSpec,
@@ -12,6 +13,8 @@ import {
   SpecPersistenceError,
   mapDatabaseWriteError,
   payloadShapeKeys,
+  stripUndefinedDeep,
+  validateSpecInsertPayload,
   validateInitialSpecPayload,
   type SpecPersistenceDiagnostics,
 } from '@/src/lib/specPersistence';
@@ -43,8 +46,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: { code: 'NOT_AUTHENTICATED', message: 'Authenticated user is required.' } }, { status: 401 });
   }
 
-  const normalized = normalizeSpec({
+  const baseSpec = blankAppSpec(projectId, body.specDocument.metadata?.name ?? body.specDocument.meta?.name ?? 'Untitled App');
+  const normalized = normalizeSpec(stripUndefinedDeep({
+    ...baseSpec,
     ...body.specDocument,
+    meta: {
+      ...baseSpec.meta,
+      ...(body.specDocument.meta ?? {}),
+    },
+    metadata: {
+      ...baseSpec.metadata,
+      ...(body.specDocument.metadata ?? body.specDocument.meta ?? {}),
+    },
+    structure: {
+      ...baseSpec.structure,
+      ...(body.specDocument.structure ?? {}),
+      pages: Array.isArray(body.specDocument.structure?.pages) ? body.specDocument.structure.pages : baseSpec.structure.pages,
+      routes: Array.isArray(body.specDocument.structure?.routes) ? body.specDocument.structure.routes : baseSpec.structure.routes,
+      navigation: body.specDocument.structure?.navigation ?? baseSpec.structure.navigation,
+    },
+    ui: {
+      ...baseSpec.ui,
+      ...(body.specDocument.ui ?? {}),
+    },
     id: body.specDocument.id || `spec_${projectId}`,
     projectId,
     version: 1,
@@ -52,7 +76,7 @@ export async function POST(req: Request) {
       createdBy: body.source ?? 'plan',
       lastModifiedBy: body.source ?? 'plan',
     },
-  } as AppSpec);
+  } as AppSpec));
 
   const projectPath = `projects/${projectId}`;
   const specPath = SPEC_DOC_PATH(projectId);
@@ -81,14 +105,51 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: { code: 'PROJECT_ACCESS_DENIED', message: 'User lacks project access.' } }, { status: 403 });
     }
 
-    const validated = validateInitialSpecPayload(normalized, { projectId, ownerId, workspaceId });
     const specInsertPayload = {
-      ...validated,
+      ...normalized,
       ownerId: authUid,
       project_id: projectId,
       owner_id: ownerId,
       user_id: authUid,
       workspace_id: workspaceId,
+      spec_json: normalized,
+      created_at: normalized.createdAt,
+      updated_at: normalized.updatedAt,
+    };
+    const preWriteValidation = validateSpecInsertPayload(specInsertPayload as Record<string, unknown>);
+    const preWriteDiagnostics = {
+      targetPath: specPath,
+      payloadKeys: payloadShapeKeys(specInsertPayload),
+      missingRequiredFields: preWriteValidation.missingRequiredFields,
+      rejectingValidator: preWriteValidation.ok ? null : 'validateSpecInsertPayload',
+      projectId,
+      ownerId,
+      version: specInsertPayload.version,
+      hasSpecJson: Boolean(specInsertPayload.spec_json),
+    };
+    console.info('[builder.spec.persistence.server.prewrite]', preWriteDiagnostics);
+    if (!preWriteValidation.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: {
+            code: 'DB_MISSING_REQUIRED_FIELD',
+            message: 'Spec payload is missing required fields.',
+            stage: 'write_spec_record',
+            hint: `Missing required fields: ${preWriteValidation.missingRequiredFields.join(', ')}`,
+          },
+          missingRequiredFields: preWriteValidation.missingRequiredFields,
+          rejectingValidator: 'validateSpecInsertPayload',
+          validationErrorCodes: preWriteValidation.errorCodes,
+          diagnostics: preWriteDiagnostics,
+        },
+        { status: 400 },
+      );
+    }
+    const validated = validateInitialSpecPayload(normalized, { projectId, ownerId, workspaceId });
+    const validatedSpecInsertPayload = {
+      ...specInsertPayload,
+      ...validated,
       spec_json: validated,
       created_at: validated.createdAt,
       updated_at: validated.updatedAt,
@@ -114,8 +175,8 @@ export async function POST(req: Request) {
       });
     };
 
-    logWrite('write_spec_record', specPath, specInsertPayload);
-    await adminSetDocument(specPath, specInsertPayload);
+    logWrite('write_spec_record', specPath, validatedSpecInsertPayload);
+    await adminSetDocument(specPath, validatedSpecInsertPayload);
 
     const projectHeadUpdate = {
       currentSpecId: validated.id,
@@ -146,7 +207,18 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     if (error instanceof SpecPersistenceError) {
-      return NextResponse.json({ ok: false, error: { code: error.code, message: error.message, stage: error.stage, hint: error.hint } }, { status: 400 });
+      const missingRequiredFields = error.code === 'DB_MISSING_REQUIRED_FIELD'
+        ? [error.message.replace('Missing required initial spec field: ', '').replace(/\.$/, '')]
+        : [];
+      return NextResponse.json(
+        {
+          ok: false,
+          error: { code: error.code, message: error.message, stage: error.stage, hint: error.hint },
+          missingRequiredFields,
+          rejectingValidator: 'validateInitialSpecPayload',
+        },
+        { status: 400 },
+      );
     }
     const diagnostics: SpecPersistenceDiagnostics = {
       ...diagnosticsBase,

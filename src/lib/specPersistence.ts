@@ -139,3 +139,79 @@ export function mapDatabaseWriteError(
   if (operation === 'update') return 'DB_UPDATE_DENIED';
   return 'DB_UNKNOWN_WRITE_ERROR';
 }
+
+export type SpecInsertValidationCode =
+  | 'MISSING_PROJECT_ID'
+  | 'MISSING_OWNER_ID'
+  | 'MISSING_VERSION'
+  | 'MISSING_CREATED_AT'
+  | 'MISSING_UPDATED_AT'
+  | 'MISSING_SPEC_JSON'
+  | 'MISSING_META'
+  | 'MISSING_PAGES'
+  | 'MISSING_UI';
+
+export interface SpecInsertValidationResult {
+  ok: boolean;
+  errorCodes: SpecInsertValidationCode[];
+  missingRequiredFields: string[];
+}
+
+export function validateSpecInsertPayload(payload: Record<string, unknown>): SpecInsertValidationResult {
+  const missingRequiredFields: string[] = [];
+  const errorCodes: SpecInsertValidationCode[] = [];
+  const hasProjectId = typeof payload.projectId === 'string' && payload.projectId.trim().length > 0;
+  const hasOwnerId = typeof payload.ownerId === 'string' && payload.ownerId.trim().length > 0;
+  const hasVersion = typeof payload.version === 'number' && Number.isFinite(payload.version) && payload.version > 0;
+  const hasCreatedAt = typeof payload.createdAt === 'string' && payload.createdAt.trim().length > 0;
+  const hasUpdatedAt = typeof payload.updatedAt === 'string' && payload.updatedAt.trim().length > 0;
+  const specJson = payload.spec_json;
+  const hasSpecJson = Boolean(specJson && typeof specJson === 'object' && !Array.isArray(specJson));
+  const meta = (payload.meta ?? (specJson as Record<string, unknown> | undefined)?.meta) as Record<string, unknown> | undefined;
+  const structure = (payload.structure ?? (specJson as Record<string, unknown> | undefined)?.structure) as Record<string, unknown> | undefined;
+  const ui = (payload.ui ?? (specJson as Record<string, unknown> | undefined)?.ui) as Record<string, unknown> | undefined;
+  const pages = Array.isArray(structure?.pages) ? structure.pages : [];
+
+  if (!hasProjectId) {
+    errorCodes.push('MISSING_PROJECT_ID');
+    missingRequiredFields.push('projectId');
+  }
+  if (!hasOwnerId) {
+    errorCodes.push('MISSING_OWNER_ID');
+    missingRequiredFields.push('ownerId');
+  }
+  if (!hasVersion) {
+    errorCodes.push('MISSING_VERSION');
+    missingRequiredFields.push('version');
+  }
+  if (!hasCreatedAt) {
+    errorCodes.push('MISSING_CREATED_AT');
+    missingRequiredFields.push('createdAt');
+  }
+  if (!hasUpdatedAt) {
+    errorCodes.push('MISSING_UPDATED_AT');
+    missingRequiredFields.push('updatedAt');
+  }
+  if (!hasSpecJson) {
+    errorCodes.push('MISSING_SPEC_JSON');
+    missingRequiredFields.push('spec_json');
+  }
+  if (!meta || typeof meta !== 'object') {
+    errorCodes.push('MISSING_META');
+    missingRequiredFields.push('meta');
+  }
+  if (!Array.isArray(pages) || pages.length === 0) {
+    errorCodes.push('MISSING_PAGES');
+    missingRequiredFields.push('structure.pages');
+  }
+  if (!ui || typeof ui !== 'object') {
+    errorCodes.push('MISSING_UI');
+    missingRequiredFields.push('ui');
+  }
+
+  return {
+    ok: errorCodes.length === 0,
+    errorCodes,
+    missingRequiredFields,
+  };
+}
