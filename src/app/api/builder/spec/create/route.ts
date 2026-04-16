@@ -26,6 +26,8 @@ type CreateSpecRequestBody = {
   specDocument?: AppSpec;
   source?: AppSpec['source']['lastModifiedBy'];
   firebaseAuthUid?: string | null;
+  frontendFirebaseProjectId?: string;
+  frontendFirestoreDatabaseId?: string;
 };
 
 const nowIso = () => new Date().toISOString();
@@ -101,13 +103,39 @@ export async function POST(req: Request) {
       projectIdResolvedByAdminSdk: adminResolvedProjectId,
       firestoreAdminClientInitialized: true,
     });
+    console.info('[builder.spec.project.lookup]', {
+      projectIdReceivedFromClient: projectId,
+      targetPath: projectPath,
+      firebaseProjectIdResolved: admin.projectId,
+      databaseId: admin.databaseId,
+      routeHandlerUsed: 'src/app/api/builder/spec/create/route.ts#POST',
+      frontendFirebaseProjectId: body.frontendFirebaseProjectId ?? null,
+      frontendFirestoreDatabaseId: body.frontendFirestoreDatabaseId ?? null,
+    });
 
     const project = (await adminGetDocument(projectPath)) as { ownerId?: string; workspaceId?: string | null } | null;
     if (!project) {
-      return NextResponse.json({ ok: false, error: { code: 'PROJECT_NOT_FOUND', message: 'Project not found.' } }, { status: 404 });
+      const newProjectDoc = {
+        id: projectId,
+        name: normalized.metadata?.name ?? normalized.meta?.name ?? 'Untitled Project',
+        ownerId: authUid,
+        workspaceId: null,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      };
+      console.info('[builder.spec.project.lookup]', {
+        projectIdReceivedFromClient: projectId,
+        targetPath: projectPath,
+        action: 'project_missing_autocreate',
+      });
+      await adminSetDocument(projectPath, newProjectDoc);
     }
-    const ownerId = project.ownerId ?? null;
-    const workspaceId = project.workspaceId ?? null;
+    const projectAfterEnsure = (await adminGetDocument(projectPath)) as { ownerId?: string; workspaceId?: string | null } | null;
+    if (!projectAfterEnsure) {
+      return NextResponse.json({ ok: false, error: { code: 'PROJECT_NOT_FOUND', message: 'Project not found after ensure.' } }, { status: 404 });
+    }
+    const ownerId = projectAfterEnsure.ownerId ?? null;
+    const workspaceId = projectAfterEnsure.workspaceId ?? null;
     const isOwner = ownerId === authUid;
     let isWorkspaceMember = false;
     if (workspaceId && !isOwner) {
@@ -219,6 +247,8 @@ export async function POST(req: Request) {
         adminInitMode,
         projectIdResolvedByAdminSdk: adminResolvedProjectId,
         firestoreAdminClientInitialized: true,
+        frontendFirebaseProjectId: body.frontendFirebaseProjectId ?? null,
+        frontendFirestoreDatabaseId: body.frontendFirestoreDatabaseId ?? null,
       },
     });
   } catch (error) {

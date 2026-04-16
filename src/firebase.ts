@@ -9,6 +9,8 @@ export const auth = getAuth(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+export const firebaseProjectId = firebaseConfig.projectId;
+export const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId;
 
 export {
   signInWithPopup,

@@ -26,6 +26,8 @@ import {
   orderBy,
   limit,
   writeBatch,
+  firebaseProjectId,
+  firestoreDatabaseId,
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
@@ -526,6 +528,8 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           detail: 'Delegating initial spec persistence to /api/builder/spec/create.',
           projectId,
           authUid,
+          frontendFirebaseProjectId: firebaseProjectId,
+          frontendFirestoreDatabaseId: firestoreDatabaseId,
           payloadKeys: payloadShapeKeys(normalized),
         });
         const response = await fetch('/api/builder/spec/create', {
@@ -536,6 +540,8 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
             specDocument: normalized,
             source,
             firebaseAuthUid: authUid,
+            frontendFirebaseProjectId: firebaseProjectId,
+            frontendFirestoreDatabaseId: firestoreDatabaseId,
           }),
         });
         const payload = (await response.json()) as {

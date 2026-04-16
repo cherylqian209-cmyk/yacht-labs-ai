@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 export type AdminInitMode = 'adc' | 'service_account_env';
 
@@ -90,7 +91,7 @@ const buildServiceAccountApp = (secrets: ServiceAccountSecrets, initMode: AdminI
 });
 
 const getServiceAccountFromEnv = (): ServiceAccountSecrets | null => {
-  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? null;
+  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? firebaseConfig.projectId ?? null;
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL ?? null;
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY ?? null;
   if (!projectId || !clientEmail || !privateKey) return null;
@@ -187,6 +188,6 @@ export async function getAdminFirestore() {
     projectId: app.projectId,
     initMode: app.initMode,
     getAccessToken: app.getAccessToken,
-    databaseId: process.env.FIREBASE_ADMIN_DATABASE_ID ?? '(default)',
+    databaseId: process.env.FIREBASE_ADMIN_DATABASE_ID ?? firebaseConfig.firestoreDatabaseId ?? '(default)',
   };
 }
