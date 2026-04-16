@@ -11,6 +11,8 @@ import {
   type BuilderAgentDiagnostics,
 } from '@/src/lib/builderAgent';
 import { mapPermissionFailureToUserMessage, type BuilderPermissionErrorCode } from '@/src/lib/builderErrors';
+import { SPEC_DOC_PATH } from '@/src/lib/appSpec';
+import { adminGetDocument } from '@/src/lib/firebaseAdminRest';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -157,16 +159,26 @@ export async function POST(req: Request) {
     }
     logStage({ stage: 'verify_server_keys', status: 'ok' });
 
+    const projectHead = (await adminGetDocument(`projects/${projectId}`)) as { currentSpecId?: string; currentVersionNumber?: number } | null;
+    const canonicalSpecPath = SPEC_DOC_PATH(projectId);
+    const canonicalCurrentSpec = (await adminGetDocument(canonicalSpecPath)) as BuilderAgentRequest['currentSpec'];
+
+    logStage({
+      stage: 'load_project',
+      status: 'ok',
+      detail: `headSpecId=${projectHead?.currentSpecId ?? 'none'} headVersion=${projectHead?.currentVersionNumber ?? 0} canonicalSpec=${canonicalCurrentSpec ? 'found' : 'missing'}`,
+    });
+
     const response: BuilderAgentResponse = processPromptWithModeGate(
       {
         prompt,
         projectId,
-        currentSpec: body.currentSpec ?? null,
+        currentSpec: canonicalCurrentSpec ?? null,
       },
       logStage,
     );
 
-    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Initial spec persistence executes on POST /api/builder/spec/create (server admin path).' });
+    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Spec persistence happens on POST /api/builder/spec/persist (server canonical path).' });
     logStage({ stage: 'compute_readiness', status: 'ok', detail: `${response.spec.readiness.score}` });
     logStage({ stage: 'create_version', status: 'ok', detail: `v${response.spec.version}` });
 
