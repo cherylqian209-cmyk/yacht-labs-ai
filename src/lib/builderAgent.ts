@@ -69,6 +69,9 @@ export interface BuilderAgentErrorResponse {
       | 'DB_INVALID_PAYLOAD'
       | 'DB_TRANSACTION_FAILED'
       | 'DB_UNKNOWN_WRITE_ERROR'
+      | 'ADMIN_CREDENTIALS_MISSING'
+      | 'ADMIN_CREDENTIALS_INVALID'
+      | 'SPEC_PAYLOAD_INVALID'
       | 'FEATURE_NOT_ENABLED'
       | 'UNKNOWN_PERMISSION_ERROR';
     message: string;

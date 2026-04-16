@@ -12,6 +12,9 @@ export type BuilderPermissionErrorCode =
   | 'DB_INVALID_PAYLOAD'
   | 'DB_TRANSACTION_FAILED'
   | 'DB_UNKNOWN_WRITE_ERROR'
+  | 'ADMIN_CREDENTIALS_MISSING'
+  | 'ADMIN_CREDENTIALS_INVALID'
+  | 'SPEC_PAYLOAD_INVALID'
   | 'FEATURE_NOT_ENABLED'
   | 'UNKNOWN_PERMISSION_ERROR';
 
@@ -68,6 +71,12 @@ export function mapPermissionFailureToUserMessage(code: BuilderPermissionErrorCo
       return 'Database transaction failed while creating the initial spec.';
     case 'DB_UNKNOWN_WRITE_ERROR':
       return 'Database write failed with an unknown error.';
+    case 'ADMIN_CREDENTIALS_MISSING':
+      return 'Server admin credentials are missing.';
+    case 'ADMIN_CREDENTIALS_INVALID':
+      return 'Server admin credentials are invalid.';
+    case 'SPEC_PAYLOAD_INVALID':
+      return 'Spec payload is invalid for server persistence.';
     case 'FEATURE_NOT_ENABLED':
       return 'Builder is not enabled for this account.';
     default:
@@ -93,6 +102,9 @@ export function mapCreateSpecPersistenceError(error: unknown): BuilderPermission
     'DB_INVALID_PAYLOAD',
     'DB_TRANSACTION_FAILED',
     'DB_UNKNOWN_WRITE_ERROR',
+    'ADMIN_CREDENTIALS_MISSING',
+    'ADMIN_CREDENTIALS_INVALID',
+    'SPEC_PAYLOAD_INVALID',
   ];
 
   if (maybe?.code && knownCodes.includes(maybe.code as BuilderPermissionErrorCode)) {
