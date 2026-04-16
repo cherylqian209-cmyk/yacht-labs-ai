@@ -18,7 +18,7 @@ import {
   auth,
   doc,
   onSnapshot,
-  setDoc,
+  setDoc ,
   updateDoc,
   serverTimestamp,
   collection,
@@ -130,10 +130,6 @@ const EMPTY_PROJECT: ProjectModel = {
   build: null,
   deployment: null,
 };
-
-function toProjectBuildStatus(status: BuildRecord['status']) {
-  return status;
-}
 
 function toProjectDeployStatus(status: DeploymentRecord['status']) {
   return status;
@@ -600,14 +596,15 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       if (!projectId) return;
       const nextProject = createProjectModel(spec, build, latestDeployment);
       assertProjectInvariants(nextProject);
-      await setDoc(doc(db, `projects/${projectId}/builds/${build.id}`), build);
-      await updateDoc(doc(db, 'projects', projectId), {
-        build: {
-          status: toProjectBuildStatus(build.status),
-          lastSuccessfulBuildId: build.status === 'succeeded' ? build.id : null,
-        },
-        updatedAt: serverTimestamp(),
+      const response = await fetch('/api/builder/build-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, build }),
       });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload?.error ?? 'Failed to persist build record.');
+      }
     },
     [projectId, spec, latestDeployment],
   );

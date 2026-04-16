@@ -2,9 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAppState } from '../context/AppStateContext';
-import type { WriteSpecRuntimeDiagnostic } from '../context/AppStateContext';
 import type { AppSpec, BuildLogEntry, BuildStep, DeploymentRecord } from '../lib/appSpec';
-import { computeReadiness, normalizeSpec } from '../lib/appSpec';
+import { normalizeSpec } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
 import {
   mapPermissionFailureToUserMessage,
@@ -62,13 +61,9 @@ function toBuilderRequestFailure(payload: BuilderAgentErrorResponse): BuilderReq
   return error;
 }
 
-function formatAssistantSummary(response: BuilderAgentSuccessResponse): string {
-  return `${response.message.content} (${response.spec.readiness.blockers.length} blockers)`;
-}
-
 export default function Builder() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { spec, latestBuild, latestDeployment, createInitialSpec, patchSpecBatch, saveBuild, saveDeployment, saving } = useAppState();
+  const { project, spec, latestBuild, latestDeployment, saveBuild, saveDeployment, saving } = useAppState();
 
   const [input, setInput] = useState('');
   const [chat, setChat] = useState<BuilderChatMessage[]>([]);
@@ -79,26 +74,21 @@ export default function Builder() {
   const [isDeploying, setIsDeploying] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [buildFailure, setBuildFailure] = useState<string | null>(null);
-  const [writeSpecDiagnostic, setWriteSpecDiagnostic] = useState<WriteSpecRuntimeDiagnostic | null>(null);
   const [lastPrompt, setLastPrompt] = useState<string>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [checkpointModalOpen, setCheckpointModalOpen] = useState(false);
   const [checkpointName, setCheckpointName] = useState('');
   const [savingCheckpoint, setSavingCheckpoint] = useState(false);
-  const [optimisticSpec, setOptimisticSpec] = useState<AppSpec | null>(null);
-  const [assistantReadinessHint, setAssistantReadinessHint] = useState<{ score: number; blockers: string[] } | null>(null);
-  const [projectHeadHasCurrentSpec, setProjectHeadHasCurrentSpec] = useState(false);
 
   const versions: Array<{ id: string; versionNumber: number; source?: { planSummary?: string } }> = [];
 
-  const activeSpec = spec ?? optimisticSpec;
-  const readiness = useMemo(() => computeReadiness(spec), [spec]);
-  const displayedReadinessScore = spec ? readiness.score : (assistantReadinessHint?.score ?? readiness.score);
-  const displayedReadinessBlockers = spec ? readiness.blockers : (assistantReadinessHint?.blockers ?? readiness.blockers);
-  const canRunBuild = displayedReadinessScore >= BUILDER_READINESS_THRESHOLD;
+  const activeSpec = spec;
+  const displayedReadinessScore = project.readiness;
+  const displayedReadinessBlockers = spec?.readiness.blockers ?? [];
+  const canRunBuild = Boolean(spec) && displayedReadinessScore >= BUILDER_READINESS_THRESHOLD;
   const buildStatus = latestBuild?.status ?? (isBuilding ? 'building' : 'idle');
   const mode: 'create' | 'patch' = activeSpec ? 'patch' : 'create';
-  const specStatusLabel = activeSpec ? (saving ? 'Saving spec…' : 'Spec loaded') : 'Ready to create spec';
+  const specStatusLabel = activeSpec ? (saving ? 'Saving spec…' : 'Spec saved') : 'No persisted spec yet';
   const lastChangeSummary = chat.length > 0
     ? new Date(chat[chat.length - 1].createdAt).toLocaleString()
     : 'No agent turns yet';
@@ -122,14 +112,6 @@ export default function Builder() {
       setPreviewState('preview_ready');
     }
   }, [previewState, activeSpec]);
-
-  useEffect(() => {
-    if (spec) {
-      setOptimisticSpec(spec);
-      setAssistantReadinessHint(null);
-      setProjectHeadHasCurrentSpec(true);
-    }
-  }, [spec]);
 
   const logLifecycle = (stage: string, status: 'success' | 'failure', extra?: Record<string, unknown>) => {
     console.info('[builder.lifecycle]', { stage, status, ...(extra ?? {}) });
@@ -158,6 +140,27 @@ export default function Builder() {
     }
 
     return payload;
+  };
+
+
+  const persistSpec = async (
+    payload: { mode: 'create'; specDocument: AppSpec } | { mode: 'patch'; patches: NonNullable<BuilderAgentSuccessResponse['patches']> },
+  ): Promise<{ spec: AppSpec; diagnostics?: Record<string, unknown> }> => {
+    const response = await fetch('/api/builder/spec/persist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId,
+        mode: payload.mode,
+        source: 'plan',
+        ...(payload.mode === 'create' ? { specDocument: payload.specDocument } : { patches: payload.patches }),
+      }),
+    });
+    const body = await response.json();
+    if (!response.ok || !body.ok || !body.spec) {
+      throw new Error(body.error ?? 'Failed to persist canonical spec.');
+    }
+    return { spec: normalizeSpec(body.spec), diagnostics: body.diagnostics };
   };
 
   const runBuild = async (activeSpec: AppSpec, prompt: string): Promise<void> => {
@@ -254,7 +257,6 @@ export default function Builder() {
     if (!prompt || !projectId || isSubmitting) return;
 
     setInlineError(null);
-    setWriteSpecDiagnostic(null);
     setIsSubmitting(true);
     setPreviewState('generating_spec');
     setLastPrompt(prompt);
@@ -270,44 +272,37 @@ export default function Builder() {
     try {
       const payload = await requestSpec(prompt, activeSpec);
 
-      if (activeSpec === null) {
-        if (payload.mode !== 'create') {
-          throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
-        }
-        logLifecycle('create_spec', 'success', { mode: payload.mode });
-        try {
-          const diagnostic = await createInitialSpec(payload.specDocument, 'plan');
-          setWriteSpecDiagnostic(diagnostic);
-          setOptimisticSpec(normalizeSpec(payload.specDocument));
-          setProjectHeadHasCurrentSpec(true);
-          logLifecycle('persist_spec', 'success', { env: diagnostic.writeEnvironment, sdk: diagnostic.sdkType });
-          logLifecycle('persist_project_head/current_spec', 'success', { targetPath: diagnostic.targetPath });
-          logLifecycle('switch_mode_from_create_to_patch', 'success');
-        } catch (persistError) {
-          logLifecycle('persist_spec', 'failure');
-          const mapped = mapCreateSpecPersistenceError(persistError);
-          const withCode = new Error(mapped.message) as BuilderRequestFailure;
-          withCode.code = mapped.code;
-          withCode.failedStage = mapped.failedStage;
-          withCode.hint = mapped.hint;
-          withCode.diagnostics = mapped.diagnostics;
-          throw withCode;
-        }
-      } else {
-        if (payload.mode !== 'patch') {
-          throw new Error('Builder mode mismatch: expected patch mode for existing spec.');
-        }
-        if (!payload.patches) {
-          throw new Error('Patch mode response missing patches.');
-        }
-        await patchSpecBatch(payload.patches, 'plan');
-        logLifecycle('persist_spec', 'success', { mode: payload.mode });
-      }
-
-      setAssistantReadinessHint({
-        score: payload.spec.readiness.score,
-        blockers: payload.spec.readiness.blockers,
+      pushChat({
+        id: `assistant_${Date.now()}_proposed`,
+        role: 'assistant',
+        content: 'Proposed changes generated. Saving spec…',
+        createdAt: new Date().toISOString(),
       });
+
+      let persistedSpec: AppSpec;
+      try {
+        if (activeSpec === null) {
+          if (payload.mode !== 'create') throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
+          const persisted = await persistSpec({ mode: 'create', specDocument: payload.specDocument });
+          persistedSpec = persisted.spec;
+          logLifecycle('persist_spec', 'success', persisted.diagnostics);
+        } else {
+          if (payload.mode !== 'patch') throw new Error('Builder mode mismatch: expected patch mode for existing spec.');
+          if (!payload.patches) throw new Error('Patch mode response missing patches.');
+          const persisted = await persistSpec({ mode: 'patch', patches: payload.patches });
+          persistedSpec = persisted.spec;
+          logLifecycle('persist_spec', 'success', persisted.diagnostics);
+        }
+      } catch (persistError) {
+        logLifecycle('persist_spec', 'failure');
+        const mapped = mapCreateSpecPersistenceError(persistError);
+        const withCode = new Error(mapped.message) as BuilderRequestFailure;
+        withCode.code = mapped.code;
+        withCode.failedStage = mapped.failedStage;
+        withCode.hint = mapped.hint;
+        withCode.diagnostics = mapped.diagnostics;
+        throw withCode;
+      }
       logLifecycle('compute_readiness', 'success', {
         score: payload.spec.readiness.score,
         blockers: payload.spec.readiness.blockers.length,
@@ -320,17 +315,15 @@ export default function Builder() {
       pushChat({
         id: `assistant_${Date.now()}`,
         role: 'assistant',
-        content: formatAssistantSummary(payload),
+        content: `Spec saved (v${persistedSpec.version}). Readiness ${persistedSpec.readiness.score}%.`,
         createdAt: new Date().toISOString(),
       });
 
       setInput('');
 
-      const nextSpec = normalizeSpec(payload.specDocument);
-
-      if (payload.spec.readiness.score >= BUILDER_READINESS_THRESHOLD) {
-        logLifecycle('start_preview_build', 'success', { readiness: payload.spec.readiness.score });
-        void runBuild(nextSpec, prompt)
+      if (persistedSpec.readiness.score >= BUILDER_READINESS_THRESHOLD) {
+        logLifecycle('start_preview_build', 'success', { readiness: persistedSpec.readiness.score });
+        void runBuild(persistedSpec, prompt)
           .then(() => logLifecycle('finish_preview_build', 'success'))
           .catch((buildError) => {
             logLifecycle('fail_preview_build', 'failure', {
@@ -343,7 +336,7 @@ export default function Builder() {
       }
 
       toast.success('Builder turn complete', {
-        description: `Spec v${payload.spec.version} • readiness ${payload.spec.readiness.score}%`,
+        description: `Spec v${persistedSpec.version} saved • readiness ${persistedSpec.readiness.score}%`,
       });
     } catch (error) {
       const maybe = error as BuilderRequestFailure;
@@ -445,14 +438,6 @@ export default function Builder() {
             className="w-full h-24 bg-[#0d0d0d] border border-[#222] rounded-lg p-3 text-sm text-white"
           />
           {inlineError && <p className="text-xs text-red-400">{inlineError}</p>}
-          {writeSpecDiagnostic && (
-            <p className="text-xs text-[#8ecbff] font-mono">
-              write_spec_record diagnostic: env={writeSpecDiagnostic.writeEnvironment}, sdk={writeSpecDiagnostic.sdkType}, target={writeSpecDiagnostic.targetPath}, permission={writeSpecDiagnostic.permissionMode}
-            </p>
-          )}
-          <p className="text-[10px] text-[#7a7a7a] font-mono">
-            mode={mode} sending={String(isSubmitting)} specExists={String(Boolean(activeSpec))} projectHeadHasCurrentSpec={String(projectHeadHasCurrentSpec || Boolean(activeSpec))} readinessSource={spec ? 'spec' : (assistantReadinessHint ? 'assistant' : 'project')} previewBuildStatus={isBuilding ? 'running' : (buildFailure ? 'failed' : (previewState === 'preview_ready' ? 'success' : 'idle'))}
-          </p>
           <button
             type="submit"
             disabled={isSubmitting || saving || !input.trim()}
@@ -527,7 +512,7 @@ export default function Builder() {
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
           <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Spec Status</p>
           <p className="text-sm text-[#ddd]">{specStatusLabel}</p>
-          <p className="text-xs text-[#888] mt-1">Version: v{activeSpec?.version ?? 1}</p>
+          <p className="text-xs text-[#888] mt-1">Version: v{activeSpec?.version ?? 0}</p>
           <p className="text-xs text-[#888] mt-1">Last change: {lastChangeSummary}</p>
         </div>
 
