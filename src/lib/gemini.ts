@@ -132,7 +132,7 @@ export const chatWithGemini = async (
       config: {
         systemInstruction: systemInstruction || `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
 1. INTERNAL LOGIC: Before outputting, perform a "Step-by-Step" analysis of the user's request. Wrap your internal reasoning in <thought> tags.
-2. STRUCTURE: Always provide a "File Tree" or "Asset List" followed by the content for each asset.
+2. STRUCTURE: ONLY output the essential functional files (HTML, CSS, and JS). Do NOT generate a File Tree, architecture notes, project brief, or any other documentation files. Every file must be functional and ready for deployment.
 3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
 4. PRESENTATION LOGIC: Use horizontal rules (---) to separate major sections or "slides" within each file's content.
 5. ERROR HANDLING: Identify potential "Friction Points" in the build and provide a "Safety Script" to fix them.
@@ -235,7 +235,7 @@ export const generateDesignPrompt = async (
       config: {
         systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.
 1. INTERNAL LOGIC: Before outputting, perform a "Step-by-Step" analysis of the user's request. Wrap your internal reasoning in <thought> tags.
-2. STRUCTURE: Always provide a "File Tree" or "Asset List" followed by the content for each asset.
+2. STRUCTURE: ONLY output the essential functional files (HTML, CSS, and JS). Do NOT generate a File Tree, architecture notes, project brief, or any other documentation files. Every file must be functional and ready for deployment.
 3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
 4. INTERACTIVE PROTOTYPES: If the user's request implies a visual or interactive result, you MUST include a standalone "index.html" file that contains all necessary CSS (via Tailwind CDN) and JS (vanilla or simple script) to create a fully functional, interactive prototype.
 5. PRESENTATION LOGIC: Use horizontal rules (---) to separate major sections or "slides" within each file's content.

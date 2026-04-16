@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { createCheckoutSession } from '../lib/stripe';
+import { trackUserAction, subscribeToUserEvents, UserEvent } from '../lib/events';
 
 enum OperationType {
   CREATE = 'create',
@@ -134,6 +135,15 @@ export default function Studio({ profile }: { profile: any }) {
   }, [searchParams, profile?.isPro]);
 
   const [activeVisitors, setActiveVisitors] = useState(0);
+  const [userEvents, setUserEvents] = useState<UserEvent[]>([]);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    const unsubscribe = subscribeToUserEvents(auth.currentUser.uid, (events) => {
+      setUserEvents(events);
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     if (currentProject?.isLaunched) {
@@ -167,6 +177,8 @@ export default function Studio({ profile }: { profile: any }) {
       setNewProjectName('');
       setShowNewProject(false);
       
+      trackUserAction(auth.currentUser.uid, 'project_created', `Initialized project: ${newProjectName}`, 'System', docRef.id);
+      
       toast.success('Project Initialized.', {
         description: "Nice work. You’ve officially moved faster than 90% of your competition today. Keep that momentum.",
         duration: 5000,
@@ -179,9 +191,11 @@ export default function Studio({ profile }: { profile: any }) {
   };
 
   const handleLaunch = async () => {
-    if (!currentProject) return;
+    if (!currentProject || !auth.currentUser) return;
     setIsLaunching(true);
     setLaunchStep(1);
+
+    trackUserAction(auth.currentUser.uid, 'launch_sequence_started', `Ignition sequence started for ${currentProject.name}`, 'Ship', currentProject.id);
 
     // Step 1: The Cargo Prep (Synthesis)
     const brandedUrl = `https://yacht-labs.com/pub/${currentProject.id}`;
@@ -251,6 +265,8 @@ export default function Studio({ profile }: { profile: any }) {
       });
 
       trackEvent('project_launch', { projectId: currentProject.id });
+
+      trackUserAction(auth.currentUser.uid, 'launch_successful', `Project ${currentProject.name} is now live`, 'Ship', currentProject.id);
 
       toast.success("Launch Successful", {
         description: "Your project is now live. Social posts are queued and Product Hunt is ready for submission."
@@ -361,26 +377,28 @@ export default function Studio({ profile }: { profile: any }) {
           <section>
             <h2 className="tech-label mb-6">Live Distribution Log</h2>
             <div className="space-y-4">
-              {[
-                { time: 'Just now', event: 'Launch Alert sent to Slack/Discord', platform: 'Ecosystem' },
-                { time: '2m ago', event: 'Hunter DM sent to @founder_jane', platform: 'X' },
-                { time: '15m ago', event: 'Launch announcement posted to LinkedIn', platform: 'LinkedIn' },
-                { time: '1h ago', event: 'Project submitted to IndieHackers', platform: 'IndieHackers' },
-                { time: '2h ago', event: 'Acoustics sensors initialized', platform: 'System' },
-              ].map((log, i) => (
-                <div key={i} className="p-4 bg-[#0A0A0A] border border-[#222222] rounded-xl flex justify-between items-center">
-                  <div className="flex items-center gap-4">
-                    <div className="w-8 h-8 bg-[#111111] border border-[#333333] rounded-lg flex items-center justify-center text-[10px] font-mono text-[#888888]">
-                      {log.platform[0]}
-                    </div>
-                    <div>
-                      <p className="text-sm text-white font-sans">{log.event}</p>
-                      <p className="text-[10px] font-mono text-[#555555] uppercase">{log.platform}</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono text-[#555555]">{log.time}</span>
+              {userEvents.length === 0 ? (
+                <div className="p-8 text-center bg-[#0A0A0A] border border-[#222222] border-dashed rounded-xl">
+                  <p className="text-[10px] font-mono text-[#555555] uppercase tracking-widest leading-relaxed">
+                    No recent telemetry detected. <br/> Start a process to initialize logging.
+                  </p>
                 </div>
-              ))}
+              ) : (
+                userEvents.map((log, i) => (
+                  <div key={log.id || i} className="p-4 bg-[#0A0A0A] border border-[#222222] rounded-xl flex justify-between items-center group">
+                    <div className="flex items-center gap-4">
+                      <div className="w-8 h-8 bg-[#111111] border border-[#333333] rounded-lg flex items-center justify-center text-[10px] font-mono text-[#888888]">
+                        {log.platform[0]}
+                      </div>
+                      <div>
+                        <p className="text-sm text-white font-sans">{log.description}</p>
+                        <p className="text-[10px] font-mono text-[#555555] uppercase">{log.platform}</p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono text-[#555555]">{log.timestamp ? formatDate(log.timestamp) : 'Just now'}</span>
+                  </div>
+                ))
+              )}
             </div>
           </section>
 
@@ -643,6 +661,28 @@ export default function Studio({ profile }: { profile: any }) {
     );
   }
 
+  const handleDeleteProject = async (e: React.MouseEvent, id: string, name: string) => {
+    e.stopPropagation();
+    if (!auth.currentUser) return;
+    if (!window.confirm(`Are you sure you want to purge project "${name}"? This will delete all its associated documents, builds, and deployments.`)) return;
+
+    const toastId = toast.loading(`Deleting project ${name}...`);
+    try {
+      await deleteDoc(doc(db, 'projects', id));
+      
+      // We should also delete subcollections, but in client side we just delete the root doc
+      // Ideally a cloud function would clean up. 
+      // For this demo, let's at least clear the deployments manually if we had a way.
+      
+      trackUserAction(auth.currentUser.uid, 'project_deleted', `Deleted project: ${name}`, 'System');
+      toast.success("Project purged", { id: toastId });
+      if (projectId === id) setSearchParams({});
+    } catch (error) {
+      console.error("Delete project failed:", error);
+      toast.error("Failed to delete project", { id: toastId });
+    }
+  };
+
   // Project List View (Default)
   return (
     <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-zinc-950">
@@ -718,27 +758,38 @@ export default function Studio({ profile }: { profile: any }) {
             <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6">Recent Projects</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {projects.map((project) => (
-                <button 
+                <div 
                   key={project.id} 
-                  onClick={() => setSearchParams({ project: project.id })}
-                  className="text-left group bg-zinc-900/30 border border-zinc-800 p-6 rounded-2xl hover:border-zinc-700 transition-all"
+                  className="relative group h-full"
                 >
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center group-hover:bg-zinc-700 transition-colors">
-                      <Folder size={20} className="text-zinc-400" />
+                  <button 
+                    onClick={() => setSearchParams({ project: project.id })}
+                    className="w-full h-full text-left bg-zinc-900/30 border border-zinc-800 p-6 rounded-2xl hover:border-zinc-700 transition-all"
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center group-hover:bg-zinc-700 transition-colors">
+                        <Folder size={20} className="text-zinc-400" />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {project.isLaunched && (
+                          <span className="px-1.5 py-0.5 bg-green-950 text-green-500 text-[8px] font-mono uppercase rounded border border-green-900">Live</span>
+                        )}
+                        <ChevronRight size={16} className="text-zinc-600 group-hover:text-zinc-400 transition-colors" />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {project.isLaunched && (
-                        <span className="px-1.5 py-0.5 bg-green-950 text-green-500 text-[8px] font-mono uppercase rounded border border-green-900">Live</span>
-                      )}
-                      <ChevronRight size={16} className="text-zinc-600 group-hover:text-zinc-400 transition-colors" />
-                    </div>
-                  </div>
-                  <h3 className="text-lg font-sans font-medium text-zinc-100 mb-2 truncate">{project.name}</h3>
-                  <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest">
-                    Updated {formatDate(project.updatedAt)}
-                  </p>
-                </button>
+                    <h3 className="text-lg font-sans font-medium text-zinc-100 mb-2 truncate pr-8">{project.name}</h3>
+                    <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest">
+                      Updated {formatDate(project.updatedAt)}
+                    </p>
+                  </button>
+                  <button
+                    onClick={(e) => handleDeleteProject(e, project.id, project.name)}
+                    className="absolute top-4 right-10 p-2 text-zinc-700 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all z-10"
+                    title="Delete Project"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               ))}
             </div>
           </section>

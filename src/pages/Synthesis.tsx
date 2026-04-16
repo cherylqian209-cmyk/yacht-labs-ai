@@ -11,6 +11,7 @@ import remarkGfm from 'remark-gfm';
 import { trackEvent } from '../lib/analytics';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
+import { trackUserAction } from '../lib/events';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -86,6 +87,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
   useEffect(() => {
     if (!projectId) return;
+    const spec = searchParams.get('spec');
+    if (spec) {
+      setPrompt(decodeURIComponent(spec));
+      setTargetOutput('landing_gen'); // Default to landing generator when coming from Accelerator
+    }
+
     const unsubscribe = onSnapshot(doc(db, 'projects', projectId), (doc) => {
       if (doc.exists()) {
         setProjectData({ id: doc.id, ...doc.data() });
@@ -240,17 +247,35 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       }
       files.push({ name: 'index.html', content });
     } else {
-      // The first part is usually the preamble/file tree
-      if (parts[0].trim()) {
-        files.push({ name: 'Architecture', content: parts[0].trim() });
-      }
-      
+      // The first part is usually the preamble/file tree - discard if it doesn't match a file tag
       for (let i = 1; i < parts.length; i += 2) {
         const name = parts[i].trim();
         let content = parts[i + 1]?.trim() || '';
         
+        // Skip architecture/documentation files
+        const lowerName = name.toLowerCase();
+        if (
+          lowerName.includes('architecture') || 
+          lowerName.includes('brief') || 
+          lowerName.includes('roadmap') ||
+          lowerName.endsWith('.md')
+        ) {
+          continue;
+        }
+
+        // Only allow web-friendly files
+        const isAllowedExtension = ['.html', '.css', '.js', '.jsx', '.tsx'].some(ext => lowerName.endsWith(ext));
+        const isIndex = lowerName === 'index';
+        
+        if (!isAllowedExtension && !isIndex) {
+          // If no extension but looks like a functional file, we might keep it, 
+          // but user wants essential files only.
+          if (!content.includes('<') && !content.includes('{') && !content.includes('function')) {
+            continue;
+          }
+        }
+        
         // Strip markdown code blocks from individual file content if present
-        // Handle variations like ```html, ```javascript, etc.
         if (content.startsWith('```')) {
           const lines = content.split('\n');
           if (lines[0].startsWith('```')) lines.shift();
@@ -262,6 +287,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       }
     }
     
+    // Fallback: If no files were parsed (e.g. they were all filtered or AI failed tags), 
+    // but we have cleaned content, treat the whole thing as index.html
+    if (files.length === 0 && cleaned.length > 0) {
+      files.push({ name: 'index.html', content: cleaned });
+    }
+
     // Sort index.html to the top
     return files.sort((a, b) => {
       if (a.name.toLowerCase() === 'index.html') return -1;
@@ -419,6 +450,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           
           triggerSyntheticFeedback(projectId);
           trackEvent('synthesis_complete', { projectId, targetOutput });
+          if (auth.currentUser) {
+            trackUserAction(auth.currentUser.uid, 'synthesis_complete', `Synthesized ${targetOutput} build: ${generatedTitle}`, 'Synthesis', projectId);
+          }
 
           // Reset form
           setPrompt('');
@@ -563,6 +597,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                       activeBuildId: build.id,
                                       updatedAt: serverTimestamp()
                                     });
+                                    if (auth.currentUser) {
+                                      trackUserAction(auth.currentUser.uid, 'primary_build_updated', `Set primary build to: ${build.title}`, 'Synthesis', projectId || undefined);
+                                    }
                                     toast.success("Primary build updated", { id: toastId });
                                     trackEvent('set_active_build', { projectId, buildId: build.id });
                                   } catch (err) {

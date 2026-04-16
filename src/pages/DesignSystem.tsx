@@ -19,6 +19,8 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { db, doc, onSnapshot, updateDoc, serverTimestamp } from '../firebase';
 import { toast } from 'sonner';
+import { trackUserAction } from '../lib/events';
+import { auth } from '../firebase';
 
 interface DesignSystemData {
   colors: {
@@ -69,6 +71,8 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
   const [design, setDesign] = useState<DesignSystemData>(DEFAULT_DESIGN);
   const [activeTab, setActiveTab] = useState<'colors' | 'typography' | 'library'>('colors');
   const [isSaving, setIsSaving] = useState(false);
+  const [showPatternModal, setShowPatternModal] = useState(false);
+  const [newPattern, setNewPattern] = useState({ name: '', description: '', type: 'component' });
 
   useEffect(() => {
     if (!projectId) return;
@@ -94,6 +98,9 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
         designSystem: design,
         updatedAt: serverTimestamp()
       });
+      if (auth.currentUser) {
+        trackUserAction(auth.currentUser.uid, 'design_system_updated', `Synchronized design library for project`, 'Design', projectId);
+      }
       toast.success('Design System Synchronized');
     } catch (error) {
       console.error('Failed to save design system:', error);
@@ -205,44 +212,84 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
                 <h3 className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest mb-4">Typography Engine</h3>
                 <div className="space-y-2">
                   <label className="text-[9px] font-mono text-zinc-500 uppercase">Heading Font</label>
-                  <select 
-                    value={design.typography.headingFont}
-                    onChange={(e) => updateTypo('headingFont', e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-mono uppercase"
-                  >
-                    <option value="Inter">Inter (Default)</option>
-                    <option value="Space Grotesk">Space Grotesk</option>
-                    <option value="JetBrains Mono">JetBrains Mono</option>
-                    <option value="Outfit">Outfit</option>
-                  </select>
+                  <div className="relative group">
+                    <select 
+                      value={design.typography.headingFont}
+                      onChange={(e) => updateTypo('headingFont', e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase appearance-none focus:border-zinc-600 transition-all cursor-pointer"
+                    >
+                      <option value="Inter">Inter (Default)</option>
+                      <option value="Space Grotesk">Space Grotesk</option>
+                      <option value="JetBrains Mono">JetBrains Mono</option>
+                      <option value="Outfit">Outfit</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-600 group-hover:text-zinc-400">
+                      <ChevronRight size={14} className="rotate-90" />
+                    </div>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <label className="text-[9px] font-mono text-zinc-500 uppercase">Body Font</label>
-                  <select 
-                    value={design.typography.bodyFont}
-                    onChange={(e) => updateTypo('bodyFont', e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-mono uppercase"
-                  >
-                    <option value="Inter">Inter (Default)</option>
-                    <option value="Outfit">Outfit</option>
-                    <option value="Roboto">Roboto</option>
-                    <option value="Geist">Geist</option>
-                  </select>
+                  <div className="relative group">
+                    <select 
+                      value={design.typography.bodyFont}
+                      onChange={(e) => updateTypo('bodyFont', e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase appearance-none focus:border-zinc-600 transition-all cursor-pointer"
+                    >
+                      <option value="Inter">Inter (Default)</option>
+                      <option value="Outfit">Outfit</option>
+                      <option value="Roboto">Roboto</option>
+                      <option value="Geist">Geist</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-600 group-hover:text-zinc-400">
+                      <ChevronRight size={14} className="rotate-90" />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
 
             {activeTab === 'library' && (
-              <div className="space-y-6 text-center py-12">
-                <Square className="mx-auto text-zinc-800 mb-4" size={32} />
-                <p className="text-[10px] text-zinc-600 uppercase leading-relaxed font-mono">
-                  Custom component blueprints are generated based on your design system.
-                </p>
-                <button 
-                  className="mt-4 px-4 py-2 border border-dashed border-zinc-800 text-zinc-500 text-[10px] font-mono uppercase hover:border-zinc-700 transition-all rounded"
-                >
-                  Define New Pattern
-                </button>
+              <div className="space-y-6">
+                <div className="flex flex-col gap-4">
+                  {design.library.length === 0 ? (
+                    <div className="text-center py-12 space-y-4">
+                      <Square className="mx-auto text-zinc-800" size={32} />
+                      <p className="text-[10px] text-zinc-600 uppercase leading-relaxed font-mono">
+                        No custom blueprints defined.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {design.library.map((item, idx) => (
+                        <div key={idx} className="p-4 bg-zinc-900 border border-zinc-800 rounded-xl relative group">
+                          <div className="flex justify-between items-start mb-1">
+                            <h4 className="text-[10px] font-mono uppercase text-white">{item.name}</h4>
+                            <button 
+                              onClick={() => {
+                                const newLib = [...design.library];
+                                newLib.splice(idx, 1);
+                                setDesign(prev => ({ ...prev, library: newLib }));
+                              }}
+                              className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-500 transition-all"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                          <p className="text-[9px] text-zinc-500 font-sans">{item.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  <button 
+                    onClick={() => setShowPatternModal(true)}
+                    className="mt-4 w-full px-4 py-3 border border-dashed border-zinc-800 text-zinc-500 text-[10px] font-mono uppercase hover:border-zinc-700 hover:text-zinc-300 transition-all rounded-xl flex items-center justify-center gap-2"
+                  >
+                    <Plus size={14} />
+                    Define New Pattern
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -332,6 +379,64 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
           </div>
         </main>
       </div>
+      <AnimatePresence>
+        {showPatternModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-black border border-zinc-800 p-8 rounded-2xl w-full max-w-md space-y-6"
+            >
+              <h2 className="text-sm font-mono uppercase tracking-widest text-white">Define Pattern Blueprint</h2>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Pattern Name</label>
+                  <input 
+                    type="text" 
+                    value={newPattern.name}
+                    onChange={(e) => setNewPattern(prev => ({ ...prev, name: e.target.value }))}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-mono uppercase"
+                    placeholder="e.g. Navigation Header"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Description</label>
+                  <textarea 
+                    value={newPattern.description}
+                    onChange={(e) => setNewPattern(prev => ({ ...prev, description: e.target.value }))}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-sans h-24"
+                    placeholder="Describe the atomic behavior of this pattern..."
+                  />
+                </div>
+              </div>
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setShowPatternModal(false)}
+                  className="flex-1 py-3 border border-zinc-800 text-zinc-500 rounded font-mono uppercase text-[10px] hover:bg-zinc-900 transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={() => {
+                    if (!newPattern.name) return;
+                    setDesign(prev => ({
+                      ...prev,
+                      library: [...(prev.library || []), { ...newPattern, id: Date.now() }]
+                    }));
+                    setShowPatternModal(false);
+                    setNewPattern({ name: '', description: '', type: 'component' });
+                    toast.success('Pattern added to system library');
+                  }}
+                  className="flex-1 py-3 bg-white text-black rounded font-mono uppercase text-[10px] font-bold hover:bg-zinc-200 transition-all"
+                >
+                  Add to Library
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

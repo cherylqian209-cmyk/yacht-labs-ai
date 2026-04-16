@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { trackUserAction } from '../lib/events';
 
 const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) => void, isTyping: boolean }) => {
   const [input, setInput] = useState('');
@@ -86,7 +87,7 @@ export default function Inference({ profile }: { profile: any }) {
     return () => clearInterval(timer);
   }, [isAccelerating]);
 
-  const handleGenerateLaunchPackage = async (idea: string) => {
+  const handleGenerateAppTemplate = async (idea: string) => {
     if (!projectId || !auth.currentUser) return;
     if (!profile?.isPro && cooldown) {
       toast.error(`Free Tier Cooldown: ${timeLeft}s remaining`);
@@ -101,31 +102,32 @@ export default function Inference({ profile }: { profile: any }) {
       setTimeLeft(60); // 60s cooldown for free tier
     }
 
-    const prompt = `You are a world-class GTM (Go-To-Market) strategist. 
-    Generate a complete "Launch Package" for this product idea: "${idea}".
+    const prompt = `You are a world-class GTM (Go-To-Market) strategist and technical architect. 
+    Generate a complete "App Template Specification" for this product idea: "${idea}".
     
-    The package MUST include:
-    1. **Landing Page Copy**: A high-converting H1, sub-headline, 3 core features with benefits, and a primary CTA.
-    2. **Social Media Strategy**: 3 viral-style X (Twitter) posts and 1 professional LinkedIn announcement.
-    3. **Email Sequence**: A 3-part "Welcome & Nurture" sequence for early signups.
-    4. **Technical Roadmap**: A prioritized list of MVP features, recommended tech stack, and a 30-day execution plan.
+    The specification MUST include:
+    1. **App Metadata**: A high-converting name, H1, and sub-headline.
+    2. **Strategic Brief**: A concise description of the problem solved and the target audience.
+    3. **Section Breakdown**: Define exactly which sections the landing page should have (Hero, Features, Pricing, etc.) and what content goes in each.
+    4. **Functional Requirements**: A list of interactive components needed (e.g., forms, toggles, charts).
+    5. **Synthesis Prompt**: A final, condensed paragraph that can be used directly as an input for a UI builder to generate the full HTML/CSS/JS.
 
-    FORMATTING: Use clear Markdown headers for each section. Be punchy, professional, and focused on conversion.
+    FORMATTING: Use clear Markdown headers. Be precise and technical.
     `;
 
     try {
       await addDoc(collection(db, `projects/${projectId}/chats`), {
         role: 'user',
-        content: `🚀 Accelerate: ${idea}`,
+        content: `🚀 Accelerate App: ${idea}`,
         timestamp: serverTimestamp(),
         projectId
       });
 
       const response = await chatWithGemini([
         { role: 'user', content: prompt }
-      ], "SYSTEM: You are the Yacht Labs Accelerator. Output high-value, conversion-focused GTM assets in Markdown.");
+      ], "SYSTEM: You are the Yacht Labs App Template Engine. Output high-value, production-ready app specifications in Markdown.");
 
-      // Clean response of markdown code blocks if they wrap the entire content
+      // Clean response
       let cleanedResponse = response.trim();
       if (cleanedResponse.startsWith('```')) {
         const lines = cleanedResponse.split('\n');
@@ -143,22 +145,27 @@ export default function Inference({ profile }: { profile: any }) {
 
       // Save to Asset Vault (Synthesis)
       await addDoc(collection(db, `projects/${projectId}/documents`), {
-        title: `Launch Package: ${idea.slice(0, 30)}${idea.length > 30 ? '...' : ''}`,
+        title: `App Template: ${idea.slice(0, 30)}${idea.length > 30 ? '...' : ''}`,
         content: cleanedResponse,
-        type: 'launch_package',
+        type: 'app_template',
         projectId,
         ownerId: auth.currentUser.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
 
-      toast.success("Launch Package Generated", {
-        description: "Your GTM assets are ready in the Asset Vault."
+      trackUserAction(auth.currentUser.uid, 'app_template_generated', `Generated app template for: ${idea}`, 'Inference', projectId);
+
+      toast.success("App Template Generated", {
+        description: "Redirecting to Build Lab to synthesize the blueprint..."
       });
       
-      trackEvent('launch_package_generated', { projectId });
+      trackEvent('app_template_generated', { projectId });
       
-      // Removed automatic navigation - stay on page to review output as requested
+      // Automatic navigation to Build with the generated spec
+      setTimeout(() => {
+        navigate(`/studio/build?project=${projectId}&spec=${encodeURIComponent(cleanedResponse)}`);
+      }, 1500);
     } catch (error: any) {
       console.error('Acceleration failed:', error);
       if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
@@ -203,7 +210,7 @@ export default function Inference({ profile }: { profile: any }) {
       
       // Only trigger if no messages exist and draft is present
       if (draft && msgs.length === 0 && !isAccelerating) {
-        handleGenerateLaunchPackage(draft);
+        handleGenerateAppTemplate(draft);
       }
     });
 
@@ -295,11 +302,11 @@ export default function Inference({ profile }: { profile: any }) {
                 </div>
                 <div className="w-full space-y-3">
                   <button 
-                    onClick={() => handleGenerateLaunchPackage("A high-performance SaaS for builders")}
+                    onClick={() => handleGenerateAppTemplate("A high-performance SaaS for builders")}
                     disabled={!profile?.isPro && cooldown}
                     className="tech-button w-full py-4"
                   >
-                    {!profile?.isPro && cooldown ? `Cooldown: ${timeLeft}s` : 'Generate Launch Package'}
+                    {!profile?.isPro && cooldown ? `Cooldown: ${timeLeft}s` : 'Generate App Template'}
                   </button>
                   {!profile?.isPro && (
                     <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">
@@ -364,7 +371,7 @@ export default function Inference({ profile }: { profile: any }) {
           </div>
           <div className="p-6 md:p-12 pt-0 border-t border-[#222222] bg-[#050505]">
             <div className="max-w-4xl mx-auto w-full mt-6">
-              <ChatInput onSendMessage={handleGenerateLaunchPackage} isTyping={isTyping || isAccelerating} />
+              <ChatInput onSendMessage={handleGenerateAppTemplate} isTyping={isTyping || isAccelerating} />
               <p className="mt-4 text-[9px] text-[#555555] text-center font-mono uppercase tracking-widest">
                 Accelerator Engine generates high-value GTM assets. Verify critical architecture.
               </p>
