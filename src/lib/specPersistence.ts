@@ -8,7 +8,10 @@ export type SpecPersistenceErrorCode =
   | 'DB_MISSING_REQUIRED_FIELD'
   | 'DB_INVALID_PAYLOAD'
   | 'DB_TRANSACTION_FAILED'
-  | 'DB_UNKNOWN_WRITE_ERROR';
+  | 'DB_UNKNOWN_WRITE_ERROR'
+  | 'ADMIN_CREDENTIALS_MISSING'
+  | 'ADMIN_CREDENTIALS_INVALID'
+  | 'SPEC_PAYLOAD_INVALID';
 
 type JsonObject = Record<string, unknown>;
 

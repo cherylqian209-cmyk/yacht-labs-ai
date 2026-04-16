@@ -19,6 +19,7 @@ import {
   type SpecPersistenceDiagnostics,
 } from '@/src/lib/specPersistence';
 import { adminGetDocument, adminSetDocument } from '@/src/lib/firebaseAdminRest';
+import { FirebaseAdminInitError, getAdminFirestore } from '@/src/lib/firebaseAdmin';
 
 type CreateSpecRequestBody = {
   projectId?: string;
@@ -80,6 +81,8 @@ export async function POST(req: Request) {
 
   const projectPath = `projects/${projectId}`;
   const specPath = SPEC_DOC_PATH(projectId);
+  let adminInitMode: 'adc' | 'service_account_env' | null = null;
+  let adminResolvedProjectId: string | null = null;
   const diagnosticsBase = {
     projectId,
     userId: authUid,
@@ -89,6 +92,16 @@ export async function POST(req: Request) {
   };
 
   try {
+    const admin = await getAdminFirestore();
+    adminInitMode = admin.initMode;
+    adminResolvedProjectId = admin.projectId;
+    console.info('[builder.spec.admin.init]', {
+      executingEnvironment: 'server',
+      adminInitMode,
+      projectIdResolvedByAdminSdk: adminResolvedProjectId,
+      firestoreAdminClientInitialized: true,
+    });
+
     const project = (await adminGetDocument(projectPath)) as { ownerId?: string; workspaceId?: string | null } | null;
     if (!project) {
       return NextResponse.json({ ok: false, error: { code: 'PROJECT_NOT_FOUND', message: 'Project not found.' } }, { status: 404 });
@@ -133,7 +146,7 @@ export async function POST(req: Request) {
         {
           ok: false,
           error: {
-            code: 'DB_MISSING_REQUIRED_FIELD',
+            code: 'SPEC_PAYLOAD_INVALID',
             message: 'Spec payload is missing required fields.',
             stage: 'write_spec_record',
             hint: `Missing required fields: ${preWriteValidation.missingRequiredFields.join(', ')}`,
@@ -203,9 +216,32 @@ export async function POST(req: Request) {
         targetPath: specPath,
         authUid,
         permissionMode: 'server_admin_bypass_rules',
+        adminInitMode,
+        projectIdResolvedByAdminSdk: adminResolvedProjectId,
+        firestoreAdminClientInitialized: true,
       },
     });
   } catch (error) {
+    if (error instanceof FirebaseAdminInitError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: {
+            code: error.code,
+            message: error.message,
+            stage: 'admin_init',
+            hint: 'Configure ADC or FIREBASE_ADMIN_PROJECT_ID/FIREBASE_ADMIN_CLIENT_EMAIL/FIREBASE_ADMIN_PRIVATE_KEY.',
+          },
+          diagnostics: {
+            executingEnvironment: 'server',
+            adminInitMode,
+            projectIdResolvedByAdminSdk: adminResolvedProjectId,
+            firestoreAdminClientInitialized: false,
+          },
+        },
+        { status: 500 },
+      );
+    }
     if (error instanceof SpecPersistenceError) {
       const missingRequiredFields = error.code === 'DB_MISSING_REQUIRED_FIELD'
         ? [error.message.replace('Missing required initial spec field: ', '').replace(/\.$/, '')]
@@ -213,7 +249,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: { code: error.code, message: error.message, stage: error.stage, hint: error.hint },
+          error: { code: error.code === 'DB_MISSING_REQUIRED_FIELD' ? 'SPEC_PAYLOAD_INVALID' : error.code, message: error.message, stage: error.stage, hint: error.hint },
           missingRequiredFields,
           rejectingValidator: 'validateInitialSpecPayload',
         },
@@ -231,11 +267,12 @@ export async function POST(req: Request) {
       failingConstraint: null,
     };
     const code = mapDatabaseWriteError(error, 'insert');
+    const normalizedCode = code === 'DB_MISSING_REQUIRED_FIELD' ? 'SPEC_PAYLOAD_INVALID' : code;
     return NextResponse.json(
       {
         ok: false,
         error: {
-          code,
+          code: normalizedCode,
           message: diagnostics.dbErrorMessage,
           stage: 'write_spec_record',
           hint: diagnostics.failingConstraint,
