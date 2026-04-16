@@ -4,8 +4,8 @@
 - **Accelerator Lab** (Inference): `Inference.tsx`
 - **Assembler Lab** (Synthesis): `Synthesis.tsx`
 - **Distribution Engine** (Kinetics): `Kinetics.tsx`
-- **Signals Lab** (Acoustics): `Acoustics.tsx`
-- **Autopilot Engine** (Automation): `Automation.tsx`
+- **Visual Studio** (Edit): `VisualEditor.tsx`
+- **Architect Lab** (Design): `DesignSystem.tsx`
 - **Workbench** (Dashboard): `Studio.tsx`
 
 ## Active Bugs & Tasks
@@ -24,20 +24,7 @@
 - [ ] **Ship**: Default view should be large desktop.
 - [ ] **Ship**: Handle/format different file types (Architecture, Python).
 - [ ] **Ship**: Ship AI assistant should be a simple chatbot for support tickets.
-- [ ] **Listen**: Build selection needs to select one specific build.
-- [ ] **Listen**: User session analytics need proper start/stop logging.
-- [ ] **Listen**: Presentation mode timer (60-120s).
-- [ ] **Listen**: Fix Heatmap (record clicks/actions).
-- [ ] **Listen**: Categorize session events.
-- [ ] **Repeat Lab**: Move top navigation down and expand (no horizontal scroll).
-- [ ] **Repeat Lab**: Growth: Verbal/written explanation of dollar value. Remove autopilot recommendations.
-- [ ] **Repeat Lab**: Workflows: 1 column layout.
-- [ ] **Repeat Lab**: Autopilot switch -> Comet integration.
-- [ ] **Repeat Lab**: Ecosystem Nodes: ChatGPT, Claude, Comet, Figma (Open link in new tab).
-- [ ] **Repeat Lab**: Remove Fulfillment.
-- [ ] **Repeat Lab**: Replace "Performing Action" with popover editor.
-- [ ] **Repeat Lab**: Intelligence: Mini search engine for competitors.
-- [ ] **Repeat Lab**: Outreach: Real assets (Blog posts, Tweets, Copy) on Review.
+- [ ] **Design Lab**: Implement component library blueprint generator.
 - [ ] **Settings**: Allow users to cancel, manage subscriptions, or delete account.
 - [ ] **Onboarding**: Restore onboarding tutorial.
 - [ ] **Founder Access**: Add custom discount code, fix viewport issues.

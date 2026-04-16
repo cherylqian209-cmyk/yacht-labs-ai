@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc } from '../firebase';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -537,7 +537,8 @@ export default function Studio({ profile }: { profile: any }) {
                 { label: 'Inference', path: '/studio/think', icon: Zap, desc: 'Identify pain signals & leads' },
                 { label: 'Synthesis', path: '/studio/build', icon: Folder, desc: 'Generate assets & bait' },
                 { label: 'Kinetics', path: '/studio/ship', icon: Rocket, desc: 'Deploy technical build' },
-                { label: 'Acoustics', path: '/studio/listen', icon: Activity, desc: 'Monitor resonance' },
+                { label: 'Edit', path: '/studio/edit', icon: Palette, desc: 'Visual drag & drop builder' },
+                { label: 'Design', path: '/studio/design', icon: Brush, desc: 'Develop core design system' },
               ].map((lab) => (
                 <Link 
                   key={lab.label}

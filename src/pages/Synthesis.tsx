@@ -3,7 +3,7 @@ import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
 import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
-import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch } from '../firebase';
+import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
@@ -81,7 +81,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [showHistory, setShowHistory] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState(DEVICE_PRESETS.find(d => d.id === 'desktop-std') || DEVICE_PRESETS[11]);
   const [showDeviceMenu, setShowDeviceMenu] = useState(false);
+  const [projectData, setProjectData] = useState<any>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!projectId) return;
+    const unsubscribe = onSnapshot(doc(db, 'projects', projectId), (doc) => {
+      if (doc.exists()) {
+        setProjectData({ id: doc.id, ...doc.data() });
+      }
+    });
+    return unsubscribe;
+  }, [projectId]);
 
   useEffect(() => {
     let timer: any;
@@ -515,7 +526,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     </div>
                   ) : (
                     previousBuilds.map((build) => (
-                      <button
+                      <div
                         key={build.id}
                         onClick={() => {
                           setLastBuild({
@@ -527,7 +538,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           setShowHistory(false);
                           setActiveFileIndex(0);
                         }}
-                        className={`w-full p-4 rounded-lg border text-left transition-all group relative ${
+                        className={`w-full p-4 rounded-lg border text-left transition-all group relative cursor-pointer ${
                           lastGeneratedDocId === build.id 
                             ? 'bg-[#111111] border-[#0074D9] text-white' 
                             : 'bg-[#0A0A0A] border-[#222222] text-[#888888] hover:border-[#333333] hover:bg-[#111111]'
@@ -536,9 +547,34 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1 min-w-0">
                             <h4 className="text-[11px] font-mono uppercase tracking-widest font-bold truncate pr-6">{build.title}</h4>
-                            <p className="text-[9px] opacity-60 font-sans">
-                              {formatDateTime(build.createdAt)}
-                            </p>
+                          <div className="flex items-center gap-2 mt-2">
+                            {projectData?.activeBuildId === build.id ? (
+                              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-zinc-100 text-zinc-950 rounded-full text-[8px] font-mono uppercase tracking-widest font-bold">
+                                <Zap size={10} fill="currentColor" />
+                                Primary Build
+                              </div>
+                            ) : (
+                              <button
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  const toastId = toast.loading("Setting as primary build...");
+                                  try {
+                                    await updateDoc(doc(db, 'projects', projectId), {
+                                      activeBuildId: build.id,
+                                      updatedAt: serverTimestamp()
+                                    });
+                                    toast.success("Primary build updated", { id: toastId });
+                                    trackEvent('set_active_build', { projectId, buildId: build.id });
+                                  } catch (err) {
+                                    toast.error("Update failed", { id: toastId });
+                                  }
+                                }}
+                                className="px-2 py-0.5 border border-[#333333] hover:border-[#555555] hover:text-white rounded-full text-[8px] font-mono uppercase tracking-widest transition-all"
+                              >
+                                Set as Primary
+                              </button>
+                            )}
+                          </div>
                           </div>
                           <button 
                             onClick={async (e) => {
@@ -575,7 +611,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                             <X size={14} />
                           </button>
                         </div>
-                      </button>
+                      </div>
                     ))
                   )}
                 </div>

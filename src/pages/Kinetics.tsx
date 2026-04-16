@@ -315,13 +315,13 @@ export default function Kinetics({ profile }: { profile: any }) {
                       </div>
                     ) : (
                       deployments.map((d) => (
-                        <button
+                        <div
                           key={d.id}
                           onClick={() => {
                             setSelectedDeployment(d);
                             setShowDeployments(false);
                           }}
-                          className={`w-full flex items-center justify-between p-4 hover:bg-[#111111] transition-all text-left ${selectedDeployment?.id === d.id ? 'bg-[#111111]' : ''}`}
+                          className={`w-full flex items-center justify-between p-4 hover:bg-[#111111] transition-all text-left cursor-pointer ${selectedDeployment?.id === d.id ? 'bg-[#111111]' : ''}`}
                         >
                           <div className="flex items-center gap-3">
                             <div className={`w-2 h-2 rounded-full ${d.status === 'Live' ? 'bg-[#2ECC40]' : 'bg-[#555555]'}`} />
@@ -340,7 +340,7 @@ export default function Kinetics({ profile }: { profile: any }) {
                             </button>
                             <ChevronRight size={14} className="text-[#555555]" />
                           </div>
-                        </button>
+                        </div>
                       ))
                     )}
                   </div>

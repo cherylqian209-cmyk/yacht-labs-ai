@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Zap, Play, Pause, Settings, Plus, Sparkles, Layers, Waves, Repeat, ArrowRight, CheckCircle2, Clock, Target, Megaphone, HeartHandshake } from 'lucide-react';
+import { Zap, Play, Pause, Settings, Plus, Sparkles, Layers, Palette, Repeat, ArrowRight, CheckCircle2, Clock, Target, Megaphone, HeartHandshake } from 'lucide-react';
 
 interface WorkflowBuilderProps {
   onAction: (prompt: string) => void;
@@ -193,14 +193,14 @@ export default function WorkflowBuilder({ onAction, project, workflowProgress = 
 
             <div className="flex-shrink-0 w-12 h-px bg-zinc-800 opacity-30" />
 
-            {/* Listen Node (Queued) */}
+            {/* Edit Node (Queued) */}
             <div className="flex-shrink-0 text-center opacity-40">
               <div className="w-32 p-4 bg-zinc-900 border-2 border-zinc-800 rounded-2xl">
                 <div className="w-10 h-10 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Waves className="text-zinc-500" size={16} />
+                  <Palette className="text-zinc-500" size={16} />
                 </div>
-                <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 font-bold">Listen</p>
-                <p className="text-[10px] text-zinc-600 mt-1">Track metrics</p>
+                <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 font-bold">Edit</p>
+                <p className="text-[10px] text-zinc-600 mt-1">Refine assets</p>
               </div>
               <div className="mt-3 text-[10px] font-mono uppercase tracking-widest text-zinc-600">Queued</div>
             </div>

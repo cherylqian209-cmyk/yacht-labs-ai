@@ -26,6 +26,9 @@
         "ownerId": { "type": "string" },
         "autopilot": { "type": "boolean" },
         "isLaunched": { "type": "boolean" },
+        "visualLayout": { "type": "array", "description": "Serialized drag-and-drop layout." },
+        "designSystem": { "type": "object", "description": "Global design primitives like colors and typography." },
+        "activeBuildId": { "type": "string", "description": "The ID of the currently selected build document." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -306,10 +309,6 @@
     "/outreach/{outreachId}": {
       "schema": "outreach",
       "description": "Outreach logs for growth tracking."
-    },
-    "/acoustics_logs/{echoId}": {
-      "schema": "acoustics_echo",
-      "description": "Real-time interaction logs for Pro members."
     },
     "/folders/{folderId}": {
       "schema": "folder",

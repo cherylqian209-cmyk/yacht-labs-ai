@@ -15,8 +15,8 @@ import Success from './pages/Success';
 import Inference from './pages/Inference';
 import Synthesis from './pages/Synthesis';
 import Kinetics from './pages/Kinetics';
-import Acoustics from './pages/Acoustics';
-import Automation from './pages/Automation';
+import VisualEditor from './pages/VisualEditor';
+import DesignSystem from './pages/DesignSystem';
 import Onboarding from './pages/Onboarding';
 import OutreachTracker from './pages/OutreachTracker';
 import Settings from './pages/Settings';
@@ -39,8 +39,8 @@ import {
   Sparkles, 
   Layers, 
   Zap, 
-  Waves, 
-  Repeat, 
+  Palette, 
+  Brush,
   LogOut,
   Menu,
   X,
@@ -58,8 +58,8 @@ const Sidebar = ({ user }: { user: any }) => {
     { name: 'Think', path: '/studio/think', icon: Sparkles },
     { name: 'Build', path: '/studio/build', icon: Layers },
     { name: 'Ship', path: '/studio/ship', icon: Zap },
-    { name: 'Listen', path: '/studio/listen', icon: Waves },
-    { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
+    { name: 'Edit', path: '/studio/edit', icon: Palette },
+    { name: 'Design', path: '/studio/design', icon: Brush },
     { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
     { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
@@ -272,9 +272,9 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                       <Route path="think" element={<Inference profile={profile} />} />
                       <Route path="build" element={<Synthesis profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
                       <Route path="ship" element={<Kinetics profile={profile} />} />
-                      <Route path="listen" element={<Acoustics profile={profile} />} />
+                      <Route path="edit" element={<VisualEditor profile={profile} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
-                      <Route path="repeat" element={<Automation profile={profile} />} />
+                      <Route path="design" element={<DesignSystem profile={profile} />} />
                       <Route path="marketplace" element={<Marketplace profile={profile} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>

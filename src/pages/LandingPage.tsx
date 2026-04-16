@@ -3,7 +3,7 @@ import { useLocation, Link } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
-import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store } from 'lucide-react';
+import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
@@ -385,8 +385,8 @@ export default function LandingPage() {
           { title: 'Think', desc: 'AI-driven task management and document synthesis. Plan your next move with intelligence.', icon: Sparkles },
           { title: 'Build', desc: 'The Assembler. Turn raw, messy research into investor decks or landing pages.', icon: Layers },
           { title: 'Ship', desc: 'The Engine. Automation and deployment layer. Ideas are static, Ship makes them move.', icon: Zap },
-          { title: 'Listen', desc: 'Vibe & Feedback. Sentiment analysis and social listening to de-risk your launch.', icon: Waves },
-          { title: 'Repeat', desc: 'Ecosystem Integrations. Automate recurring workflows and feedback loops.', icon: Repeat },
+          { title: 'Edit', desc: 'The Architect Lab. Visual drag-and-drop builder to craft your presence without shifting pixels.', icon: Palette },
+          { title: 'Design', desc: 'The Identity Lab. Architect your system primitives: from typography scales to reactive color theories.', icon: Brush },
           { title: 'Documentation', desc: 'Real-time collaborative documentation and planning.', icon: ArrowRight },
         ].map((f, i) => (
           <div key={i} className="bg-black p-12 hover:bg-zinc-950 transition-colors group cursor-default">
@@ -437,7 +437,7 @@ export default function LandingPage() {
                 <p className="text-3xl font-mono mb-6">$29 <span className="text-sm opacity-60">/ lifetime</span></p>
                 <ul className="space-y-3 mb-8 text-xs font-medium">
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> All Pro Features</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Early Access to Repeat Lab</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Early Access to Design Lab</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Custom Founder Certificate</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Use Code: <span className="font-mono bg-white/20 px-1.5 rounded">YACHT29</span></li>
                 </ul>

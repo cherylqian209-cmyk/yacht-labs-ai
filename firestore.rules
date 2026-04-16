@@ -10,7 +10,7 @@ service cloud.firestore {
     
     // Collection: projects
     // Document ID: {projectId}
-    // Fields: id, name, description, ownerId, autopilot, isLaunched, createdAt, updatedAt
+    // Fields: id, name, description, ownerId, autopilot, isLaunched, visualLayout, designSystem, activeBuildId, createdAt, updatedAt
     
     // Collection: projects/{projectId}/tasks
     // Fields: id, projectId, title, status, priority, ownerId, createdAt
@@ -73,7 +73,10 @@ service cloud.firestore {
     function isValidProject(data) {
       return data.keys().hasAll(['name', 'ownerId']) &&
              isValidString(data.name, 1, 100) &&
-             data.ownerId == request.auth.uid;
+             data.ownerId == request.auth.uid &&
+             (!('visualLayout' in data) || data.visualLayout is list) &&
+             (!('designSystem' in data) || data.designSystem is map) &&
+             (!('activeBuildId' in data) || data.activeBuildId is string);
     }
 
     function isValidDocument(data) {
@@ -178,12 +181,6 @@ service cloud.firestore {
                       request.resource.data.ownerId == request.auth.uid &&
                       request.resource.data.content is string && request.resource.data.content.size() < 100000;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-    }
-
-    match /acoustics_logs/{echoId} {
-      allow read: if isAuthenticated() && (isAdmin() || (resource.data.projectId != null && isProjectOwner(resource.data.projectId)));
-      allow create: if isAuthenticated();
-      allow update: if isAdmin();
     }
 
     match /folders/{folderId} {

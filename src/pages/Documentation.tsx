@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Terminal, Zap, Layers, Rocket, Activity, Repeat, Settings } from 'lucide-react';
+import { Terminal, Zap, Layers, Rocket, Palette, Brush, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export const Documentation: React.FC = () => {
@@ -103,12 +103,12 @@ export const Documentation: React.FC = () => {
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-pink-500 mb-6">
                 <div className="w-8 h-8 rounded-full bg-pink-500/10 flex items-center justify-center border border-pink-500/20">
-                  <Activity className="w-4 h-4" />
+                  <Palette className="w-4 h-4" />
                 </div>
-                <h2 className="text-xl font-mono uppercase tracking-widest text-white">Listen Tab</h2>
+                <h2 className="text-xl font-mono uppercase tracking-widest text-white">Edit Tab</h2>
               </div>
               <div className="pl-11 space-y-4 text-zinc-400 font-sans leading-relaxed">
-                <p>In the <strong>Listen</strong> tab, see how users are interacting with your build by viewing your interaction metrics.</p>
+                <p>In the <strong>Edit</strong> tab (Architect Lab), you can visually customize your build with a professional drag-and-drop editor. Rearrange sections, edit text, and preview responsive layouts across different devices.</p>
               </div>
             </section>
 
@@ -116,12 +116,12 @@ export const Documentation: React.FC = () => {
             <section className="space-y-4">
               <div className="flex items-center gap-3 text-cyan-500 mb-6">
                 <div className="w-8 h-8 rounded-full bg-cyan-500/10 flex items-center justify-center border border-cyan-500/20">
-                  <Repeat className="w-4 h-4" />
+                  <Brush className="w-4 h-4" />
                 </div>
-                <h2 className="text-xl font-mono uppercase tracking-widest text-white">Repeat Tab</h2>
+                <h2 className="text-xl font-mono uppercase tracking-widest text-white">Design Tab</h2>
               </div>
               <div className="pl-11 space-y-4 text-zinc-400 font-sans leading-relaxed">
-                <p>Finally, in the <strong>Repeat</strong> Tab, browse automations and integrate with launch channels, and manage your outreach leads agentically.</p>
+                <p>Finally, in the <strong>Design</strong> Lab, architect your system's visual identity. Define primary palettes, typography scales, and component blueprints that maintain consistency across your entire ecosystem.</p>
               </div>
             </section>
 
