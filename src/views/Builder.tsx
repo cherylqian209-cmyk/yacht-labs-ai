@@ -43,6 +43,9 @@ type BuilderRequestFailure = Error & {
     userId: string | null;
     workspaceId: string | null;
     targetWriteDestination: string;
+    operation: 'insert' | 'update' | 'upsert' | 'transaction';
+    runtime: 'client' | 'server';
+    databaseClient: string;
     payloadKeys: string[];
     dbErrorCode: string;
     dbErrorMessage: string;
@@ -296,7 +299,11 @@ export default function Builder() {
       const message = maybe?.code
         ? mapPermissionFailureToUserMessage(maybe.code as BuilderPermissionErrorCode)
         : (error instanceof Error ? error.message : 'Builder turn failed.');
-      setInlineError(message);
+      const diagnostics = maybe?.diagnostics;
+      const detailedMessage = diagnostics
+        ? `${message} (table: ${diagnostics.targetWriteDestination}, op: ${diagnostics.operation}, stage: ${maybe.failedStage ?? 'persist_spec'})`
+        : message;
+      setInlineError(detailedMessage);
       if (maybe?.code) {
         console.error('[Builder] permission failure', {
           code: maybe.code,
