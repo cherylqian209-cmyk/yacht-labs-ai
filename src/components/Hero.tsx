@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { auth, googleProvider, signInWithPopup, signInWithRedirect } from '../firebase';
+import { auth, googleProvider, signInWithPopup } from '../firebase';
 
 const EXAMPLES = [
   "AI resume reviewer",
@@ -52,26 +52,21 @@ export default function Hero() {
     if (!inputValue.trim() && !displayText) return;
     
     setIsGenerating(true);
-
-    if (!auth.currentUser) {
-      try {
-        await signInWithPopup(auth, googleProvider);
-        navigate('/studio/build');
-      } catch (error: any) {
-        if (error.code === 'auth/popup-blocked') {
-          sessionStorage.setItem('authRedirectTo', '/studio/build');
-          await signInWithRedirect(auth, googleProvider);
-          return;
+    
+    // Mock generation process
+    setTimeout(async () => {
+      if (!auth.currentUser) {
+        try {
+          await signInWithPopup(auth, googleProvider);
+          navigate('/studio/build');
+        } catch (error) {
+          console.error("Login failed", error);
+          setIsGenerating(false);
         }
-        console.error("Login failed", error);
-        setIsGenerating(false);
-      }
-    } else {
-      // Already signed in — brief delay for the generation animation.
-      setTimeout(() => {
+      } else {
         navigate('/studio/build');
-      }, 2500);
-    }
+      }
+    }, 2500);
   };
 
   return (

@@ -3,160 +3,21 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
-import crypto from "crypto";
 import Stripe from "stripe";
-import OpenAI from 'openai';
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc, getDocs, query, orderBy, limit, startAfter, Timestamp } from 'firebase/firestore';
-import { buildCheckoutSessionParams, resolvePlan, resolveStripeEnvironment, shouldAllowPromotionCodes } from './src/lib/checkoutConfig';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load Firebase Config
 const firebaseConfigPath = path.join(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
-const PUBLIC_GALLERY_CACHE_MS = 10 * 60 * 1000;
-
-type PublicGalleryPayload = {
-  items: Array<{
-    id: string;
-    title: string;
-    description: string;
-    status: string;
-    deployedAtMs: number | null;
-    previewContent: string;
-  }>;
-  nextCursor: string | null;
-};
-
-const publicGalleryCache = new Map<string, { expiresAt: number; payload: PublicGalleryPayload }>();
 
 let stripeClient: Stripe | null = null;
-
-type Provider = 'openai';
-
-type ThinkRequest = {
-  messages?: { role: string; content: string }[];
-  systemInstruction?: string;
-  provider?: Provider;
-  model?: string;
-};
-
-const log = (scope: string, message: string, details: Record<string, unknown> = {}) => {
-  console.info(`[${scope}] ${message}`, details);
-};
-
-const sendApiError = (res: express.Response, status: number, code: string, message: string, details: Record<string, unknown> = {}) => {
-  return res.status(status).json({
-    ok: false,
-    error: {
-      code,
-      message,
-      details,
-      timestamp: new Date().toISOString(),
-    },
-  });
-};
-
-const timestampToIso = (value: any): string | null => {
-  if (!value) return null;
-  if (typeof value?.toDate === 'function') {
-    return value.toDate().toISOString();
-  }
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
-  return null;
-};
-
-const resolveLlmConfig = () => {
-  const openaiKey = process.env.OPENAI_API_KEY;
-
-  log('llm-config', 'resolved provider env', {
-    provider: 'openai',
-    hasOpenAIKey: Boolean(openaiKey),
-    nodeEnv: process.env.NODE_ENV || 'development',
-    vercelEnv: process.env.VERCEL_ENV || 'local',
-  });
-
-  if (!openaiKey) {
-    throw new Error('OPENAI_API_KEY is required.');
-  }
-
-  return {
-    provider: 'openai' as Provider,
-    apiKey: openaiKey,
-    baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-  };
-};
-
-const callThinkLlm = async ({ messages = [], systemInstruction, provider, model }: ThinkRequest) => {
-  const config = resolveLlmConfig();
-  const selectedModel = model || config.model;
-
-  if (provider && provider !== config.provider) {
-    const error = new Error(`Provider mismatch: requested=${provider} configured=${config.provider}`);
-    (error as any).code = 'PROVIDER_MISMATCH';
-    throw error;
-  }
-
-  const openai = new OpenAI({
-    apiKey: config.apiKey,
-    baseURL: config.baseURL,
-  });
-
-  const formattedMessages = [
-    ...(systemInstruction ? [{ role: 'system', content: systemInstruction }] : []),
-    ...messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
-  ];
-
-  log('think-llm', 'executing llm call', {
-    provider: config.provider,
-    model: selectedModel,
-    messageCount: formattedMessages.length,
-    baseURL: config.baseURL,
-  });
-
-  let response;
-  try {
-    response = await openai.chat.completions.create({
-      model: selectedModel,
-      messages: formattedMessages as any,
-      temperature: 0.7,
-      max_tokens: 4096,
-    });
-  } catch (error: any) {
-    const status = error?.status ?? error?.code;
-    const message = error?.message || 'LLM call failed';
-    const isPermissionError =
-      status === 403 ||
-      String(message).toLowerCase().includes('insufficient permissions') ||
-      String(message).toLowerCase().includes('permission');
-
-    if (isPermissionError) {
-      const mapped = new Error(
-        `Insufficient permissions for configured provider/model. provider=${config.provider} model=${selectedModel}`
-      );
-      (mapped as any).code = 'INSUFFICIENT_PERMISSIONS';
-      (mapped as any).status = 403;
-      (mapped as any).details = { provider: config.provider, model: selectedModel, baseURL: config.baseURL };
-      throw mapped;
-    }
-
-    throw error;
-  }
-
-  const content = response.choices[0]?.message?.content;
-  if (!content) {
-    throw new Error('LLM returned empty content');
-  }
-
-  return content;
-};
 
 function getStripe(): Stripe {
   if (!stripeClient) {
@@ -169,74 +30,11 @@ function getStripe(): Stripe {
   return stripeClient;
 }
 
-const parseGalleryLimit = (raw: unknown) => {
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) return 6;
-  return Math.max(1, Math.min(24, Math.floor(parsed)));
-};
-
-const mapGalleryDoc = (id: string, raw: Record<string, any>) => {
-  const deployedAt = raw?.deployedAt;
-  const deployedAtMs =
-    deployedAt && typeof deployedAt.toMillis === 'function'
-      ? deployedAt.toMillis()
-      : typeof raw?.deployedAtMs === 'number'
-      ? raw.deployedAtMs
-      : null;
-
-  return {
-    id,
-    title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Untitled Build',
-    description:
-      typeof raw?.description === 'string' && raw.description.trim()
-        ? raw.description
-        : 'No description provided for this build.',
-    status: typeof raw?.status === 'string' && raw.status.trim() ? raw.status : 'Live',
-    deployedAtMs,
-    previewContent:
-      typeof raw?.previewContent === 'string'
-        ? raw.previewContent
-        : typeof raw?.content === 'string'
-        ? raw.content
-        : '',
-  };
-};
-
-const readPublicGallery = async (cursorMs: number | null, pageSize: number): Promise<PublicGalleryPayload> => {
-  const galleryCollection = collection(db, 'public_gallery');
-  const deploymentsCollection = collection(db, 'deployments');
-
-  const buildQuery = (sourceCollection: ReturnType<typeof collection>) =>
-    cursorMs
-      ? query(sourceCollection, orderBy('deployedAt', 'desc'), startAfter(Timestamp.fromMillis(cursorMs)), limit(pageSize + 1))
-      : query(sourceCollection, orderBy('deployedAt', 'desc'), limit(pageSize + 1));
-
-  let snapshot = await getDocs(buildQuery(galleryCollection));
-
-  // Migration-safe fallback until public_gallery is fully populated.
-  if (snapshot.empty && cursorMs === null) {
-    snapshot = await getDocs(buildQuery(deploymentsCollection));
-  }
-
-  const docs = snapshot.docs.slice(0, pageSize);
-  const items = docs.map((item) => mapGalleryDoc(item.id, item.data() as Record<string, any>));
-  const tail = docs[docs.length - 1];
-  const tailTimestamp = tail?.get('deployedAt');
-  const nextCursor =
-    snapshot.docs.length > pageSize && tailTimestamp && typeof tailTimestamp.toMillis === 'function'
-      ? String(tailTimestamp.toMillis())
-      : null;
-
-  return {
-    items,
-    nextCursor,
-  };
-};
-
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  // Stripe webhook needs raw body
   app.post("/api/webhooks/stripe", express.raw({ type: 'application/json' }), async (req, res) => {
     const sig = req.headers['stripe-signature'] as string;
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -270,6 +68,15 @@ async function startServer() {
           }, { merge: true });
           console.log(`Upgraded user ${userId} to ${plan} via webhook`);
         }
+      } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+        const subscription = event.data.object as Stripe.Subscription;
+        const status = subscription.status;
+        // Find user by stripeSubscriptionId or stripeCustomerId
+        // Since we are using client SDK for most things, we might need to query the user
+        // But we can just use the admin SDK or query if we have it.
+        // Wait, we don't have admin SDK here, we are using client SDK.
+        // Client SDK can't query all users securely without rules, but server is running it.
+        // Actually, we can just let checkout.session.completed handle the initial upgrade.
       }
     } catch (error) {
       console.error('Error processing webhook:', error);
@@ -281,97 +88,16 @@ async function startServer() {
 
   app.use(express.json());
 
-  app.get("/api/health", async (_req, res) => {
-    try {
-      const content = await callThinkLlm({
-        messages: [{ role: 'user', content: 'Reply with OK' }],
-        systemInstruction: 'You are a healthcheck assistant. Reply with exactly: OK',
-      });
-
-      return res.json({
-        ok: true,
-        status: 'ok',
-        provider: 'openai',
-        hasOpenAIKey: Boolean(process.env.OPENAI_API_KEY),
-        llmCall: content,
-      });
-    } catch (error: any) {
-      const message = error?.message || 'Health check failed';
-      log('health', 'failed', { message });
-      if (message.includes('required')) {
-        return sendApiError(res, 500, 'MISSING_API_KEY', message, {
-          required: 'OPENAI_API_KEY',
-          provider: 'openai',
-        });
-      }
-      return sendApiError(res, 500, 'HEALTHCHECK_FAILED', message);
-    }
-  });
-
-  app.post('/api/think/chat', async (req, res) => {
-    const body = req.body as ThinkRequest;
-
-    if (!Array.isArray(body?.messages) || body.messages.length === 0) {
-      return sendApiError(res, 400, 'INVALID_REQUEST', 'messages must be a non-empty array');
-    }
-
-    try {
-      const content = await callThinkLlm(body);
-      return res.json({ ok: true, content });
-    } catch (error: any) {
-      const message = error?.message || 'Think request failed';
-      log('think-api', 'llm request failed', {
-        message,
-        provider: 'openai',
-      });
-
-      if ((error as any)?.code === 'PROVIDER_MISMATCH') {
-        return sendApiError(res, 400, 'PROVIDER_MISMATCH', message);
-      }
-      if ((error as any)?.code === 'INSUFFICIENT_PERMISSIONS') {
-        return sendApiError(
-          res,
-          403,
-          'INSUFFICIENT_PERMISSIONS',
-          'Configured LLM credentials do not have permission for the selected model/provider',
-          (error as any)?.details || {}
-        );
-      }
-      if (message.includes('required')) {
-        return sendApiError(res, 500, 'MISSING_API_KEY', message);
-      }
-      if (message.includes('401') || message.toLowerCase().includes('invalid api key')) {
-        return sendApiError(res, 401, 'INVALID_API_KEY', 'Invalid API key for configured provider', { provider: 'openai' });
-      }
-
-      return sendApiError(res, 500, 'LLM_CALL_FAILED', message);
-    }
-  });
-
-  app.post('/api/think/design-prompt', async (req, res) => {
-    const { target, context } = req.body || {};
-    if (!context || typeof context !== 'string') {
-      return sendApiError(res, 400, 'INVALID_REQUEST', 'context is required');
-    }
-
-    const prompt = `Build a polished ${target || 'web app'} concept and return only one complete [FILE: index.html] with inline CSS/JS. Idea: ${context}`;
-    try {
-      const content = await callThinkLlm({
-        messages: [{ role: 'user', content: prompt }],
-        systemInstruction: 'You are an expert frontend engineer and product designer. Return only final html.',
-      });
-      return res.json({ ok: true, content });
-    } catch (error: any) {
-      return sendApiError(res, 500, 'LLM_CALL_FAILED', error?.message || 'Failed to generate design prompt');
-    }
+  // API routes FIRST
+  app.get("/api/health", (req, res) => {
+    res.json({ status: "ok" });
   });
 
   app.post("/api/create-checkout-session", async (req, res) => {
     const { priceId, userId, plan } = req.body;
-    const resolvedPlan = resolvePlan(plan);
-
-    const finalPriceId = priceId || (resolvedPlan === 'pro' ? process.env.STRIPE_PRICE_ID_PRO : process.env.STRIPE_PRICE_ID_FREE);
-
+    
+    const finalPriceId = priceId || (plan === 'pro' ? process.env.STRIPE_PRICE_ID_PRO : process.env.STRIPE_PRICE_ID_FREE);
+    
     if (!finalPriceId || !userId) {
       return res.status(400).json({ error: "Missing priceId or userId. Please ensure STRIPE_PRICE_ID_PRO is set in secrets." });
     }
@@ -379,26 +105,23 @@ async function startServer() {
     try {
       const stripe = getStripe();
       const origin = req.headers.origin || process.env.APP_URL || `http://localhost:${PORT}`;
-      const sessionParams = buildCheckoutSessionParams({
-        finalPriceId,
-        userId,
-        plan: resolvedPlan,
-        origin,
-      });
-
-      const stripeEnvironment = resolveStripeEnvironment(process.env.STRIPE_SECRET_KEY);
-      console.info(`[stripe] Creating checkout session for user=${userId} plan=${resolvedPlan} env=${stripeEnvironment} allowPromotionCodes=${String(shouldAllowPromotionCodes(resolvedPlan))}`);
-
-      if (shouldAllowPromotionCodes(resolvedPlan)) {
-        try {
-          const activePromotionCodes = await stripe.promotionCodes.list({ active: true, limit: 1 });
-          console.info(`[stripe] Active promotion code availability: count=${activePromotionCodes.data.length} env=${stripeEnvironment}`);
-        } catch (promoError) {
-          console.warn('[stripe] Unable to verify active promotion codes for current environment', promoError);
+      
+      const session = await stripe.checkout.sessions.create({
+        line_items: [
+          {
+            price: finalPriceId,
+            quantity: 1,
+          },
+        ],
+        mode: 'subscription',
+        success_url: `${origin}/studio/success?plan=${plan || 'pro'}&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/studio`,
+        client_reference_id: userId,
+        metadata: {
+          userId: userId,
+          plan: plan || 'pro'
         }
-      }
-
-      const session = await stripe.checkout.sessions.create(sessionParams);
+      });
 
       res.json({ url: session.url });
     } catch (error: any) {
@@ -407,55 +130,39 @@ async function startServer() {
     }
   });
 
-  app.get('/api/public-gallery', async (req, res) => {
-    const pageSize = parseGalleryLimit(req.query.limit);
-    const cursorMs = req.query.cursor ? Number(req.query.cursor) : null;
-    const normalizedCursor = Number.isFinite(cursorMs as number) ? (cursorMs as number) : null;
-    const cacheKey = `${pageSize}:${normalizedCursor ?? 'first'}`;
-    const now = Date.now();
-    const cached = publicGalleryCache.get(cacheKey);
-
-    if (cached && cached.expiresAt > now) {
-      return res.json(cached.payload);
-    }
-
-    try {
-      const payload = await readPublicGallery(normalizedCursor, pageSize);
-      publicGalleryCache.set(cacheKey, {
-        payload,
-        expiresAt: now + PUBLIC_GALLERY_CACHE_MS,
-      });
-      return res.json(payload);
-    } catch (error: any) {
-      console.error('Public gallery fetch failed:', error);
-      return sendApiError(res, 500, 'PUBLIC_GALLERY_FETCH_FAILED', error?.message || 'Failed to fetch gallery');
-    }
-  });
-
-  app.get("/config.js", (_req, res) => {
+  // Serve runtime config for the frontend
+  app.get("/config.js", (req, res) => {
     res.type("application/javascript");
-    res.send(`window.process = window.process || {}; window.process.env = window.process.env || {};`);
+    res.send(`
+      window.process = window.process || {};
+      window.process.env = window.process.env || {};
+      window.process.env.GEMINI_API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || "")};
+      window.process.env.API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || process.env.API_KEY || "")};
+    `);
   });
 
   app.post("/api/acoustics/echo", async (req, res) => {
     const { project_id, event, data, timestamp } = req.body;
-
+    
     if (!project_id || !event) {
       return res.status(400).json({ error: "Missing project_id or event" });
     }
 
     try {
+      // 1. Get Project Owner
       const projectDoc = await getDoc(doc(db, "projects", project_id));
       if (!projectDoc.exists()) {
         return res.status(404).json({ error: "Project not found" });
       }
       const ownerId = projectDoc.data().ownerId;
 
+      // 2. Check if Owner is Pro/Founder
       const userDoc = await getDoc(doc(db, "users", ownerId));
       const userData = userDoc.data();
       const isPro = userData?.isPro || userData?.isFounder;
 
       if (isPro) {
+        // 3. Save to acoustics_logs
         await addDoc(collection(db, "acoustics_logs"), {
           projectId: project_id,
           event,
@@ -473,6 +180,7 @@ async function startServer() {
     }
   });
 
+  // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -480,10 +188,12 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    // In production, serve static files from dist/
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-
-    app.get('*', (_req, res) => {
+    
+    // SPA fallback: serve index.html for all non-file requests
+    app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

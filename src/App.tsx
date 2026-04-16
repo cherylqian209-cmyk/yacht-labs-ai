@@ -1,283 +1,213 @@
 import React, { useState, useEffect } from 'react';
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
+import { 
+  BrowserRouter as Router, 
+  Routes, 
+  Route, 
+  Navigate, 
   useLocation,
-  useNavigate,
-  useParams,
-  Link,
+  Link
 } from 'react-router-dom';
-import {
-  auth,
-  onAuthStateChanged,
-  signOut,
-  db,
-  doc,
-  onSnapshot,
-  getRedirectResult,
-} from './firebase';
+import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AppStateProvider } from './context/AppStateContext';
-
-// Views
-import LandingPage from './views/LandingPage';
-import Onboarding from './views/Onboarding';
-import Home from './views/Home';
-import Builder from './views/Builder';
-import Plan from './views/Plan';
-import Playground from './views/Playground';
-import Build from './views/Build';
-import Deploy from './views/Deploy';
-import Billing from './views/Billing';
-import Settings from './views/Settings';
-import Success from './views/Success';
-import PublicView from './views/PublicView';
-import Terms from './views/Terms';
-import Privacy from './views/Privacy';
-import Gallery from './views/Gallery';
-import Marketplace from './views/Marketplace';
-import Blog from './views/Blog';
-import BlogPost from './views/BlogPost';
-import { Documentation } from './views/Documentation';
-
+import LandingPage from './pages/LandingPage';
+import Studio from './pages/Studio';
+import Success from './pages/Success';
+import Inference from './pages/Inference';
+import Synthesis from './pages/Synthesis';
+import Kinetics from './pages/Kinetics';
+import Acoustics from './pages/Acoustics';
+import Automation from './pages/Automation';
+import Onboarding from './pages/Onboarding';
+import OutreachTracker from './pages/OutreachTracker';
+import Settings from './pages/Settings';
+import PublicView from './pages/PublicView';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
+import Gallery from './pages/Gallery';
+import Marketplace from './pages/Marketplace';
+import Blog from './pages/Blog';
+import BlogPost from './pages/BlogPost';
+import { Documentation } from './pages/Documentation';
+import { useParams } from 'react-router-dom';
+import UITour from './components/UITour';
 import FeedbackButton from './components/FeedbackButton';
-import { Logo } from './components/Logo';
+import SentimentSurvey from './components/SentimentSurvey';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
-import {
-  Sparkles,
-  CreditCard,
-  Settings as SettingsIcon,
+import { 
+  LayoutDashboard, 
+  Sparkles, 
+  Layers, 
+  Zap, 
+  Waves, 
+  Repeat, 
   LogOut,
-  ChevronLeft,
   Menu,
   X,
+  Settings as SettingsIcon,
+  Store
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 
-// ---------------------------------------------------------------------------
-// Project sidebar — shown for /studio/:projectId/* routes
-// ---------------------------------------------------------------------------
-function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
+const Sidebar = ({ user }: { user: any }) => {
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
 
-  const base = `/studio/${projectId}`;
   const navItems = [
-    { name: 'Home', path: base, icon: Sparkles, exact: true },
-    { name: 'Plan', path: `${base}/plan`, icon: Sparkles },
-    { name: 'Playground', path: `${base}/playground`, icon: Sparkles },
-    { name: 'Build', path: `${base}/build`, icon: Sparkles },
-    { name: 'Deploy', path: `${base}/deploy`, icon: Sparkles },
-    { name: 'Billing', path: `${base}/billing`, icon: CreditCard },
-    { name: 'Settings', path: `${base}/settings`, icon: SettingsIcon },
+    { name: 'Dashboard', path: '/studio', icon: LayoutDashboard },
+    { name: 'Think', path: '/studio/think', icon: Sparkles },
+    { name: 'Build', path: '/studio/build', icon: Layers },
+    { name: 'Ship', path: '/studio/ship', icon: Zap },
+    { name: 'Listen', path: '/studio/listen', icon: Waves },
+    { name: 'Repeat', path: '/studio/repeat', icon: Repeat },
+    { name: 'Marketplace', path: '/studio/marketplace', icon: Store },
+    { name: 'Settings', path: '/studio/settings', icon: SettingsIcon },
   ];
 
   return (
-    <div
+    <div 
       id="sidebar-nav"
-      className={`bg-[#050505] border-r border-[#222222] flex flex-col flex-shrink-0 transition-all duration-200 ${
-        collapsed ? 'w-[60px]' : 'w-56'
-      }`}
+      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 ${isOpen ? 'w-64' : 'w-20'}`}
     >
-      {/* Logo + collapse */}
-      <div className="p-4 flex items-center justify-between border-b border-[#222222] min-h-[56px]">
-        {!collapsed && (
-          <Link to="/app" className="flex items-center gap-2 min-w-0">
-            <div className="flex h-4 w-4 items-center justify-center bg-white flex-shrink-0">
-              <Logo size={16} />
+      <div className="p-6 flex items-center justify-between border-b border-[#222222]">
+        {isOpen && (
+          <div className="flex items-center gap-3">
+            <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
+              {[...Array(9)].map((_, i) => (
+                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
+              ))}
             </div>
-            <span className="font-mono text-sm tracking-tighter uppercase text-white truncate">
-              Yacht Labs
-            </span>
-          </Link>
+            <span className="font-mono text-xl tracking-tighter uppercase text-white">Yacht Labs</span>
+          </div>
         )}
-        <button
-          onClick={() => setCollapsed(c => !c)}
-          className="text-[#666] hover:text-white transition-colors flex-shrink-0"
-        >
-          {collapsed ? <Menu size={16} /> : <X size={16} />}
+        <button onClick={() => setIsOpen(!isOpen)} className="text-[#888888] hover:text-white transition-colors">
+          {isOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
 
-      {/* Back to workspace */}
-      <div className="px-3 pt-3">
-        <Link
-          to="/app"
-          className="flex items-center gap-2 px-2 py-1.5 rounded text-[#666] hover:text-white hover:bg-[#111] transition-colors text-[10px] font-mono uppercase tracking-widest"
-        >
-          <ChevronLeft size={12} />
-          {!collapsed && 'All Projects'}
-        </Link>
-      </div>
-
-      {/* Nav items */}
-      <nav className="flex-1 px-3 space-y-0.5 mt-2">
-        {navItems.map(item => {
-          const isActive = item.exact
-            ? location.pathname === item.path
-            : location.pathname.startsWith(item.path) &&
-              (item.exact || location.pathname === item.path || location.pathname.startsWith(item.path + '/'));
+      <nav className="flex-1 px-4 space-y-1 mt-6">
+        {navItems.map((item) => {
+          const isActive = location.pathname === item.path;
+          const projectId = new URLSearchParams(location.search).get('project');
+          const pathWithProject = projectId ? `${item.path}?project=${projectId}` : item.path;
+          
           return (
             <Link
               key={item.path}
-              to={item.path}
-              title={collapsed ? item.name : undefined}
-              className={`flex items-center gap-3 px-2 py-2 rounded-lg transition-colors ${
-                isActive
-                  ? 'bg-[#111] text-white'
-                  : 'text-[#666] hover:bg-[#0d0d0d] hover:text-[#ccc]'
+              to={pathWithProject}
+              className={`flex items-center p-3 rounded-lg transition-colors ${
+                isActive ? 'bg-[#111111] text-white border border-[#333333]' : 'text-[#888888] hover:bg-[#111111] hover:text-white border border-transparent'
               }`}
             >
-              <item.icon size={16} className={isActive ? 'text-[#0074D9]' : ''} />
-              {!collapsed && (
-                <span className="font-mono text-[11px] uppercase tracking-widest font-medium">
-                  {item.name}
-                </span>
-              )}
+              <item.icon size={18} className={isActive ? 'text-[#0074D9]' : ''} />
+              {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">{item.name}</span>}
             </Link>
           );
         })}
       </nav>
 
-      {/* User */}
-      <div className="p-3 border-t border-[#222]">
-        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'justify-center' : ''}`}>
-          <img
-            src={user?.photoURL || ''}
-            alt=""
-            className="w-7 h-7 rounded-full border border-[#333] flex-shrink-0"
-          />
-          {!collapsed && (
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] text-white truncate">{user?.displayName}</p>
-              <p className="font-mono text-[9px] text-[#666] truncate">{user?.email}</p>
+      <div className="p-4 border-t border-[#222222] bg-[#0A0A0A]">
+        <div className="flex items-center mb-4 px-2">
+          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full border border-[#333333]" />
+          {isOpen && (
+            <div className="ml-3 overflow-hidden">
+              <p className="font-mono text-xs text-white truncate">{user?.displayName}</p>
+              <p className="font-mono text-[10px] text-[#888888] truncate">{user?.email}</p>
             </div>
           )}
         </div>
-        <button
+        <button 
           onClick={() => signOut(auth)}
-          title="Sign out"
-          className="w-full flex items-center justify-center gap-2 px-2 py-1.5 text-[#666] hover:text-[#ff4444] hover:bg-[#ff4444]/10 rounded transition-colors"
+          className="w-full flex items-center p-3 text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded-lg transition-colors border border-transparent hover:border-[#FF4444]/20"
         >
-          <LogOut size={14} />
-          {!collapsed && (
-            <span className="font-mono text-[10px] uppercase tracking-widest">Sign Out</span>
-          )}
+          <LogOut size={18} />
+          {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">Sign Out</span>}
         </button>
       </div>
     </div>
   );
-}
+};
 
-// ---------------------------------------------------------------------------
-// Project layout wrapper — provides AppStateProvider + sidebar
-// ---------------------------------------------------------------------------
-function ProjectLayout({ user, profile }: { user: any; profile: any }) {
-  const { projectId } = useParams<{ projectId: string }>();
-  if (!projectId) return <Navigate to="/app" replace />;
-  const base = `/studio/${projectId}`;
+const ThreadRedirect = () => {
+  const { id } = useParams();
+  return <Navigate to={`/studio/outreach?lead=${id}`} replace />;
+};
 
-  return (
-    <AppStateProvider projectId={projectId}>
-      {/* Keep only one page scroller: sidebar stays stable while main content scrolls. */}
-      <div className="flex h-screen overflow-hidden bg-[#050505]">
-        <ProjectSidebar user={user} projectId={projectId} />
-        {/* Old nested wrappers caused sidebar desync/clipping on long pages. */}
-        <main className="flex-1 min-h-0 overflow-y-auto relative bg-[#050505]">
-          <Routes>
-            <Route index element={<Builder />} />
-            <Route path="plan" element={<Plan profile={profile} />} />
-            <Route path="playground" element={<Playground />} />
-            <Route path="build" element={<Build profile={profile} />} />
-            <Route path="build/run/:buildId" element={<Build profile={profile} />} />
-            <Route path="deploy" element={<Deploy profile={profile} />} />
-            <Route path="billing" element={<Billing profile={profile} />} />
-            <Route path="settings" element={<Settings profile={profile} />} />
-            <Route path="success" element={<Success />} />
-          </Routes>
-        </main>
-      </div>
-    </AppStateProvider>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// App shell
-// ---------------------------------------------------------------------------
 export default function App() {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
 
-  const PROFILE_CACHE_KEY_PREFIX = 'yl_profile_cache';
-
-  const getCachedProfile = (uid: string) => {
-    try {
-      const raw = localStorage.getItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  };
-
-  const setCachedProfile = (uid: string, data: any) => {
-    try {
-      localStorage.setItem(`${PROFILE_CACHE_KEY_PREFIX}:${uid}`, JSON.stringify(data));
-    } catch { /* ignore */ }
-  };
-
-  // Auth
   useEffect(() => {
-    getRedirectResult(auth).catch((err: any) => {
-      if (err.code !== 'auth/no-current-user') console.error('Redirect sign-in error:', err);
-    });
-
-    const timeout = setTimeout(() => setLoading(false), 8000);
-    const unsub = onAuthStateChanged(auth, u => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
-      if (!u) { setProfile(null); setLoading(false); }
-      clearTimeout(timeout);
+      if (!u) {
+        setProfile(null);
+        setLoading(false);
+      }
     });
-    return () => { clearTimeout(timeout); unsub(); };
+    return unsubscribeAuth;
   }, []);
 
-  // Profile
+  // Check for pending surveys (deployments > 24h old)
   useEffect(() => {
     if (!user) return;
-    const timeout = setTimeout(() => {
-      setProfile((p: any) => p || getCachedProfile(user.uid) || { onboarded: false });
-      setLoading(false);
-    }, 10000);
-    const unsub = onSnapshot(
-      doc(db, 'users', user.uid),
-      snap => {
-        const data = snap.exists() ? snap.data() : { onboarded: false };
-        setProfile(data);
-        if (snap.exists()) setCachedProfile(user.uid, data);
+
+    const checkSurveys = async () => {
+      try {
+        const q = query(
+          collection(db, 'deployments'),
+          where('surveyCompleted', '!=', true)
+        );
+        
+        const querySnapshot = await getDocs(q);
+        const now = new Date().getTime();
+        const oneDayInMs = 24 * 60 * 60 * 1000;
+
+        const overdueDeployment = querySnapshot.docs.find(doc => {
+          const data = doc.data();
+          const deployedAt = data.deployedAt?.seconds * 1000;
+          // Only show survey if it's been 24 hours since deployment
+          return deployedAt && (now - deployedAt) > oneDayInMs;
+        });
+
+        if (overdueDeployment) {
+          setPendingSurvey({
+            id: overdueDeployment.id,
+            projectId: overdueDeployment.data().projectId
+          });
+        }
+      } catch (error) {
+        console.error("Error checking surveys:", error);
+      }
+    };
+
+    checkSurveys();
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      const unsubscribeProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+        if (snap.exists()) {
+          setProfile(snap.data());
+        } else {
+          setProfile({ onboarded: false });
+        }
         setLoading(false);
-        clearTimeout(timeout);
-      },
-      err => {
-        console.error('Profile fetch error:', err);
-        setProfile((p: any) => p || getCachedProfile(user.uid) || { onboarded: false });
-        setLoading(false);
-        clearTimeout(timeout);
-      },
-    );
-    return () => { clearTimeout(timeout); unsub(); };
+      });
+      return unsubscribeProfile;
+    }
   }, [user]);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <motion.div
+        <motion.div 
           animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-          className="flex h-10 w-10 items-center justify-center bg-white"
-        >
-          <Logo size={32} />
-        </motion.div>
+          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+          className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
+        />
       </div>
     );
   }
@@ -285,44 +215,39 @@ export default function App() {
   return (
     <ErrorBoundary>
       <Router>
-        <AppRoutes user={user} profile={profile} />
+        <AppContent 
+          user={user} 
+          profile={profile} 
+          pendingSurvey={pendingSurvey} 
+          setPendingSurvey={setPendingSurvey} 
+        />
       </Router>
     </ErrorBoundary>
   );
 }
 
-function AppRoutes({ user, profile }: { user: any; profile: any }) {
+function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
-  const navigate = useNavigate();
-  const hasOnboardingBypass = sessionStorage.getItem('onboardingComplete') === 'true';
+  const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      const redirectTo = sessionStorage.getItem('authRedirectTo');
-      if (redirectTo) { sessionStorage.removeItem('authRedirectTo'); navigate(redirectTo, { replace: true }); }
-    }
-  }, [user]);
-
+  // Track page views
   useEffect(() => {
     trackEvent('page_view', { path: location.pathname });
   }, [location.pathname]);
-
-  const isOnboarded = profile?.onboarded || hasOnboardingBypass;
-
-  // Guard for authenticated studio routes
-  const requireAuth = (el: React.ReactNode) => {
-    if (!user) return <Navigate to="/" replace />;
-    if (!isOnboarded) return <Onboarding />;
-    return el;
-  };
 
   return (
     <>
       <Toaster position="top-right" theme="dark" />
       <FeedbackButton user={user} />
+      {pendingSurvey && (
+        <SentimentSurvey 
+          deploymentId={pendingSurvey.id} 
+          projectId={pendingSurvey.projectId} 
+          onClose={() => setPendingSurvey(null)} 
+        />
+      )}
       <Routes>
-        {/* Public */}
-        <Route path="/" element={user ? <Navigate to="/app" replace /> : <LandingPage />} />
+        <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/gallery" element={<Gallery />} />
@@ -330,38 +255,39 @@ function AppRoutes({ user, profile }: { user: any; profile: any }) {
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/docs" element={<Documentation />} />
-
-        {/* Public app views (hosted builds) */}
         <Route path="/pub/:id" element={<PublicView />} />
-        <Route path="/preview/:buildId" element={<PublicView mode="preview" />} />
-        <Route path="/live/:deploymentId" element={<PublicView mode="live" />} />
-
-        {/* Workspace home */}
-        <Route
-          path="/app"
-          element={requireAuth(<Home profile={profile} />)}
+        <Route path="/thread/:id" element={<ThreadRedirect />} />
+        <Route 
+          path="/studio/*" 
+          element={
+            user ? (
+              profile?.onboarded ? (
+                <div className="flex bg-[#050505] min-h-screen">
+                  <Sidebar user={user} />
+                  <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">
+                    <UITour />
+                    <Routes>
+                      <Route index element={<Studio profile={profile} />} />
+                      <Route path="success" element={<Success />} />
+                      <Route path="think" element={<Inference profile={profile} />} />
+                      <Route path="build" element={<Synthesis profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
+                      <Route path="ship" element={<Kinetics profile={profile} />} />
+                      <Route path="listen" element={<Acoustics profile={profile} />} />
+                      <Route path="outreach" element={<OutreachTracker profile={profile} />} />
+                      <Route path="repeat" element={<Automation profile={profile} />} />
+                      <Route path="marketplace" element={<Marketplace profile={profile} />} />
+                      <Route path="settings" element={<Settings profile={profile} />} />
+                    </Routes>
+                  </main>
+                </div>
+              ) : (
+                <Onboarding />
+              )
+            ) : (
+              <Navigate to="/" />
+            )
+          } 
         />
-        <Route
-          path="/app/projects/new"
-          element={requireAuth(<Home profile={profile} showNewProject />)}
-        />
-
-        {/* Project studio — project-based routes */}
-        <Route
-          path="/studio/:projectId/*"
-          element={requireAuth(<ProjectLayout user={user} profile={profile} />)}
-        />
-
-        {/* Legacy redirects */}
-        <Route path="/studio" element={<Navigate to="/app" replace />} />
-        <Route path="/studio/think" element={<Navigate to="/app" replace />} />
-        <Route path="/studio/build" element={<Navigate to="/app" replace />} />
-        <Route path="/studio/ship" element={<Navigate to="/app" replace />} />
-        <Route path="/studio/settings" element={<Navigate to="/app" replace />} />
-        <Route path="/playground" element={<Navigate to="/app" replace />} />
-
-        {/* Catch-all */}
-        <Route path="*" element={<Navigate to={user ? '/app' : '/'} replace />} />
       </Routes>
     </>
   );

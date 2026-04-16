@@ -21,7 +21,7 @@ export const PaywallOverlay: React.FC<PaywallOverlayProps> = ({ title, descripti
 
     setIsLoading(true);
     try {
-      await createCheckoutSession(auth.currentUser.uid, 'pro');
+      await createCheckoutSession('', auth.currentUser.uid, 'pro');
     } catch (error: any) {
       toast.error('Checkout failed', {
         description: error.message || 'Please ensure STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are set in secrets.'

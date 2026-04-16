@@ -46,11 +46,6 @@
   @apply font-mono text-[10px] uppercase tracking-[0.15em] text-[#888888] font-semibold;
 }
 
-/* Section headings — sentence-case, sans-serif, regular weight */
-.section-label {
-  @apply font-sans text-[13px] font-medium text-[#888888];
-}
-
 .tech-value {
   @apply font-mono text-sm tracking-tight text-white;
 }
