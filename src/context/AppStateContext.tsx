@@ -409,6 +409,8 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       const nextProject = createProjectModel(next, latestBuild, latestDeployment);
       assertProjectInvariants(nextProject);
 
+      const previousSpec = spec;
+      setSpec(next);
       setSaving(true);
       try {
         const batch = writeBatch(db);
@@ -422,6 +424,9 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           createdBy: source,
         } as ProjectSpecVersion);
         await batch.commit();
+      } catch (error) {
+        setSpec(previousSpec);
+        throw error;
       } finally {
         setSaving(false);
       }
@@ -446,6 +451,8 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       const nextProject = createProjectModel(next, latestBuild, latestDeployment);
       assertProjectInvariants(nextProject);
 
+      const previousSpec = spec;
+      setSpec(next);
       setSaving(true);
       try {
         const batch = writeBatch(db);
@@ -459,6 +466,9 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           createdBy: source,
         } as ProjectSpecVersion);
         await batch.commit();
+      } catch (error) {
+        setSpec(previousSpec);
+        throw error;
       } finally {
         setSaving(false);
       }
