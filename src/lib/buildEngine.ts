@@ -389,13 +389,19 @@ const BASELINE_QUALITY_DEFAULTS = [
 ];
 
 const DESIGN_SYSTEM_REQUIREMENTS = [
+  'Define and use explicit design tokens in CSS variables for spacing, typography, layout width, and radius.',
+  'Map token usage consistently (8px spacing rhythm, semantic type scale, shared container widths, consistent radii).',
   'Use a modern 2025 SaaS/editorial hybrid aesthetic (Linear/Vercel/Notion/Stripe quality bar).',
   'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional, restrained color system.',
   'Use Inter or Geist for primary typography with explicit hero/title/body/label hierarchy.',
-  'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
+  'Use an app shell: top nav + PageContainer + PageHeader, or sidebar + top bar for dashboard style apps.',
+  'Use section-based layout architecture. Group related modules into clear sections; avoid random card stacking.',
+  'Each page should render 3-4 meaningful sections max with clear purpose and hierarchy.',
   'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments with generous section padding.',
   'Define hover, focus-visible, active, disabled, and loading states for controls.',
   'Style forms, cards, tables, badges, tabs, and alerts as cohesive components with depth and clear hierarchy.',
+  'Use consistent vertical rhythm between sections (Tailwind: space-y-6 or equivalent tokenized spacing).',
+  'Select a page archetype per route (dashboard, list, landing, form, settings) and compose layout from that archetype.',
   'Avoid default-browser visuals and generic template aesthetics.'
 ];
 
@@ -404,10 +410,11 @@ const CONTENT_REALISM_REQUIREMENTS = [
   'First render must feel like a real product with structured, visible content above the fold.',
   'Use realistic seed data matching app type (names, owners, dates, statuses, priorities, tags, progress, metadata).',
   'Render real modules (metrics, tables, activity, cards, charts/progress, filters/search, quick actions), not blank containers.',
+  'Replace placeholder labels with meaningful product copy and realistic field names.',
   'Never render implementation notes, changelogs, markdown, or builder commentary inside the live UI.',
   'If backend data is unavailable, provide rich local seed data with loading/empty/populated/error states.',
   'For list-based products, render at least 8 meaningful default items on first load.',
-  'Ensure first viewport contains 3-5 distinct functional sections with strong hierarchy and minimal dead space.',
+  'Ensure first viewport contains 3-4 distinct functional sections with strong hierarchy and minimal dead space.',
   'Project-management defaults should include metrics, 6-8+ projects/tasks, assignees, deadlines, progress, activity, and quick actions.'
 ];
 
@@ -1535,6 +1542,8 @@ Plan:\n${JSON.stringify(plan, null, 2)}
 Polish requirements:
 - Repair weak hierarchy, sparse layouts, dead controls, and inconsistent spacing.
 - Improve dense workspace composition and maintain coherent architecture.
+- Run a layout critique pass before final output: detect unstructured stacking, empty sections, token drift, and hierarchy issues, then auto-improve.
+- Enforce section grouping and consistent section spacing rhythm (space-y-6 or equivalent).
 - Preserve all real functionality.
 
 Return only [FILE: ...] sections.
