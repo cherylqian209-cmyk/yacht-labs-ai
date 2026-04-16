@@ -17,6 +17,7 @@ interface PersistSpecRequest {
   source?: AppSpec['source']['lastModifiedBy'];
   specDocument?: AppSpec;
   patches?: SpecPatch[];
+  firebaseAuthUid?: string | null;
 }
 
 const nowIso = () => new Date().toISOString();
@@ -29,7 +30,8 @@ export async function POST(req: Request) {
   }
 
   const session = await auth();
-  const userId = session?.user?.id ?? null;
+  const sessionUid = session?.user?.id ?? null;
+  const userId = body.firebaseAuthUid ?? sessionUid;
   if (!userId) {
     return NextResponse.json({ ok: false, error: 'Authentication required' }, { status: 401 });
   }
