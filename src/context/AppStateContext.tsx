@@ -34,6 +34,9 @@ import {
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
   deriveProjectStatus,
+  normalizeSpec,
+  validateSpec,
+  computeReadiness,
   type ProjectStatus,
 } from '../lib/appSpec';
 import type { SpecPatch } from '../lib/specPatch';
@@ -226,7 +229,16 @@ export function AppStateProvider({
       if (!spec || !projectId) return;
       setSaving(true);
       try {
-        const next = applyPatch(spec, patch, source);
+        // Pipeline: merge → normalize → validate → computeReadiness → persist
+        const merged = applyPatch(spec, patch, source);
+        const normalized = normalizeSpec(merged);
+        const validation = validateSpec(normalized);
+        if (!validation.valid) {
+          throw new Error(
+            `Spec update rejected: ${validation.errors.map(error => error.message).join(' | ')}`,
+          );
+        }
+        const next = { ...normalized, readiness: computeReadiness(normalized) };
         await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);
@@ -243,10 +255,19 @@ export function AppStateProvider({
       if (!spec || !projectId || patches.length === 0) return;
       setSaving(true);
       try {
-        const next = patches.reduce(
+        // Pipeline: merge → normalize → validate → computeReadiness → persist
+        const merged = patches.reduce(
           (s, p) => applyPatch(s, p, source),
           spec,
         );
+        const normalized = normalizeSpec(merged);
+        const validation = validateSpec(normalized);
+        if (!validation.valid) {
+          throw new Error(
+            `Spec update rejected: ${validation.errors.map(error => error.message).join(' | ')}`,
+          );
+        }
+        const next = { ...normalized, readiness: computeReadiness(normalized) };
         await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
       } finally {
         setSaving(false);

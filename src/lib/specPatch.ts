@@ -30,7 +30,6 @@ import type {
   DeploymentTargetSpec,
   AppConstraints,
 } from './appSpec';
-import { computeReadiness } from './appSpec';
 
 // ---------------------------------------------------------------------------
 // Patch operation union
@@ -319,8 +318,6 @@ export function applyPatch(
       break;
   }
 
-  // Always recompute readiness after any patch
-  next.readiness = computeReadiness(next);
   return next;
 }
 
