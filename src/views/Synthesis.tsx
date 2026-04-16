@@ -14,6 +14,15 @@ import { createCheckoutSession } from '../lib/stripe';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import { appStateToBuildSpec, isAppStateLike } from '../lib/appState';
 import { serializeBuildSpec } from '../lib/thinkState';
+import {
+  evaluatePatchAcceptance,
+  hydrateArtifactStateFromBuild,
+  loadPersistentArtifactState,
+  mergePatchedFiles,
+  planDiffFirstExecution,
+  savePersistentArtifactState,
+  type PersistentProjectArtifactState,
+} from '../lib/projectArtifactState';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -281,7 +290,26 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [normalizedSpec, setNormalizedSpec] = useState<NormalizedSpec | null>(null);
   const [complexityCheck, setComplexityCheck] = useState<ComplexityCheck | null>(null);
   const [buildReport, setBuildReport] = useState<BuildReport | null>(null);
+  const [artifactState, setArtifactState] = useState<PersistentProjectArtifactState | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!projectId) return;
+    const persisted = loadPersistentArtifactState(projectId);
+    if (persisted) setArtifactState(persisted);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId || !lastBuild?.files?.length) return;
+    const nextState = hydrateArtifactStateFromBuild({
+      projectId,
+      spec: null,
+      generatedFiles: lastBuild.files,
+      buildStatus: 'success',
+    });
+    setArtifactState(nextState);
+    savePersistentArtifactState(nextState);
+  }, [projectId, lastBuild]);
 
   useEffect(() => {
     let timer: any;
@@ -528,7 +556,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     const controller = new AbortController();
     setAbortController(controller);
     setIsGenerating(true);
-    setLastBuild(null);
     setBuildReport(null);
     setGenerationProgress(0);
     const toastId = toast.loading("Synthesizing your vision...");
@@ -562,7 +589,26 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         setNormalizedSpec(parsedSpec);
         setComplexityCheck(complexity);
 
-        const orchestrationPrompt = [
+        const diffPlan = planDiffFirstExecution(prompt, artifactState);
+        const shouldPatchExisting = !diffPlan.requiresFullRebuild && Boolean(artifactState?.generatedFiles.length);
+
+        const orchestrationPrompt = shouldPatchExisting ? [
+          'Yacht Labs Incremental Patch Executor instructions:',
+          '- You are updating an already working app. Do NOT rebuild from scratch.',
+          '- Apply only the requested change. Preserve unrelated routes, components, and styles.',
+          `- Patch classification: ${diffPlan.changeType} using ${diffPlan.patchKind}.`,
+          `- Affected files: ${diffPlan.affectedFiles.join(', ') || 'index.html only'}.`,
+          `- Affected spec keys: ${diffPlan.affectedSpecKeys.join(', ')}.`,
+          `- Risk level: ${diffPlan.riskLevel}.`,
+          '- Keep design mode and existing interaction patterns unless intentionally requested otherwise.',
+          '- Return updated artifacts; unchanged files should remain byte-identical where possible.',
+          '',
+          'EXISTING_PROJECT_ARTIFACT_STATE:',
+          JSON.stringify(artifactState, null, 2),
+          '',
+          'USER_PATCH_REQUEST:',
+          prompt,
+        ].join('\n') : [
           'Yacht Labs Build Orchestrator instructions:',
           '- Enforce 8-stage pipeline: normalization, complexity floor, architecture plan, product design pass, core build, interactivity upgrade, polish pass, QA gap-fix pass.',
           '- Build a working web app with a real HTML landing page and at least 3 interactive behaviors.',
@@ -613,6 +659,16 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           if (controller.signal.aborted) return;
 
           const parsed = pipeline.files?.length ? pipeline.files : parseFiles(designPrompt);
+          const mergedFiles = shouldPatchExisting && artifactState
+            ? mergePatchedFiles(artifactState.generatedFiles, parsed, diffPlan.affectedFiles)
+            : parsed;
+          const acceptance = shouldPatchExisting && artifactState
+            ? evaluatePatchAcceptance(artifactState.generatedFiles, mergedFiles, diffPlan.affectedFiles)
+            : null;
+
+          if (acceptance && !acceptance.passed) {
+            throw new Error(`Patch touched unrelated files: ${acceptance.unchangedFilesModified.join(', ')}`);
+          }
           const generatedReportFile = parsed.find((file) => file.name.toLowerCase() === 'build_report.md' || file.name.toLowerCase() === 'build-report.md');
           const fallbackReport: BuildReport = {
             implementedFlows: pipeline.plan.userFlows.slice(0, 5),
@@ -627,6 +683,11 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               ? pipeline.validation.issues.slice(0, 3).map((issue) => `${issue.code} (${issue.severity})`)
               : ['No scope reductions detected in validation pass']
           };
+          if (shouldPatchExisting) {
+            fallbackReport.scopeReductions.unshift(
+              `Diff-first mode: ${diffPlan.patchKind} (${diffPlan.riskLevel} risk), files=${diffPlan.affectedFiles.join(', ') || 'index.html'}`
+            );
+          }
           setBuildReport(
             generatedReportFile
               ? {
@@ -662,10 +723,20 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
         setLastBuild({
           brief: designPrompt,
-          files: parsed,
+          files: mergedFiles,
           docId: savedDocId,
           title: generatedTitle.slice(0, 50)
         });
+        if (projectId) {
+          const nextArtifactState = hydrateArtifactStateFromBuild({
+            projectId,
+            spec: pipeline.spec,
+            generatedFiles: mergedFiles,
+            buildStatus: 'success',
+          });
+          setArtifactState(nextArtifactState);
+          savePersistentArtifactState(nextArtifactState);
+        }
         setActiveFileIndex(0);
 
         // Set to 100% immediately when done
@@ -676,7 +747,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         setTimeout(() => {
           setLastBuild({
             brief: designPrompt,
-            files: parsed,
+            files: mergedFiles,
             docId: savedDocId,
             title: generatedTitle.slice(0, 50)
           });

@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
   ChevronRight,
@@ -198,13 +197,13 @@ function OnboardingHint({ show }: { show: boolean }) {
 // Derive UISchema from AppSpec structure pages (for seeding on open)
 // ---------------------------------------------------------------------------
 function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
-  if (!spec?.structure?.pages?.length) return fallback;
+  if (!spec?.pages?.length) return fallback;
   return {
-    name: spec.metadata?.name ?? fallback.name,
+    name: spec.meta?.name ?? fallback.name,
     activePageIndex: 0,
-    theme: spec.design?.theme === 'dark' ? 'dark' : 'light',
+    theme: spec.ui?.theme === 'dark' ? 'dark' : 'light',
     palette: 'indigo',
-    pages: spec.structure.pages.map((p: any) => ({
+    pages: spec.pages.map((p: any) => ({
       id: p.id ?? gid(),
       name: p.name ?? 'Page',
       components: (p.sections ?? []).flatMap((s: any) =>
@@ -222,16 +221,28 @@ function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
 // Convert UISchema back to spec patches for autosave
 // ---------------------------------------------------------------------------
 function uiSchemaToSpecPatches(schema: UISchema): any[] {
-  return [
-    {
-      op: 'set_design',
-      payload: { theme: schema.theme },
-    },
-    // Sync page names if they've changed
-    ...schema.pages.map((p, i) => ({
-      op: 'update_page',
-      payload: { pageId: p.id, changes: { name: p.name } },
+  const pages = schema.pages.map((page) => ({
+    id: page.id,
+    name: page.name,
+    slug: page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || page.id,
+    purpose: `${page.name} page`,
+    sections: page.components.map((component) => ({
+      id: `section_${component.id}`,
+      type: 'custom',
+      name: component.type,
+      components: [{ id: component.id, type: component.type, name: component.type, props: component.props ?? {} }],
+      props: {},
     })),
+  }));
+
+  const navigationPrimary = pages.map((page) => ({
+    label: page.name,
+    href: `/${page.slug}`,
+  }));
+
+  return [
+    { ui: { theme: schema.theme } },
+    { pages, navigation: { primary: navigationPrimary } },
   ];
 }
 
@@ -241,7 +252,7 @@ function uiSchemaToSpecPatches(schema: UISchema): any[] {
 export default function Playground() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving } = useAppState();
+  const { project, spec, patchSpecBatch, saving } = useAppState();
 
   const [state, dispatch] = useReducer(schemaReducer, {
     past: [],
@@ -267,17 +278,27 @@ export default function Playground() {
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Seed UISchema from AppSpec on first open
+  // Keep the editor synced to the canonical spec state.
   useEffect(() => {
     if (!specSeeded && spec) {
       const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
       // Only replace if the spec has real pages (avoid overwriting user's work with blank)
-      if (spec.structure?.pages?.length > 0) {
+      if (spec.pages?.length > 0) {
         dispatch({ type: 'SET', schema: seeded });
       }
       setSpecSeeded(true);
     }
-  }, [spec, specSeeded]);
+
+    if (lastSyncedSpecVersion.current === spec.version) return;
+
+    const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
+    if (spec.structure?.pages?.length > 0) {
+      dispatch({ type: 'SET', schema: seeded });
+    }
+
+    lastSyncedSpecVersion.current = spec.version;
+    setSpecSeeded(true);
+  }, [spec]);
 
   // Autosave UISchema to AppSpec (debounced 2s after last change)
   useEffect(() => {
@@ -533,6 +554,28 @@ export default function Playground() {
 
   const appSlug = schema.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
   const appUrl = `${appSlug}.yacht-labs.app`;
+
+  if (!canOpenPlayground) {
+    return (
+      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6">
+        <div className="max-w-lg w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6 text-center">
+          <div className="flex items-center justify-center gap-2 text-amber-400 mb-3">
+            <AlertTriangle size={14} />
+            <span className="text-xs font-mono uppercase tracking-widest">Playground locked</span>
+          </div>
+          <p className="text-sm font-mono text-[#888] mb-4">
+            Create and save an AppSpec in Plan before opening Playground.
+          </p>
+          <Link
+            to={`/studio/${projectId}/plan`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors"
+          >
+            Open Plan
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-[#050505] overflow-hidden">

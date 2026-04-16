@@ -34,7 +34,7 @@ import { useAppState } from '../context/AppStateContext';
 import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import type { BuildRecord, BuildStep, BuildLogEntry } from '../lib/appSpec';
-import { BUILDS_COLLECTION } from '../lib/appSpec';
+import { BUILDS_COLLECTION, validateSpec } from '../lib/appSpec';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -139,7 +139,7 @@ function StepList({ steps, currentBuild }: { steps: BuildStep[]; currentBuild: B
 export default function Build({ profile }: { profile: any }) {
   const { projectId, buildId: urlBuildId } = useParams<{ projectId: string; buildId?: string }>();
   const navigate = useNavigate();
-  const { spec, latestBuild, saveBuild } = useAppState();
+  const { project, spec, latestBuild, saveBuild, canBuild } = useAppState();
 
   const [builds, setBuilds] = useState<BuildRecord[]>([]);
   const [activeBuildId, setActiveBuildId] = useState<string | null>(urlBuildId ?? null);
@@ -184,9 +184,17 @@ export default function Build({ profile }: { profile: any }) {
   }, []);
 
   const handleStartBuild = async () => {
-    if (!spec || !projectId || !auth.currentUser || isRunning) return;
+    if (!canBuild || !spec || !projectId || !auth.currentUser || isRunning) return;
 
     // Readiness gate — never start if blockers exist
+    const validation = validateSpec(spec);
+    if (!validation.valid) {
+      toast.error('Spec is invalid', {
+        description: validation.errors[0]?.message ?? 'Validation failed',
+        action: { label: 'Fix in Plan', onClick: () => navigate(`/studio/${projectId}/plan`) },
+      });
+      return;
+    }
     if (spec.readiness.blockers.length > 0) {
       toast.error('Spec has blockers', {
         description: spec.readiness.blockers[0],
@@ -223,13 +231,17 @@ export default function Build({ profile }: { profile: any }) {
     trackEvent('build_started', { projectId, buildId: id });
 
     addLog('Build started');
-    addLog(`Spec: ${spec.metadata.name} v${spec.version}`);
+    addLog(`Spec: ${spec.meta.name} v${spec.version}`);
 
     try {
       // Step 1: Validate
       updateStep('validate', 'running');
       addLog('Validating AppSpec…', 'info', 'validate');
       const readiness = spec.readiness;
+      const validation = validateSpec(spec);
+      if (!validation.valid) {
+        throw new Error(`Spec validation failed: ${validation.errors.map(error => error.message).join('; ')}`);
+      }
       if (readiness.blockers.length > 0) {
         throw new Error(`Spec validation failed: ${readiness.blockers.join('; ')}`);
       }
@@ -240,13 +252,13 @@ export default function Build({ profile }: { profile: any }) {
       updateStep('plan', 'running');
       addLog('Deriving build plan from AppSpec…', 'info', 'plan');
       const buildPrompt = [
-        `App: ${spec.metadata.name}`,
-        `Summary: ${spec.metadata.summary}`,
-        `Pages: ${spec.structure.pages.map(p => p.name).join(', ')}`,
+        `App: ${spec.meta.name}`,
+        `Summary: ${spec.meta.summary}`,
+        `Pages: ${spec.pages.map(p => p.name).join(', ')}`,
         `Primary workflow: ${spec.product.primaryWorkflow}`,
         `Target users: ${spec.product.targetUsers.join(', ')}`,
-        `Features: ${spec.behavior.actions.map(a => a.name).join(', ')}`,
-        `Theme: ${spec.design.theme}, palette: ${spec.design.brand.primaryColor}`,
+        `Workflows: ${spec.workflows.map(w => w.name).join(', ')}`,
+        `Theme: ${spec.ui.theme}, palette: ${spec.ui.brand.primaryColor}`,
         `Auth required: ${spec.product.constraints.requiresAuthentication}`,
         `Database required: ${spec.product.constraints.requiresDatabase}`,
       ].join('\n');
@@ -350,6 +362,7 @@ export default function Build({ profile }: { profile: any }) {
   };
 
   const readiness = spec?.readiness;
+  const readinessScore = project.readiness;
   const isReady = readiness && readiness.blockers.length === 0;
   const buildStatus = activeBuild?.status ?? null;
 
@@ -389,7 +402,7 @@ export default function Build({ profile }: { profile: any }) {
               <p className="text-sm font-mono text-amber-300">Spec has blockers — resolve before building</p>
             </div>
             <ul className="space-y-1 mb-4">
-              {readiness!.blockers.map(b => (
+              {readiness?.blockers.map(b => (
                 <li key={b} className="text-[11px] text-amber-600 flex items-start gap-2">
                   <span>•</span>{b}
                 </li>
@@ -403,7 +416,7 @@ export default function Build({ profile }: { profile: any }) {
         )}
 
         {/* No spec yet */}
-        {!spec && (
+        {!project.spec.appSpec && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-8 text-center">
             <p className="text-[#444] font-mono text-sm mb-4">No AppSpec yet. Start in Plan.</p>
             <Link to={`/studio/${projectId}/plan`}
@@ -414,13 +427,13 @@ export default function Build({ profile }: { profile: any }) {
         )}
 
         {/* Build controls */}
-        {spec && (
+        {project.spec.appSpec && spec && (
           <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-xs font-mono text-white mb-0.5">{spec.metadata.name}</p>
+                <p className="text-xs font-mono text-white mb-0.5">{spec.meta.name}</p>
                 <p className="text-[10px] text-[#444] font-mono">
-                  Spec v{spec.version} · {spec.structure.pages.length} pages · {spec.data.models.length} models
+                  Spec v{spec.version} · {spec.pages.length} pages · {spec.dataModels.length} models
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -438,7 +451,7 @@ export default function Build({ profile }: { profile: any }) {
                 )}
                 <button
                   onClick={handleStartBuild}
-                  disabled={!isReady || isRunning}
+                  disabled={!canBuild || !isReady || isRunning}
                   className="flex items-center gap-2 px-4 py-2 bg-white text-black rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-200 transition-colors disabled:opacity-30"
                 >
                   {isRunning

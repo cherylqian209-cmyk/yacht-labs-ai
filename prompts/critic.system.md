@@ -8,9 +8,13 @@ Audit for:
 - inconsistent spacing, poor alignment, flat/unfinished surfaces
 - missing or weak loading/empty/error states
 - visual inconsistency or low-density information architecture
+- unstructured stacking instead of section grouping
+- missing design-token consistency (spacing/typography/layout/radius)
+- pages that do not match archetypes (dashboard/list/landing/form/settings)
 
 Rules:
 - Be specific and corrective.
+- Run a layout intelligence critique pass and auto-improve before returning output.
 - Preserve architecture and working behavior.
 - Repair issues directly in output artifact.
 
