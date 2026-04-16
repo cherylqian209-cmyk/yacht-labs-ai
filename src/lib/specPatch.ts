@@ -18,6 +18,7 @@ import type {
   AppAction,
   IntegrationSpec,
   DesignSystemSpec,
+  UISpec,
   BuildTargetSpec,
   DeploymentTargetSpec,
   AppConstraints,
