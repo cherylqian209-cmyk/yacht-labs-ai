@@ -68,6 +68,15 @@ export interface WriteSpecRuntimeDiagnostic {
   permissionMode: string;
 }
 
+export interface WriteSpecRuntimeDiagnostic {
+  stage: 'write_spec_record';
+  writeEnvironment: 'browser' | 'server';
+  sdkType: string;
+  targetPath: string;
+  authUid: string | null;
+  permissionMode: string;
+}
+
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
   project: ProjectModel;
