@@ -1,15 +1,7 @@
 /**
- * specPatch.ts — patch-based mutation system for AppSpec.
+ * specPatch.ts — strict patch-based mutation system for AppSpec.
  *
- * Every change to an AppSpec goes through a typed patch operation.
- * This ensures:
- *  - auditability (we know which module made which change)
- *  - safe partial updates (no full rewrites for small edits)
- *  - a clear contract between Plan/Playground and the spec
- *
- * Usage:
- *   const patch: SpecPatch = { op: 'set_metadata', payload: { name: 'My App' } };
- *   const nextSpec = applyPatch(currentSpec, patch, 'playground');
+ * Plan and Playground only emit structured AppSpecPatch objects.
  */
 
 import type {
@@ -26,6 +18,7 @@ import type {
   AppAction,
   IntegrationSpec,
   DesignSystemSpec,
+  UISpec,
   BuildTargetSpec,
   DeploymentTargetSpec,
   AppConstraints,
@@ -66,9 +59,6 @@ export type SpecPatch =
   | { op: 'set_build_target'; payload: Partial<BuildTargetSpec> }
   | { op: 'set_deployment'; payload: Partial<DeploymentTargetSpec> };
 
-// ---------------------------------------------------------------------------
-// Apply a single patch to a spec and return the new spec
-// ---------------------------------------------------------------------------
 export function applyPatch(
   spec: AppSpec,
   patch: SpecPatch,
@@ -330,16 +320,14 @@ export function applyPatch(
   return next;
 }
 
-/** Apply multiple patches in sequence. */
 export function applyPatches(
   spec: AppSpec,
   patches: SpecPatch[],
   source: AppSpec['source']['lastModifiedBy'],
 ): AppSpec {
-  return patches.reduce((s, p) => applyPatch(s, p, source), spec);
+  return patches.reduce((current, patch) => applyPatch(current, patch, source), spec);
 }
 
-/** Describe a patch in human-readable form (for event logs). */
 export function describePatch(patch: SpecPatch): string {
   switch (patch.op) {
     case 'set_metadata': return `Updated metadata: ${Object.keys(patch.payload).join(', ')}`;
