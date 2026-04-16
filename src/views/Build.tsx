@@ -495,7 +495,8 @@ export default function Build({ profile }: { profile: any }) {
 
   const readiness = spec?.readiness;
   const readinessScore = project.readiness;
-  const isReady = readiness && readiness.blockers.length === 0;
+  const readinessThreshold = readiness?.threshold ?? 70;
+  const isReady = Boolean(readiness && readiness.score >= readinessThreshold);
   const buildStatus = activeBuild?.status ?? null;
   const isRunning = isBuildActive(buildStatus);
   const activeStageLabel = isRunning ? buildStatus : null;
@@ -535,10 +536,10 @@ export default function Build({ profile }: { profile: any }) {
           <div className="bg-amber-950/20 border border-amber-800/30 rounded-xl p-5">
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle size={14} className="text-amber-500" />
-              <p className="text-sm font-mono text-amber-300">Spec has blockers — resolve before building</p>
+              <p className="text-sm font-mono text-amber-300">Build gate locked — readiness must be at least 70%</p>
             </div>
             <ul className="space-y-1 mb-4">
-              {readiness?.blockers.map(b => (
+              {readiness?.blockers.map((b) => (
                 <li key={b} className="text-[11px] text-amber-600 flex items-start gap-2">
                   <span>•</span>{b}
                 </li>

@@ -9,6 +9,10 @@ export async function getUserPlan(userId: string) {
       plan: PlanTier.FREE,
       status: SubscriptionStatus.INCOMPLETE,
       keyLimit: 1,
+      projectLimit: 3,
+      dailyAiMessageLimit: 10,
+      customDomains: false,
+      codeExport: false,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
     };
@@ -20,6 +24,10 @@ export async function getUserPlan(userId: string) {
     plan: isPro ? PlanTier.PRO : PlanTier.FREE,
     status: subscription.status,
     keyLimit: isPro ? 10 : 1,
+    projectLimit: isPro ? null : 3,
+    dailyAiMessageLimit: isPro ? null : 10,
+    customDomains: isPro,
+    codeExport: isPro,
     currentPeriodEnd: subscription.currentPeriodEnd,
     cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
   };

@@ -310,6 +310,8 @@ export interface DeploymentTargetSpec {
 // ---------------------------------------------------------------------------
 export interface ReadinessSpec {
   score: number;
+  threshold: number;
+  thresholdMet: boolean;
   hasPages: boolean;
   hasNavigation: boolean;
   hasPrimaryFlow: boolean;
@@ -317,6 +319,14 @@ export interface ReadinessSpec {
   hasRequiredDataModel: boolean;
   hasAuthConfigured: boolean;
   hasIntegrationConfig: boolean;
+  hasDesignSystem: boolean;
+  weightedBreakdown: {
+    pages: number;
+    dataModels: number;
+    workflows: number;
+    designSystem: number;
+    completeness: number;
+  };
   blockers: string[];           // human-readable list of what's missing
 }
 
@@ -529,7 +539,9 @@ export interface ProjectVersion {
 // ---------------------------------------------------------------------------
 export function blankReadiness(): ReadinessSpec {
   return {
-    score: 1,
+    score: 0,
+    threshold: 70,
+    thresholdMet: false,
     hasPages: false,
     hasNavigation: false,
     hasPrimaryFlow: false,
@@ -537,6 +549,14 @@ export function blankReadiness(): ReadinessSpec {
     hasRequiredDataModel: false,
     hasAuthConfigured: false,
     hasIntegrationConfig: false,
+    hasDesignSystem: false,
+    weightedBreakdown: {
+      pages: 0,
+      dataModels: 0,
+      workflows: 0,
+      designSystem: 0,
+      completeness: 0,
+    },
     blockers: ['No pages defined', 'No primary workflow defined'],
   };
 }
@@ -926,9 +946,13 @@ export function validateSpec(spec: AppSpec): SpecValidationResult {
 
 /** Derive readiness from current spec state. */
 export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
+  const threshold = 70;
+
   if (!spec) {
     return {
       score: 0,
+      threshold,
+      thresholdMet: false,
       hasPages: false,
       hasNavigation: false,
       hasPrimaryFlow: false,
@@ -936,15 +960,24 @@ export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
       hasRequiredDataModel: false,
       hasAuthConfigured: false,
       hasIntegrationConfig: false,
+      hasDesignSystem: false,
+      weightedBreakdown: {
+        pages: 0,
+        dataModels: 0,
+        workflows: 0,
+        designSystem: 0,
+        completeness: 0,
+      },
       blockers: ['No AppSpec yet.'],
     };
   }
+
   const blockers: string[] = [];
 
   const hasPages = spec.structure.pages.length > 0;
   const hasNavigation = spec.structure.navigation.primary.length > 0;
   const hasPrimaryFlow = Boolean(spec.product.primaryWorkflow?.trim());
-  const hasCoreContent = spec.structure.pages.some(p => p.sections.length > 0);
+  const hasCoreContent = spec.structure.pages.some((p) => p.sections.length > 0);
   const hasRequiredDataModel =
     !spec.product.constraints.requiresDatabase ||
     spec.data.models.length > 0;
@@ -953,28 +986,29 @@ export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
     spec.auth !== null;
   const hasIntegrationConfig =
     spec.integrations.length === 0 ||
-    spec.integrations.every(i => !i.enabled || Object.keys(i.config).length > 0);
+    spec.integrations.every((i) => !i.enabled || Object.keys(i.config).length > 0);
+  const hasDesignSystem = Boolean(spec.design?.brand?.primaryColor && spec.design?.brand?.fontFamily);
+
+  const pagesPoints = hasPages && hasNavigation && hasCoreContent ? 25 : hasPages ? 12.5 : 0;
+  const dataModelPoints = hasRequiredDataModel ? 25 : 0;
+  const workflowPoints = hasPrimaryFlow && spec.behavior.userFlows.length > 0 ? 20 : hasPrimaryFlow ? 10 : 0;
+  const designSystemPoints = hasDesignSystem ? 20 : 0;
+  const completenessPoints = hasAuthConfigured && hasIntegrationConfig ? 10 : 0;
 
   if (!hasPages) blockers.push('No pages defined — add at least one page in Plan or Playground.');
   if (!hasNavigation) blockers.push('No navigation defined — add navigation items.');
   if (!hasPrimaryFlow) blockers.push('Primary workflow is empty — describe the core user flow in Plan.');
   if (!hasCoreContent) blockers.push('No sections on any page — add content in Playground.');
   if (!hasRequiredDataModel) blockers.push('App requires a database but no data models are defined.');
+  if (!hasDesignSystem) blockers.push('Design system tokens are incomplete — define brand color and typography.');
   if (!hasAuthConfigured) blockers.push('App requires authentication but auth config is missing.');
 
-  const scoreRaw = [
-    hasPages,
-    hasNavigation,
-    hasPrimaryFlow,
-    hasCoreContent,
-    hasRequiredDataModel,
-    hasAuthConfigured,
-    hasIntegrationConfig,
-  ].filter(Boolean).length;
-  const score = Math.max(1, Math.round((scoreRaw / 7) * 100));
+  const score = Math.max(0, Math.round(pagesPoints + dataModelPoints + workflowPoints + designSystemPoints + completenessPoints));
 
   return {
     score,
+    threshold,
+    thresholdMet: score >= threshold,
     hasPages,
     hasNavigation,
     hasPrimaryFlow,
@@ -982,6 +1016,14 @@ export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
     hasRequiredDataModel,
     hasAuthConfigured,
     hasIntegrationConfig,
+    hasDesignSystem,
+    weightedBreakdown: {
+      pages: pagesPoints,
+      dataModels: dataModelPoints,
+      workflows: workflowPoints,
+      designSystem: designSystemPoints,
+      completeness: completenessPoints,
+    },
     blockers,
   };
 }
@@ -999,7 +1041,7 @@ export function deriveProjectStatus(
   if (latestBuild && ACTIVE_BUILD_STATUSES.includes(latestBuild.status as BuildStageStatus)) return 'building';
   if (latestBuild?.status === 'failed') return 'build_failed';
   const r = spec.readiness;
-  const isReady = r.hasPages && r.hasPrimaryFlow && r.blockers.length === 0;
+  const isReady = r.thresholdMet;
   if (isReady) return 'ready_to_build';
   const hasAnyContent =
     spec.structure.pages.length > 0 ||

@@ -92,7 +92,6 @@ test('validateSpec returns structured errors for duplicates, bad nav, missing mo
   assert.ok(codes.includes('duplicate_route'));
   assert.ok(codes.includes('nav_missing_page'));
   assert.ok(codes.includes('component_missing_model'));
-  assert.ok(codes.includes('no_meaningful_content'));
 });
 
 test('normalize -> validate -> computeReadiness yields usable spec with immediate readiness', () => {

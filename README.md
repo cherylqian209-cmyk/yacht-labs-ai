@@ -1,11 +1,11 @@
-# Yacht Labs Settings Backend (Next.js + Prisma + Stripe)
+# Yacht Labs App Generator (Next.js + Supabase + Stripe)
 
-This project provides a production-focused settings surface for Yacht Labs with authenticated API key management, billing, and usage tracking.
+This project provides a production-focused AI app generator with Plan → Playground → Build → Deploy workflow, plus authenticated API key management, billing, and usage tracking.
 
 ## Stack
 
 - Next.js App Router
-- PostgreSQL + Prisma
+- Supabase (Postgres + Auth + RLS) + Prisma server utilities
 - NextAuth (OAuth)
 - Stripe Billing Portal + Webhooks
 
@@ -16,6 +16,10 @@ Use `.env.example` as a template.
 Required vars:
 
 - `DATABASE_URL`
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_DB_URL`
 - `NEXTAUTH_URL`
 - `NEXTAUTH_SECRET`
 - `GITHUB_ID`
@@ -36,6 +40,29 @@ For production deployment:
 
 ```bash
 npx prisma migrate deploy
+```
+
+## Supabase setup (required for project/build persistence)
+
+Apply schema and RLS:
+
+```bash
+./scripts/setup-supabase.sql.sh
+```
+
+This runs `supabase/schema.sql`, which creates:
+
+- `projects`
+- `builds`
+- `subscriptions`
+- `ai_message_usage`
+
+And ownership policies so users can only CRUD their own project/build/subscription records.
+
+## Stripe webhook local development
+
+```bash
+./scripts/stripe-webhook-listen.sh
 ```
 
 ## API routes
