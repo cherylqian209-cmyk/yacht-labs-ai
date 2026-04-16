@@ -26,6 +26,7 @@ import type {
   AppAction,
   IntegrationSpec,
   DesignSystemSpec,
+  UISpec,
   BuildTargetSpec,
   DeploymentTargetSpec,
   AppConstraints,
@@ -50,6 +51,7 @@ export type SpecPatch =
   | { op: 'remove_component'; payload: { pageId: string; sectionId: string; componentId: string } }
   | { op: 'set_navigation'; payload: Partial<AppNavigation> }
   | { op: 'set_design'; payload: Partial<DesignSystemSpec> }
+  | { op: 'set_ui'; payload: Partial<UISpec> }
   | { op: 'add_model'; payload: DataModel }
   | { op: 'update_model'; payload: { modelId: string; changes: Partial<DataModel> } }
   | { op: 'remove_model'; payload: { modelId: string } }
@@ -237,6 +239,10 @@ export function applyPatch(
       next.design = { ...next.design, ...patch.payload };
       break;
 
+    case 'set_ui':
+      next.ui = { ...next.ui, ...patch.payload };
+      break;
+
     case 'add_model':
       next.data = { ...next.data, models: [...next.data.models, patch.payload] };
       break;
@@ -350,6 +356,7 @@ export function describePatch(patch: SpecPatch): string {
     case 'remove_component': return `Removed component`;
     case 'set_navigation': return `Updated navigation`;
     case 'set_design': return `Updated design tokens`;
+    case 'set_ui': return `Updated UI mode`;
     case 'add_model': return `Added data model: ${patch.payload.name}`;
     case 'update_model': return `Updated data model`;
     case 'remove_model': return `Removed data model`;

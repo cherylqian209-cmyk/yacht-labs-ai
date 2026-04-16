@@ -84,6 +84,7 @@ Supported patch ops:
 - add_section: { pageId, section: { id, type, name, components:[], props:{} } }
 - set_navigation: { primary: [{ label, href }] }
 - set_design: { theme, brand: { primaryColor, fontFamily, density } }
+- set_ui: { designMode } // designMode must be one of: default, stripe, linear, notion
 - add_model: { id, name, tableName, fields:[{ name, type, required }], relations:[] }
 - set_auth: { provider, oauthProviders, sessionStrategy, roles }
 - add_flow: { id, name, trigger, steps, successState, errorState }

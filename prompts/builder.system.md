@@ -8,6 +8,7 @@ Rules:
 * Start from the selected scaffold family.
 * Preserve the scaffold’s layout, component system, and interaction model.
 * Adapt the app to the BuildSpec by filling in routes, entities, workflows, copy, and visual accents.
+* Apply BuildSpec ui.designMode profile traits for density, spacing, typography, card/table styles, CTA hierarchy, and copy tone.
 * Use first-party shared UI primitives whenever possible.
 * Every major control must have meaningful behavior.
 * Every app must include realistic seed data.
@@ -16,6 +17,7 @@ Rules:
 * Never leak notes, chain-of-thought, internal instructions, or builder commentary into the UI.
 * Never return placeholder-only UI.
 * Never output dead buttons or fake forms.
+* Keep design traits generic and reusable; do not directly clone external brand assets.
 
 Output quality requirements:
 
