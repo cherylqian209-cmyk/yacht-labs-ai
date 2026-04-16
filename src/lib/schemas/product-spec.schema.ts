@@ -16,6 +16,9 @@ export type ProductSpec = {
   targetUser: string;
   primaryJobToBeDone: string;
   appType: string;
+  ui: {
+    designMode: 'default' | 'stripe' | 'linear' | 'notion';
+  };
   coreUserFlows: ProductSpecFlow[];
   pages: ProductSpecPage[];
   requiredFeatures: string[];
@@ -32,6 +35,8 @@ export type SchemaValidationResult<T> =
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(isNonEmptyString);
+const isAllowedDesignMode = (value: unknown): value is ProductSpec['ui']['designMode'] =>
+  value === 'default' || value === 'stripe' || value === 'linear' || value === 'notion';
 
 export const validateProductSpec = (value: unknown): SchemaValidationResult<ProductSpec> => {
   const errors: string[] = [];
@@ -49,6 +54,11 @@ export const validateProductSpec = (value: unknown): SchemaValidationResult<Prod
     if (!isNonEmptyString(record[field])) {
       errors.push(`Field "${field}" must be a non-empty string.`);
     }
+  }
+
+  const ui = (record.ui ?? {}) as Record<string, unknown>;
+  if (!isAllowedDesignMode(ui.designMode)) {
+    errors.push('Field "ui.designMode" must be one of: default, stripe, linear, notion.');
   }
 
   const requiredArrayFields: Array<keyof ProductSpec> = [

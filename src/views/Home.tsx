@@ -16,6 +16,7 @@ import { Plus, Folder, Loader2, AlertCircle, ChevronRight, Sparkles } from 'luci
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import type { ProjectStatus } from '../lib/appSpec';
+import { getDefaultPipelineProjectState } from '../lib/projectState';
 
 interface ProjectRecord {
   id: string;
@@ -96,6 +97,7 @@ export default function Home({
         name,
         ownerId: auth.currentUser.uid,
         status: 'draft',
+        ...getDefaultPipelineProjectState(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

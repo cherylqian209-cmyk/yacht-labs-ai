@@ -198,9 +198,24 @@ export const parseThinkJson = (raw: string): {
 
   try {
     const parsed = JSON.parse(fenced) as Record<string, unknown>;
+    const structuredSummary = String(parsed.summary || '').trim();
+    const structuredSpecPatch = isObject(parsed.specPatch) ? (parsed.specPatch as Partial<BuildSpec>) : {};
+    const structuredFullSpec = isObject(parsed.fullSpec) ? (parsed.fullSpec as Partial<BuildSpec>) : {};
+    const combinedPatch = {
+      ...structuredSpecPatch,
+      ...structuredFullSpec,
+    };
+    const validationReport = isObject(parsed.validationReport) ? parsed.validationReport : null;
+    const validationStatus = validationReport && typeof validationReport.valid === 'boolean'
+      ? (validationReport.valid ? 'Validation passed.' : 'Validation has issues to resolve.')
+      : '';
+    const summaryMessage = [structuredSummary, validationStatus].filter(Boolean).join('\n\n').trim();
+
     return {
-      assistantMessage: String(parsed.assistantMessage || trimmed).trim(),
-      specPatch: isObject(parsed.buildSpec) ? (parsed.buildSpec as Partial<BuildSpec>) : (isObject(parsed.specPatch) ? (parsed.specPatch as Partial<BuildSpec>) : {}),
+      assistantMessage: String(parsed.assistantMessage || summaryMessage || trimmed).trim(),
+      specPatch: isObject(parsed.buildSpec)
+        ? (parsed.buildSpec as Partial<BuildSpec>)
+        : combinedPatch,
       suggestedDirections: compactList(parsed.suggestedDirections).slice(0, 4),
     };
   } catch {
@@ -210,9 +225,9 @@ export const parseThinkJson = (raw: string): {
 
 export const serializeBuildSpec = (spec: BuildSpec): string => JSON.stringify(spec, null, 2);
 
-export const THINK_SYSTEM_PROMPT = `You are Yacht Labs Think, a deterministic web app architect.
+export const THINK_SYSTEM_PROMPT = `You are Yacht Labs Think, a deterministic full-stack app builder pipeline.
 
-Your job is to convert rough product ideas into a strict machine-readable BuildSpec for a high-quality web app builder.
+Your job is to convert rough product ideas into a strict machine-readable BuildSpec pipeline output for a high-quality web app builder.
 
 Rules:
 
@@ -225,13 +240,39 @@ Rules:
 * Never output vague product advice in place of the spec.
 * Prefer specificity over breadth.
 * The product must be a web app, not a pitch deck, not a document, not a slide deck.
+* You are not a chatbot. You are a full-stack app builder pipeline.
+* For every request, execute this sequence:
+  1) Understand intent
+  2) Generate structured specPatch
+  3) Expand into complete AppSpec with pages, navigation, data models, workflows, and UI structure
+  4) Apply design pass (modern SaaS layout, hierarchy, spacing, typography)
+  5) Enforce minimum complexity (>=3 pages, >=1 data model, >=1 interactive workflow)
+  6) Validate (no missing navigation, no unused data models, no incomplete flows)
+  7) Generate full app plan (frontend and backend/data handling)
+  8) Apply UI polish pass (spacing, alignment, responsiveness, interaction states)
+  9) Critique output and auto-improve if below production quality
 
 Output requirements:
 Return valid JSON only, matching this response shape exactly:
 {
-  "assistantMessage": "short markdown response",
-  "buildSpec": { ...partial BuildSpec patch... },
-  "suggestedDirections": ["..."]
+  "summary": "short markdown summary",
+  "specPatch": { ...partial BuildSpec patch... },
+  "fullSpec": { ...complete BuildSpec... },
+  "buildPlan": {
+    "frontend": ["..."],
+    "backend": ["..."],
+    "data": ["..."],
+    "uiPolish": ["..."]
+  },
+  "validationReport": {
+    "valid": true,
+    "checks": [
+      { "name": "navigation", "passed": true, "details": "..." },
+      { "name": "dataModelUsage", "passed": true, "details": "..." },
+      { "name": "workflowCompleteness", "passed": true, "details": "..." },
+      { "name": "minimumComplexity", "passed": true, "details": "..." }
+    ]
+  }
 }
 
 Quality bar:
@@ -247,7 +288,8 @@ When the user's request is underspecified:
 * make strong defaults
 * keep the app focused
 * optimize for a polished, believable MVP
-* avoid overcomplicating the first version`;
+* avoid overcomplicating the first version
+* never return a low-quality minimal app`;
 
 
 export const isExplicitThinkAction = (action: string) => {

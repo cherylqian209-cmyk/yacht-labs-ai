@@ -15,6 +15,9 @@ export interface AppSpec {
   primaryJobToBeDone: string;
   productSummary: string;
   appType: AppCategory;
+  ui: {
+    designMode: 'default' | 'stripe' | 'linear' | 'notion';
+  };
   primaryUser: string;
   primaryUseCase: string;
   targetUsers: string[];
@@ -45,6 +48,141 @@ export interface AppSpec {
   qualityBar: string[];
   explicitAvoids: string[];
 }
+
+type DesignMode = AppSpec['ui']['designMode'];
+
+type DesignProfile = {
+  mode: DesignMode;
+  density: string;
+  spacing: string;
+  typographyTreatment: string;
+  cardStyle: string;
+  tableStyle: string;
+  ctaHierarchy: string;
+  copyTone: string;
+  behaviorIntent: string;
+  pageRecipes: {
+    landing: string;
+    dashboard: string;
+    list: string;
+    form: string;
+    settings: string;
+  };
+};
+
+const DESIGN_PROFILES: Record<DesignMode, DesignProfile> = {
+  default: {
+    mode: 'default',
+    density: 'Balanced information density with room for scanning and confidence.',
+    spacing: '8/12/16/24 rhythm; moderate whitespace between sections.',
+    typographyTreatment: 'Neutral modern sans, clear heading scale, strong readability.',
+    cardStyle: 'Rounded cards with subtle elevation and defined section boundaries.',
+    tableStyle: 'Readable tables with row hover states and practical column spacing.',
+    ctaHierarchy: 'One clear primary CTA per section, secondary actions visually softened.',
+    copyTone: 'Helpful and direct, product-focused without hype.',
+    behaviorIntent: 'Reliable, familiar SaaS baseline with clear workflow affordances.',
+    pageRecipes: {
+      landing: 'Hero + proof metrics + feature grid + CTA strip; conversion flow should be obvious above the fold.',
+      dashboard: 'KPI ribbon + activity/data panel split + recent actions rail with clear state badges.',
+      list: 'Filter bar + sortable list/table + contextual quick actions and empty-state guidance.',
+      form: 'Single dominant form surface with grouped fields, helper text, and sticky submit area.',
+      settings: 'Tabbed or sectioned settings groups with safe defaults, inline validation, and save feedback.',
+    },
+  },
+  stripe: {
+    mode: 'stripe',
+    density: 'Structured medium density with deliberate breathing room and premium pacing.',
+    spacing: 'Generous vertical spacing, disciplined grid alignment, clean gutters.',
+    typographyTreatment: 'Crisp display headings with compact body text and polished label language.',
+    cardStyle: 'Layered premium surfaces, soft gradients/highlights, precise borders and shadow depth.',
+    tableStyle: 'Structured enterprise table composition, strong alignment, restrained chrome.',
+    ctaHierarchy: 'Clear premium primary CTA, supporting CTAs understated but always discoverable.',
+    copyTone: 'Confident, precise, and professional with concise value framing.',
+    behaviorIntent: 'Polished, premium, structured interfaces that feel production-ready.',
+    pageRecipes: {
+      landing: 'Editorial hero with premium visual anchor, trust band, modular feature narratives, and strong conversion lane.',
+      dashboard: 'Executive summary row, segmented analytic surfaces, and orchestrated workflows with obvious progression.',
+      list: 'High-clarity command row + structured data grid + detail preview panel for selected rows.',
+      form: 'Polished multi-section form with clear progression, assistive copy, and premium completion feedback.',
+      settings: 'Enterprise-style settings architecture with grouped controls, integration blocks, and audit-friendly affordances.',
+    },
+  },
+  linear: {
+    mode: 'linear',
+    density: 'Compact, high-signal density optimized for operators and keyboard-first speed.',
+    spacing: 'Tight spacing cadence, compressed section gaps, minimal decorative whitespace.',
+    typographyTreatment: 'Sharp compact typography, high contrast labels, minimal ornament.',
+    cardStyle: 'Low-chrome panels with crisp edges and strong functional grouping.',
+    tableStyle: 'Dense operator tables/lists with fast scan patterns and emphasis on status + ownership.',
+    ctaHierarchy: 'Primary action always visible but restrained; quick actions prioritized over large hero CTAs.',
+    copyTone: 'Brief, tactical, and action-oriented.',
+    behaviorIntent: 'Compact, sharp, operator-focused surfaces optimized for throughput.',
+    pageRecipes: {
+      landing: 'Lean narrative header + immediate product screenshot/panel + fast path CTA and proof snippets.',
+      dashboard: 'Command center layout with compact metrics, queue views, and prioritized action columns.',
+      list: 'Issue/queue style list with dense rows, inline status editing, and bulk action affordances.',
+      form: 'Fast-entry form with dense field layout, keyboard-first flow, and immediate validation feedback.',
+      settings: 'Utility-first settings with compact grouped toggles and rapid-save controls.',
+    },
+  },
+  notion: {
+    mode: 'notion',
+    density: 'Calm medium-low density with readable blocks and deliberate content rhythm.',
+    spacing: 'Soft spacing, generous text breathing room, consistent block stacking.',
+    typographyTreatment: 'Editorial hierarchy with readable body text and calm heading rhythm.',
+    cardStyle: 'Gentle block-based surfaces with light borders and minimal shadow.',
+    tableStyle: 'Document-like tables with subtle separators and content-first emphasis.',
+    ctaHierarchy: 'Calm primary actions integrated into flow, with low-pressure secondary actions.',
+    copyTone: 'Clear, thoughtful, and editorial without being verbose.',
+    behaviorIntent: 'Calm, editorial, block-based product surfaces for focus and clarity.',
+    pageRecipes: {
+      landing: 'Narrative intro block + benefit sections as editorial blocks + soft conversion callout.',
+      dashboard: 'Workspace digest with block sections, recent updates, and calm status overviews.',
+      list: 'Collection view with block headers, gentle filters, and readable row rhythm.',
+      form: 'Guided block-form experience with contextual notes and low-friction completion.',
+      settings: 'Documentation-like settings grouped into readable blocks with explanatory context.',
+    },
+  },
+};
+
+type PageRecipeType = 'landing' | 'dashboard' | 'list' | 'form' | 'settings';
+
+const inferPageRecipeType = (page: { name: string; route: string; purpose: string }): PageRecipeType => {
+  const target = `${page.name} ${page.route} ${page.purpose}`.toLowerCase();
+  if (/settings|preferences|account|integrations|billing/.test(target)) return 'settings';
+  if (/form|create|new|submit|intake|onboard/.test(target)) return 'form';
+  if (/list|table|catalog|directory|records|queue|backlog/.test(target)) return 'list';
+  if (/dashboard|analytics|overview|reports|kpi|metrics/.test(target)) return 'dashboard';
+  return 'landing';
+};
+
+const getDesignProfile = (mode: DesignMode | undefined): DesignProfile =>
+  DESIGN_PROFILES[mode ?? 'default'] || DESIGN_PROFILES.default;
+
+const buildDesignModeGuidance = (spec: AppSpec): string => {
+  const profile = getDesignProfile(spec.ui?.designMode);
+  const recipeHints = spec.pages
+    .map((page) => {
+      const recipeType = inferPageRecipeType(page);
+      return `- ${page.name} (${page.route}) → ${recipeType}: ${profile.pageRecipes[recipeType]}`;
+    })
+    .join('\n');
+
+  return `
+Design mode: ${profile.mode}
+- Density: ${profile.density}
+- Spacing: ${profile.spacing}
+- Typography treatment: ${profile.typographyTreatment}
+- Card style: ${profile.cardStyle}
+- Table style: ${profile.tableStyle}
+- CTA hierarchy: ${profile.ctaHierarchy}
+- Copy tone: ${profile.copyTone}
+- Intent: ${profile.behaviorIntent}
+
+Page recipe map:
+${recipeHints || '- No pages defined; default to a balanced working home screen recipe.'}
+`;
+};
 
 export interface ImplementationPlan {
   appShell: string[];
@@ -127,7 +265,29 @@ export interface BuildPipelineResult {
     stageErrors?: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }>;
     stageRetries?: Record<'product-spec' | 'architect' | 'builder', number>;
     buildChecks?: BuildValidationEnvelope;
+    qualityLoop?: {
+      iterations: number;
+      maxIterations: number;
+      history: BuildQualityIteration[];
+      finalAverage: number;
+    };
   };
+}
+
+export interface BuildQualityScores {
+  uiQuality: number;
+  usability: number;
+  completeness: number;
+  visualHierarchy: number;
+  productionReadiness: number;
+}
+
+export interface BuildQualityIteration {
+  iteration: number;
+  average: number;
+  scores: BuildQualityScores;
+  issues: string[];
+  improvements: string[];
 }
 
 interface ArtifactContractParseResult {
@@ -174,6 +334,95 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'missing_text_input_surface',
   'missing_output_feedback_surface'
 ];
+
+const SCORE_PENALTIES: Record<BuildValidationIssue['code'], Partial<Record<keyof BuildQualityScores, number>>> = {
+  missing_index_html: { productionReadiness: 6, completeness: 6, usability: 4 },
+  missing_runtime_logic: { usability: 4, completeness: 2, productionReadiness: 3 },
+  dead_button: { usability: 2, completeness: 1, productionReadiness: 1.5 },
+  dead_form: { usability: 2, completeness: 1.5, productionReadiness: 1.5 },
+  unstyled_ui: { uiQuality: 3, visualHierarchy: 2.5, productionReadiness: 1.5 },
+  missing_app_shell: { uiQuality: 2, visualHierarchy: 2.5, usability: 1 },
+  missing_interaction_states: { uiQuality: 1.5, usability: 1.5, productionReadiness: 1 },
+  placeholder_content: { completeness: 2, productionReadiness: 1.5 },
+  unresolved_loading_state: { usability: 1.5, completeness: 1.5, productionReadiness: 2 },
+  missing_route_destination: { usability: 2, completeness: 1.5, productionReadiness: 1.5 },
+  unbound_navigation: { usability: 2.5, completeness: 1.5, productionReadiness: 1.5 },
+  missing_data_backing: { completeness: 2, productionReadiness: 1.5 },
+  missing_seed_data: { completeness: 1.5, productionReadiness: 1 },
+  missing_routes: { usability: 2, visualHierarchy: 1, completeness: 1 },
+  dead_cta: { visualHierarchy: 1.5, usability: 1.5, completeness: 1 },
+  broken_primary_workflow: { usability: 2.5, completeness: 2.5, productionReadiness: 2 },
+  missing_text_input_surface: { completeness: 1.5, usability: 1.5 },
+  missing_output_feedback_surface: { completeness: 1.5, usability: 1.5 },
+  artifact_contract_violation: { productionReadiness: 5, completeness: 4 },
+  low_content_density: { completeness: 2.5, uiQuality: 1.5, visualHierarchy: 1.5 },
+  leaked_builder_notes: { uiQuality: 1.5, productionReadiness: 2 },
+  shallow_fullstack: { completeness: 2.5, productionReadiness: 2.5 },
+  deploy_blocker: { productionReadiness: 7, completeness: 4 },
+  direct_storage_access: { productionReadiness: 4, usability: 1 },
+  unsafe_location_navigation: { productionReadiness: 4, usability: 1 },
+  unsafe_anchor_navigation: { productionReadiness: 3, usability: 1.5 },
+  unguarded_runtime_boot: { productionReadiness: 2.5, usability: 1 },
+  stage_validation_failed: { productionReadiness: 5, completeness: 4 }
+};
+
+const clampScore = (score: number) => Math.max(0, Math.min(10, Number(score.toFixed(1))));
+
+const mapIssuesToImprovements = (issues: BuildValidationIssue[]): string[] => {
+  const improvements = new Set<string>();
+  const codes = new Set(issues.map((issue) => issue.code));
+
+  if (codes.has('low_content_density') || codes.has('placeholder_content') || codes.has('missing_seed_data')) {
+    improvements.add('Fix empty or low-content pages with realistic modules and mock datasets.');
+  }
+  if (codes.has('unstyled_ui') || codes.has('missing_app_shell') || codes.has('missing_interaction_states')) {
+    improvements.add('Enforce spacing, layout rhythm, and component-state consistency across all pages.');
+  }
+  if (codes.has('dead_cta') || codes.has('missing_output_feedback_surface')) {
+    improvements.add('Strengthen CTA hierarchy and ensure each primary action has visible feedback states.');
+  }
+  if (codes.has('missing_routes') || codes.has('missing_route_destination') || codes.has('unbound_navigation')) {
+    improvements.add('Clarify navigation structure so each route resolves to a clear destination.');
+  }
+  if (codes.has('dead_button') || codes.has('dead_form') || codes.has('broken_primary_workflow')) {
+    improvements.add('Ensure all core flows are fully usable with success/error handling.');
+  }
+
+  if (improvements.size === 0) {
+    improvements.add('Increase visual hierarchy clarity and production polish without changing app scope.');
+  }
+
+  return [...improvements];
+};
+
+const buildQualityIteration = (iteration: number, issues: BuildValidationIssue[]): BuildQualityIteration => {
+  const scores: BuildQualityScores = {
+    uiQuality: 10,
+    usability: 10,
+    completeness: 10,
+    visualHierarchy: 10,
+    productionReadiness: 10
+  };
+
+  for (const issue of issues) {
+    const penalties = SCORE_PENALTIES[issue.code] || {};
+    const multiplier = issue.severity === 'error' ? 1.35 : 1;
+    for (const key of Object.keys(scores) as Array<keyof BuildQualityScores>) {
+      const penalty = penalties[key] ?? 0;
+      scores[key] = clampScore(scores[key] - penalty * multiplier);
+    }
+  }
+
+  const average = clampScore((scores.uiQuality + scores.usability + scores.completeness + scores.visualHierarchy + scores.productionReadiness) / 5);
+
+  return {
+    iteration,
+    average,
+    scores,
+    issues: issues.map((issue) => `[${issue.severity}] ${issue.code}: ${issue.message}`),
+    improvements: mapIssuesToImprovements(issues)
+  };
+};
 
 const PREMIUM_BASELINE_STYLES = `
 <style id="yacht-premium-baseline">
@@ -389,13 +638,19 @@ const BASELINE_QUALITY_DEFAULTS = [
 ];
 
 const DESIGN_SYSTEM_REQUIREMENTS = [
+  'Define and use explicit design tokens in CSS variables for spacing, typography, layout width, and radius.',
+  'Map token usage consistently (8px spacing rhythm, semantic type scale, shared container widths, consistent radii).',
   'Use a modern 2025 SaaS/editorial hybrid aesthetic (Linear/Vercel/Notion/Stripe quality bar).',
   'Use Tailwind CSS classes (CDN acceptable for single-file builds) and an intentional, restrained color system.',
   'Use Inter or Geist for primary typography with explicit hero/title/body/label hierarchy.',
-  'Use an app shell: top nav + content container, or sidebar + top bar for dashboard style apps.',
+  'Use an app shell: top nav + PageContainer + PageHeader, or sidebar + top bar for dashboard style apps.',
+  'Use section-based layout architecture. Group related modules into clear sections; avoid random card stacking.',
+  'Each page should render 3-4 meaningful sections max with clear purpose and hierarchy.',
   'Follow consistent radius, border, shadow, and spacing rhythm based on 8px increments with generous section padding.',
   'Define hover, focus-visible, active, disabled, and loading states for controls.',
   'Style forms, cards, tables, badges, tabs, and alerts as cohesive components with depth and clear hierarchy.',
+  'Use consistent vertical rhythm between sections (Tailwind: space-y-6 or equivalent tokenized spacing).',
+  'Select a page archetype per route (dashboard, list, landing, form, settings) and compose layout from that archetype.',
   'Avoid default-browser visuals and generic template aesthetics.'
 ];
 
@@ -404,10 +659,11 @@ const CONTENT_REALISM_REQUIREMENTS = [
   'First render must feel like a real product with structured, visible content above the fold.',
   'Use realistic seed data matching app type (names, owners, dates, statuses, priorities, tags, progress, metadata).',
   'Render real modules (metrics, tables, activity, cards, charts/progress, filters/search, quick actions), not blank containers.',
+  'Replace placeholder labels with meaningful product copy and realistic field names.',
   'Never render implementation notes, changelogs, markdown, or builder commentary inside the live UI.',
   'If backend data is unavailable, provide rich local seed data with loading/empty/populated/error states.',
   'For list-based products, render at least 8 meaningful default items on first load.',
-  'Ensure first viewport contains 3-5 distinct functional sections with strong hierarchy and minimal dead space.',
+  'Ensure first viewport contains 3-4 distinct functional sections with strong hierarchy and minimal dead space.',
   'Project-management defaults should include metrics, 6-8+ projects/tasks, assignees, deadlines, progress, activity, and quick actions.'
 ];
 
@@ -461,6 +717,9 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   primaryJobToBeDone: 'Complete the core workflow with clear stateful feedback',
   productSummary: prompt.slice(0, 280),
   appType: category,
+  ui: {
+    designMode: 'default',
+  },
   primaryUser: 'Primary end user described in the prompt',
   primaryUseCase: 'Complete core task quickly with clear feedback',
   targetUsers: ['End users described in the prompt'],
@@ -1460,6 +1719,9 @@ Category: ${category}
 Product spec JSON:
 ${JSON.stringify(spec, null, 2)}
 
+Design profile constraints:
+${buildDesignModeGuidance(spec)}
+
 Return strict JSON for ImplementationPlan schema.
 `;
 
@@ -1474,6 +1736,8 @@ Build a deployable interactive web app as code files.
 Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
 Implementation plan:\n${JSON.stringify(plan, null, 2)}
+
+Design profile constraints:\n${buildDesignModeGuidance(spec)}
 
 Treat the spec and plan above as a mandatory pre-coding blueprint.
 Do not invent scope that conflicts with the blueprint.
@@ -1532,9 +1796,13 @@ Spec:\n${JSON.stringify(spec, null, 2)}
 
 Plan:\n${JSON.stringify(plan, null, 2)}
 
+Design profile constraints:\n${buildDesignModeGuidance(spec)}
+
 Polish requirements:
 - Repair weak hierarchy, sparse layouts, dead controls, and inconsistent spacing.
 - Improve dense workspace composition and maintain coherent architecture.
+- Run a layout critique pass before final output: detect unstructured stacking, empty sections, token drift, and hierarchy issues, then auto-improve.
+- Enforce section grouping and consistent section spacing rhythm (space-y-6 or equivalent).
 - Preserve all real functionality.
 
 Return only [FILE: ...] sections.
@@ -1622,6 +1890,47 @@ Return only [FILE: ...] output.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
+const buildIterativeImprovementPrompt = (
+  output: string,
+  spec: AppSpec,
+  iteration: BuildQualityIteration,
+  maxIterations: number
+) => `
+You are running Yacht Labs iterative production-quality loop.
+This is iteration ${iteration.iteration} of max ${maxIterations}.
+
+Current output:
+${output}
+
+AppSpec source of truth:
+${JSON.stringify(spec, null, 2)}
+
+Structured critique:
+- scores (0-10): ${JSON.stringify(iteration.scores)}
+- average: ${iteration.average}
+- issues:
+${iteration.issues.map((issue) => `  - ${issue}`).join('\n')}
+- required improvements:
+${iteration.improvements.map((item) => `  - ${item}`).join('\n')}
+
+Improve according to these rules:
+- Fix empty or low-content pages.
+- Add realistic mock data.
+- Enforce spacing and layout consistency.
+- Improve CTA hierarchy.
+- Ensure navigation clarity.
+- Ensure all flows are usable.
+
+Hard constraints:
+- Do not introduce build errors.
+- Do not remove working features.
+- Maintain AppSpec consistency.
+- Preserve architecture and routes unless they are currently broken.
+
+Return only BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections.
+No markdown, no explanations, no changelog prose. If blocked, return BUILD_ARTIFACT_ERROR.
+`;
+
 const buildSchemaRetryPrompt = (stage: 'product-spec' | 'architect', raw: string, errors: string[]): string => `
 Your previous ${stage} output failed schema validation.
 
@@ -1641,6 +1950,7 @@ const mapSpecIntoLegacyShape = (base: AppSpec, candidate: ProductSpec): AppSpec 
   targetUser: candidate.targetUser,
   primaryJobToBeDone: candidate.primaryJobToBeDone,
   appType: (candidate.appType as AppCategory) || base.appType,
+  ui: candidate.ui,
   requiredFeatures: candidate.requiredFeatures,
   optionalFeatures: candidate.optionalFeatures,
   constraints: candidate.constraints,
@@ -1684,6 +1994,7 @@ const projectLegacySpecToSchema = (spec: AppSpec): ProductSpec => ({
   targetUser: spec.targetUser,
   primaryJobToBeDone: spec.primaryJobToBeDone,
   appType: spec.appType,
+  ui: spec.ui,
   coreUserFlows: spec.coreUserFlows,
   pages: spec.pages,
   requiredFeatures: spec.requiredFeatures,
@@ -1799,6 +2110,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
     const issues = validateGeneratedApp(files);
     const buildChecks = summarizeBuildQuality(files, plan, issues);
+    const qualityIteration = buildQualityIteration(1, issues);
     return {
       spec,
       plan,
@@ -1810,7 +2122,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
         attemptedRepair: false,
         stageErrors,
         stageRetries,
-        buildChecks
+        buildChecks,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -1885,6 +2203,14 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   if (stageErrors.length > 0) {
+    const failedIssues: BuildValidationIssue[] = [
+      {
+        code: 'stage_validation_failed',
+        severity: 'error',
+        message: 'Structured stage handoff validation failed. Builder was not executed.'
+      }
+    ];
+    const qualityIteration = buildQualityIteration(1, failedIssues);
     return {
       spec,
       plan,
@@ -1892,16 +2218,16 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       rawOutput: '',
       validation: {
         passed: false,
-        issues: [
-          {
-            code: 'stage_validation_failed',
-            severity: 'error',
-            message: 'Structured stage handoff validation failed. Builder was not executed.'
-          }
-        ],
+        issues: failedIssues,
         attemptedRepair: false,
         stageErrors,
-        stageRetries
+        stageRetries,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -1938,6 +2264,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       plan.templateFamily || 'Yacht Labs Workspace'
     );
     const issues = validateGeneratedApp(fallbackFiles, { requireFullStack: shouldRequireFullStack(prompt) });
+    const qualityIteration = buildQualityIteration(1, issues);
     return {
       spec,
       plan,
@@ -1946,7 +2273,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       validation: {
         passed: issues.every((i) => i.severity !== 'error'),
         issues,
-        attemptedRepair: true
+        attemptedRepair: true,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -1957,6 +2290,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
   let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
+  const qualityIterations: BuildQualityIteration[] = [];
 
   const hasExtractionOrDeployValidationFailure = (): boolean =>
     Boolean(strictParsed.error) || issues.some((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
@@ -2024,6 +2358,25 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     }
   }
 
+  const MAX_QUALITY_ITERATIONS = 3;
+  for (let iteration = 1; iteration <= MAX_QUALITY_ITERATIONS; iteration += 1) {
+    const critique = buildQualityIteration(iteration, issues);
+    qualityIterations.push(critique);
+    if (critique.average >= 8) break;
+    attemptedRepair = true;
+    stageRetries.builder += 1;
+    const improvedOutput = await chatWithLlm(
+      [{ role: 'user', content: buildIterativeImprovementPrompt(rawOutput || '', spec, critique, MAX_QUALITY_ITERATIONS) }],
+      'You are a production-quality improvement engine. Preserve behavior and return corrected artifacts only.'
+    );
+    if (!improvedOutput) break;
+    rawOutput = improvedOutput;
+    contractIssues = validateArtifactContract(rawOutput);
+    strictParsed = parseGeneratedArtifactsStrict(rawOutput);
+    files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+    issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+  }
+
   if (!files.length || issues.some((i) => i.severity === 'error')) {
     files = enforcePremiumBuildBaseline(
       buildGuaranteedWorkspaceTemplate(plan.templateFamily || 'Yacht Labs Workspace', prompt),
@@ -2031,6 +2384,9 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     );
     issues = validateGeneratedApp(files, { requireFullStack: false });
     attemptedRepair = true;
+    if (qualityIterations.length === 0) {
+      qualityIterations.push(buildQualityIteration(1, issues));
+    }
   }
 
   const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
@@ -2050,7 +2406,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       attemptedRepair,
       stageErrors,
       stageRetries,
-      buildChecks
+      buildChecks,
+      qualityLoop: {
+        iterations: qualityIterations.length,
+        maxIterations: 3,
+        history: qualityIterations,
+        finalAverage: qualityIterations.length ? qualityIterations[qualityIterations.length - 1].average : 0
+      }
     }
   };
 };
