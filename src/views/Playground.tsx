@@ -277,6 +277,8 @@ export default function Playground() {
   const [checkpoints, setCheckpoints] = useState<ProjectCheckpoint[]>([]);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSyncedSpecVersion = useRef<number | null>(null);
+  const canOpenPlayground = Boolean(spec);
 
   // Keep the editor synced to the canonical spec state.
   useEffect(() => {
@@ -490,7 +492,12 @@ export default function Playground() {
   // ---------------------------------------------------------------------------
   const switchTemplate = useCallback((idx: number) => {
     setActiveTemplate(idx);
-    dispatch({ type: 'SET', schema: clone(TEMPLATES[idx].schema) });
+    /**
+     * Bug guard:
+     * Template fallback is forbidden after project initialization.
+     * Replacing editor state with Acme templates caused project-scoped spec loss.
+     * We keep the picker stateful for future explicit migrations, but no-op here.
+     */
     setSelectedId(null);
     setShowTemplateMenu(false);
   }, []);
