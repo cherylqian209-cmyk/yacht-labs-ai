@@ -17,11 +17,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { auth } from '../firebase';
 import { createCheckoutSession } from '../lib/stripe';
+import { createBillingPortalSession } from '../lib/settingsApi';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { ActionButton, PageHeader, SectionCard } from '../components/primitives/app-page';
 import {
-  CreditCard,
   CheckCircle2,
   Zap,
   Globe,
@@ -151,17 +152,8 @@ export default function Billing({ profile }: { profile: any }) {
     if (!auth.currentUser) return;
     setIsOpeningPortal(true);
     try {
-      const res = await fetch('/api/billing/portal-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
-        },
-        body: JSON.stringify({ returnUrl: window.location.href }),
-      });
-      if (!res.ok) throw new Error('Failed to open billing portal');
-      const { url } = await res.json();
-      window.location.href = url;
+      const result = await createBillingPortalSession();
+      window.location.href = result.url;
     } catch (err: any) {
       toast.error('Could not open billing portal', { description: err.message });
     } finally {
@@ -170,22 +162,14 @@ export default function Billing({ profile }: { profile: any }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] p-6">
+    <div className="h-full bg-[#050505] p-6">
       <div className="max-w-3xl mx-auto space-y-8">
 
         {/* Header */}
-        <header className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-[#001020] border border-[#0074D9]/20 rounded-lg flex items-center justify-center">
-            <CreditCard size={15} className="text-[#0074D9]" />
-          </div>
-          <div>
-            <h1 className="font-mono text-sm uppercase tracking-widest text-white">Billing</h1>
-            <p className="text-[10px] text-[#444] font-mono">Plan, usage, and feature access</p>
-          </div>
-        </header>
+        <PageHeader title="Billing" description="Plan, usage, and feature access." />
 
         {/* Current plan */}
-        <section className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">
+        <SectionCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] mb-1">Current Plan</p>
@@ -200,14 +184,13 @@ export default function Billing({ profile }: { profile: any }) {
               <p className="text-[#555] text-xs mt-0.5">{currentPlanDef.description}</p>
             </div>
             {currentPlan === 'pro' ? (
-              <button
+              <ActionButton
                 onClick={handleManageBilling}
                 disabled={isOpeningPortal}
-                className="flex items-center gap-2 px-4 py-2 border border-[#222] rounded-lg font-mono uppercase text-xs tracking-widest text-[#666] hover:text-white hover:border-[#333] transition-colors disabled:opacity-40"
               >
                 {isOpeningPortal ? <Loader2 size={11} className="animate-spin" /> : <ExternalLink size={11} />}
                 Manage
-              </button>
+              </ActionButton>
             ) : (
               <button
                 onClick={handleUpgrade}
@@ -260,7 +243,7 @@ export default function Billing({ profile }: { profile: any }) {
               </>
             )}
           </div>
-        </section>
+        </SectionCard>
 
         {/* Feature access */}
         <section className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-5">

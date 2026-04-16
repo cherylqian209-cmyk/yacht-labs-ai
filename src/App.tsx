@@ -26,6 +26,10 @@ import LandingPage from './views/LandingPage';
 import Onboarding from './views/Onboarding';
 import Home from './views/Home';
 import Builder from './views/Builder';
+import Plan from './views/Plan';
+import Playground from './views/Playground';
+import Build from './views/Build';
+import Deploy from './views/Deploy';
 import Billing from './views/Billing';
 import Settings from './views/Settings';
 import Success from './views/Success';
@@ -61,7 +65,11 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
 
   const base = `/studio/${projectId}`;
   const navItems = [
-    { name: 'Builder', path: base, icon: Sparkles, exact: true },
+    { name: 'Home', path: base, icon: Sparkles, exact: true },
+    { name: 'Plan', path: `${base}/plan`, icon: Sparkles },
+    { name: 'Playground', path: `${base}/playground`, icon: Sparkles },
+    { name: 'Build', path: `${base}/build`, icon: Sparkles },
+    { name: 'Deploy', path: `${base}/deploy`, icon: Sparkles },
     { name: 'Billing', path: `${base}/billing`, icon: CreditCard },
     { name: 'Settings', path: `${base}/settings`, icon: SettingsIcon },
   ];
@@ -69,7 +77,7 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
   return (
     <div
       id="sidebar-nav"
-      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col flex-shrink-0 transition-all duration-200 ${
+      className={`bg-[#050505] border-r border-[#222222] flex flex-col flex-shrink-0 transition-all duration-200 ${
         collapsed ? 'w-[60px]' : 'w-56'
       }`}
     >
@@ -107,7 +115,7 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
       </div>
 
       {/* Nav items */}
-      <nav className="flex-1 px-3 space-y-0.5 mt-2 overflow-y-auto">
+      <nav className="flex-1 px-3 space-y-0.5 mt-2">
         {navItems.map(item => {
           const isActive = item.exact
             ? location.pathname === item.path
@@ -175,16 +183,18 @@ function ProjectLayout({ user, profile }: { user: any; profile: any }) {
 
   return (
     <AppStateProvider projectId={projectId}>
-      <div className="flex bg-[#050505] min-h-screen">
+      {/* Keep only one page scroller: sidebar stays stable while main content scrolls. */}
+      <div className="flex h-screen overflow-hidden bg-[#050505]">
         <ProjectSidebar user={user} projectId={projectId} />
-        <main className="flex-1 overflow-auto relative bg-[#050505]">
+        {/* Old nested wrappers caused sidebar desync/clipping on long pages. */}
+        <main className="flex-1 min-h-0 overflow-y-auto relative bg-[#050505]">
           <Routes>
             <Route index element={<Builder />} />
-            <Route path="plan" element={<Navigate to={base} replace />} />
-            <Route path="playground" element={<Navigate to={base} replace />} />
-            <Route path="build" element={<Navigate to={base} replace />} />
-            <Route path="build/run/:buildId" element={<Navigate to={base} replace />} />
-            <Route path="deploy" element={<Navigate to={base} replace />} />
+            <Route path="plan" element={<Plan profile={profile} />} />
+            <Route path="playground" element={<Playground />} />
+            <Route path="build" element={<Build profile={profile} />} />
+            <Route path="build/run/:buildId" element={<Build profile={profile} />} />
+            <Route path="deploy" element={<Deploy profile={profile} />} />
             <Route path="billing" element={<Billing profile={profile} />} />
             <Route path="settings" element={<Settings profile={profile} />} />
             <Route path="success" element={<Success />} />

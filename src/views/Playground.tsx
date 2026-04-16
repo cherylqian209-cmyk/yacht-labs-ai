@@ -564,7 +564,7 @@ export default function Playground() {
 
   if (!canOpenPlayground) {
     return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6">
+      <div className="h-full bg-[#050505] flex items-center justify-center p-6">
         <div className="max-w-lg w-full bg-[#0a0a0a] border border-[#1a1a1a] rounded-xl p-6 text-center">
           <div className="flex items-center justify-center gap-2 text-amber-400 mb-3">
             <AlertTriangle size={14} />
@@ -585,7 +585,7 @@ export default function Playground() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-[#050505] overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 bg-[#050505] overflow-hidden">
       {/* ------------------------------------------------------------------ */}
       {/* Top bar */}
       {/* ------------------------------------------------------------------ */}
