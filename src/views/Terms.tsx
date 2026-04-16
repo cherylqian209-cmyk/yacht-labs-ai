@@ -1,16 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { Logo } from '../components/Logo';
 
 export default function Terms() {
   return (
     <div className="min-h-screen bg-black text-white font-sans selection:bg-zinc-100 selection:text-black p-8 md:p-24">
       <nav className="mb-16">
         <Link to="/" className="font-mono text-2xl tracking-tighter uppercase flex items-center gap-4">
-          <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-            ))}
+          <div className="flex h-6 w-6 items-center justify-center bg-white">
+            <Logo size={24} />
           </div>
           Yacht Labs
         </Link>

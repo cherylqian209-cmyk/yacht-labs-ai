@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
 import PropertiesPanel from '../components/playground/PropertiesPanel';
+import { Logo } from '../components/Logo';
 
 // Deep clone via JSON
 function clone<T>(x: T): T {
@@ -641,10 +642,8 @@ export default function Playground() {
       <div className="h-12 shrink-0 bg-[#080808] border-b border-[#1a1a1a] flex items-center gap-2 px-4">
         {/* Logo */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="grid grid-cols-3 gap-0.5 w-4 h-4">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`rounded-[1px] ${i % 2 === 0 ? 'bg-white' : 'bg-[#333]'}`} />
-            ))}
+          <div className="flex h-4 w-4 items-center justify-center bg-white">
+            <Logo size={16} />
           </div>
           <span className="font-mono text-xs uppercase tracking-widest text-white font-semibold hidden sm:block">
             Playground

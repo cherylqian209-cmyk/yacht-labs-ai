@@ -6,6 +6,7 @@ import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Waves, Repeat, LogIn, 
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
+import { Logo } from '../components/Logo';
 import { fetchPublicGalleryPage, createGalleryPreviewSrcDoc, formatGalleryDate, type PublicGalleryItem } from '../lib/publicGallery';
 
 export default function LandingPage() {
@@ -158,10 +159,8 @@ export default function LandingPage() {
       <Toaster position="top-right" theme="dark" />
       <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center mix-blend-difference">
         <div className="flex items-center gap-4">
-          <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-            ))}
+          <div className="flex h-6 w-6 items-center justify-center bg-white">
+            <Logo size={24} />
           </div>
           <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
         </div>

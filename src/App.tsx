@@ -43,6 +43,7 @@ import BlogPost from './views/BlogPost';
 import { Documentation } from './views/Documentation';
 
 import FeedbackButton from './components/FeedbackButton';
+import { Logo } from './components/Logo';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
 import {
@@ -85,10 +86,8 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
       <div className="p-4 flex items-center justify-between border-b border-[#222222] min-h-[56px]">
         {!collapsed && (
           <Link to="/app" className="flex items-center gap-2 min-w-0">
-            <div className="grid grid-cols-3 gap-0.5 w-4 h-4 flex-shrink-0">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#444]'}`} />
-              ))}
+            <div className="flex h-4 w-4 items-center justify-center bg-white flex-shrink-0">
+              <Logo size={16} />
             </div>
             <span className="font-mono text-sm tracking-tighter uppercase text-white truncate">
               Yacht Labs
@@ -275,8 +274,10 @@ export default function App() {
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-          className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
-        />
+          className="flex h-10 w-10 items-center justify-center bg-white"
+        >
+          <Logo size={32} />
+        </motion.div>
       </div>
     );
   }

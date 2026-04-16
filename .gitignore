@@ -8,3 +8,8 @@ coverage/
 .env*
 !.env.example
 tsconfig.tsbuildinfo
+public/favicon.ico
+public/favicon.png
+public/favicon-16x16.png
+public/favicon-32x32.png
+public/apple-touch-icon.png

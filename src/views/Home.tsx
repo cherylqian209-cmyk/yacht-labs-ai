@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Folder, Loader2, AlertCircle, ChevronRight, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { Logo } from '../components/Logo';
 import type { ProjectStatus } from '../lib/appSpec';
 import { getDefaultPipelineProjectState } from '../lib/projectState';
 
@@ -121,10 +122,8 @@ export default function Home({
         <header className="flex items-end justify-between mb-10">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <div className="grid grid-cols-3 gap-0.5 w-4 h-4">
-                {[...Array(9)].map((_, i) => (
-                  <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#444]'}`} />
-                ))}
+              <div className="flex h-4 w-4 items-center justify-center bg-white">
+                <Logo size={16} />
               </div>
               <span className="font-mono text-xs uppercase tracking-widest text-[#666]">Yacht Labs</span>
             </div>
