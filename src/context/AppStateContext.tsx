@@ -62,6 +62,16 @@ import {
   type SpecPersistenceDiagnostics,
 } from '../lib/specPersistence';
 
+type InitialSpecInsertPayload = AppSpec & {
+  project_id: string;
+  owner_id: string | null;
+  user_id: string | null;
+  workspace_id: string | null;
+  spec_json: AppSpec;
+  created_at: string;
+  updated_at: string;
+};
+
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
   project: ProjectModel;
@@ -486,10 +496,11 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       const logPersistStage = (stage: string, detail: string, extra?: Record<string, unknown>) => {
         console.info('[builder.spec.persistence]', { projectId, stage, detail, ...(extra ?? {}) });
       };
+      const authUid = auth.currentUser?.uid ?? null;
 
       const baseDiagnostics = {
         projectId,
-        userId: auth.currentUser?.uid ?? null,
+        userId: authUid,
         workspaceId: null as string | null,
       };
 
@@ -505,17 +516,65 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
         const ownerId = projectData.ownerId ?? null;
         const workspaceId = projectData.workspaceId ?? null;
         const userId = auth.currentUser?.uid ?? ownerId;
+        const canWriteProjectAsWorkspaceMember = async (): Promise<boolean> => {
+          if (!workspaceId || !userId) return false;
+          const membershipRef = doc(db, `users/${userId}/ownership/${workspaceId}`);
+          const membershipSnap = await getDoc(membershipRef);
+          return membershipSnap.exists();
+        };
 
         const validated = validateInitialSpecPayload(normalized, {
           projectId,
           ownerId,
           workspaceId,
         });
+        const specInsertPayload: InitialSpecInsertPayload = {
+          ...validated,
+          project_id: projectId,
+          owner_id: ownerId,
+          user_id: userId,
+          workspace_id: workspaceId,
+          spec_json: validated,
+          created_at: validated.createdAt,
+          updated_at: validated.updatedAt,
+        };
         logPersistStage('validate_spec_payload', 'Validated initial AppSpec payload.', {
           payloadKeys: payloadShapeKeys(validated),
         });
+        logPersistStage('prepare_insert_payload', 'Prepared insert payload for projects/{projectId}/specs/current.', {
+          tableName: 'projects/{projectId}/specs',
+          authUid,
+          payloadKeys: payloadShapeKeys(specInsertPayload),
+        });
 
         logPersistStage('serialize_payload', 'Verified initial AppSpec payload JSON serialization.');
+
+        if (workspaceId && userId && ownerId && userId !== ownerId) {
+          const isWorkspaceMember = await canWriteProjectAsWorkspaceMember();
+          logPersistStage('verify_workspace_membership', 'Checked workspace member access for initial spec insert.', {
+            workspaceId,
+            userId,
+            isWorkspaceMember,
+          });
+          if (!isWorkspaceMember) {
+            throw new SpecPersistenceError({
+              code: 'DB_RLS_DENIED',
+              message: 'User is not a member of the project workspace required for spec creation.',
+              stage: 'verify_workspace_membership',
+              diagnostics: {
+                projectId,
+                userId,
+                workspaceId,
+                targetWriteDestination: SPEC_DOC_PATH(projectId),
+                payloadKeys: payloadShapeKeys(specInsertPayload),
+                dbErrorCode: 'workspace-membership-missing',
+                dbErrorMessage: 'Workspace membership check failed before DB insert.',
+                failingConstraint: 'workspace_membership_required',
+              },
+              hint: `Grant user ${userId} membership in workspace ${workspaceId}.`,
+            });
+          }
+        }
 
         const writeWithDiagnostics = async (
           stage: string,
@@ -544,6 +603,14 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
               failingConstraint: maybe?.details ?? null,
             };
             logPersistStage(stage, 'DB write failed.', diagnostics as unknown as Record<string, unknown>);
+            logPersistStage('rls_failure_diagnostics', 'Captured potential RLS failure diagnostics.', {
+              tableName: targetWriteDestination.includes('/specs/') ? 'projects/{projectId}/specs' : targetWriteDestination,
+              authUid,
+              payloadKeys: diagnostics.payloadKeys,
+              dbErrorCode: diagnostics.dbErrorCode,
+              dbErrorMessage: diagnostics.dbErrorMessage,
+              failingConstraint: diagnostics.failingConstraint,
+            });
             throw new SpecPersistenceError({
               code: mapDatabaseWriteError(error, operation),
               message: diagnostics.dbErrorMessage,
@@ -569,8 +636,8 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           'write_spec_record',
           SPEC_DOC_PATH(projectId),
           'insert',
-          validated as unknown as Record<string, unknown>,
-          () => setDoc(doc(db, SPEC_DOC_PATH(projectId)), validated, { merge: false }),
+          specInsertPayload as unknown as Record<string, unknown>,
+          () => setDoc(doc(db, SPEC_DOC_PATH(projectId)), specInsertPayload, { merge: false }),
         );
 
         await writeWithDiagnostics(
