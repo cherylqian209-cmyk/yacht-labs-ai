@@ -309,13 +309,11 @@ export default function Builder() {
 
       let persistedSpec: AppSpec;
       try {
-        if (activeSpec === null) {
-          if (payload.mode !== 'create') throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
+        if (payload.mode === 'create') {
           const persisted = await persistSpec({ mode: 'create', specDocument: payload.specDocument });
           persistedSpec = persisted.spec;
           logLifecycle('persist_spec', 'success', persisted.diagnostics);
         } else {
-          if (payload.mode !== 'patch') throw new Error('Builder mode mismatch: expected patch mode for existing spec.');
           if (!payload.patches) throw new Error('Patch mode response missing patches.');
           const persisted = await persistSpec({ mode: 'patch', patches: payload.patches });
           persistedSpec = persisted.spec;
