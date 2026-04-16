@@ -16,10 +16,13 @@ import {
   db,
   collection,
   addDoc,
+  setDoc,
+  updateDoc,
   serverTimestamp,
   query,
   onSnapshot,
   getDocs,
+  getDoc,
   orderBy,
   writeBatch,
   doc,
@@ -99,10 +102,21 @@ Use only supported patch ops. If no changes are needed, return {"patches": []}.`
 // ---------------------------------------------------------------------------
 interface PlanMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'system';
   content: string;
   patches?: SpecPatch[];
+  status?: 'pending' | 'streaming' | 'completed' | 'failed';
+  error?: string | null;
   timestamp: any;
+}
+
+interface PlanSession {
+  id: string;
+  projectId: string;
+  status: 'active' | 'archived';
+  createdAt?: any;
+  updatedAt?: any;
+  lastMessageAt?: any;
 }
 
 const isPermissionDenied = (err: unknown) =>
@@ -124,6 +138,9 @@ export default function Plan({ profile }: { profile: any }) {
   const { project, spec, patchSpecBatch, saving, versions, restoreVersion, undoLastChange } = useAppState();
 
   const [messages, setMessages] = useState<PlanMessage[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [isHydratingMessages, setIsHydratingMessages] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [realtimeUnavailable, setRealtimeUnavailable] = useState(false);
@@ -131,20 +148,67 @@ export default function Plan({ profile }: { profile: any }) {
   const [lastAppliedPatchSummary, setLastAppliedPatchSummary] = useState<string>('none');
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const messagesPath = useMemo(
-    () => (projectId ? `projects/${projectId}/planMessages` : null),
+  const sessionDocPath = useMemo(
+    () => (projectId ? `projects/${projectId}/planSessions/active` : null),
     [projectId],
   );
+
+  const messagesPath = useMemo(
+    () => (projectId && activeSessionId ? `projects/${projectId}/planSessions/${activeSessionId}/messages` : null),
+    [projectId, activeSessionId],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const ensureActiveSession = async () => {
+      if (!projectId || !sessionDocPath) return;
+      setIsHydratingMessages(true);
+      setSessionError(null);
+      try {
+        const sessionRef = doc(db, sessionDocPath);
+        const existingSession = await getDoc(sessionRef);
+        if (!existingSession.exists()) {
+          const newSession: Omit<PlanSession, 'id'> = {
+            projectId,
+            status: 'active',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            lastMessageAt: serverTimestamp(),
+          };
+          await setDoc(sessionRef, newSession);
+        }
+        if (!cancelled) setActiveSessionId('active');
+      } catch (err: any) {
+        console.error('Failed to ensure active plan session:', err);
+        if (!cancelled) {
+          setSessionError(err?.message ?? 'Unable to initialize Plan session.');
+          setRealtimeUnavailable(true);
+          setIsHydratingMessages(false);
+        }
+      }
+    };
+    void ensureActiveSession();
+    return () => {
+      cancelled = true;
+      setActiveSessionId(null);
+    };
+  }, [projectId, sessionDocPath]);
 
   // Subscribe to plan messages
   useEffect(() => {
     if (!messagesPath) return;
+    setIsHydratingMessages(true);
     const q = query(collection(db, messagesPath), orderBy('timestamp', 'asc'));
     const unsub = onSnapshot(
       q,
-      snap => setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as PlanMessage))),
+      snap => {
+        setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as PlanMessage)));
+        setIsHydratingMessages(false);
+      },
       err => {
         if (isPermissionDenied(err)) setRealtimeUnavailable(true);
+        setSessionError((err as any)?.message ?? 'Unable to load Plan messages.');
+        setIsHydratingMessages(false);
       },
     );
     return () => unsub();
@@ -173,22 +237,50 @@ export default function Plan({ profile }: { profile: any }) {
   }, [spec]);
 
   const handleSend = async (userMessage: string) => {
-    if (!userMessage.trim() || !projectId || isThinking) return;
+    if (!userMessage.trim() || !projectId || isThinking || !messagesPath || !activeSessionId) return;
     setIsThinking(true);
     setInput('');
+    setSessionError(null);
 
-    // Persist user message
+    let assistantMessageRef: any = null;
+    let assistantMessageFallbackId: string | null = null;
     const userMsg: Omit<PlanMessage, 'id'> = {
-      role: 'user', content: userMessage, timestamp: serverTimestamp(),
+      role: 'user',
+      content: userMessage,
+      status: 'completed',
+      timestamp: serverTimestamp(),
     };
-    if (!realtimeUnavailable && messagesPath) {
-      try { await addDoc(collection(db, messagesPath), userMsg); }
-      catch (err) { if (isPermissionDenied(err)) setRealtimeUnavailable(true); }
-    } else {
-      setMessages(prev => [...prev, { ...userMsg, id: `local-${Date.now()}` }]);
+    try {
+      await addDoc(collection(db, messagesPath), userMsg);
+      await updateDoc(doc(db, sessionDocPath!), {
+        updatedAt: serverTimestamp(),
+        lastMessageAt: serverTimestamp(),
+      });
+    } catch (err) {
+      if (isPermissionDenied(err)) setRealtimeUnavailable(true);
+      const failedUserId = `local-user-failed-${Date.now()}`;
+      setMessages(prev => [...prev, { ...userMsg, id: failedUserId, status: 'failed', error: (err as any)?.message ?? 'Failed to persist user message.' }]);
+      setSessionError((err as any)?.message ?? 'Failed to persist user message.');
+      setIsThinking(false);
+      return;
     }
 
     try {
+      const streamingMessage: Omit<PlanMessage, 'id'> = {
+        role: 'assistant',
+        content: '',
+        patches: [],
+        status: 'streaming',
+        timestamp: serverTimestamp(),
+      };
+      try {
+        assistantMessageRef = await addDoc(collection(db, messagesPath), streamingMessage);
+      } catch (err) {
+        const fallbackId = `local-assistant-pending-${Date.now()}`;
+        assistantMessageFallbackId = fallbackId;
+        setMessages(prev => [...prev, { ...streamingMessage, id: fallbackId }]);
+      }
+
       const contextMessages = [
         ...messages.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: m.content })),
         { role: 'user' as const, content: `Current AppSpec:\n${JSON.stringify(spec, null, 2)}\n\nUser request:\n${userMessage}` },
@@ -211,6 +303,7 @@ export default function Plan({ profile }: { profile: any }) {
       if (parsedPatches.length > 0 && spec) {
         try {
           await patchSpecBatch(parsedPatches, 'plan');
+          setLastAppliedPatchSummary(`v${spec.version + 1}: ${parsedPatches.length} patch${parsedPatches.length > 1 ? 'es' : ''}`);
           persistedSpec = true;
           trackEvent('plan_spec_patched', { projectId, patchCount: parsedPatches.length });
         } catch (err: any) {
@@ -221,7 +314,6 @@ export default function Plan({ profile }: { profile: any }) {
 
       setSuggestedActions([]);
 
-      // Persist assistant message
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
         content: persistedSpec
@@ -230,20 +322,43 @@ export default function Plan({ profile }: { profile: any }) {
           : 'No spec changes were returned.')
           : 'I generated patches but could not persist them. Please retry.',
         patches: parsed.patches ?? [],
+        status: 'completed',
         timestamp: serverTimestamp(),
       };
-      if (!realtimeUnavailable && messagesPath) {
-        try { await addDoc(collection(db, messagesPath), assistantMsg); }
-        catch (err) {
-          if (isPermissionDenied(err)) setRealtimeUnavailable(true);
-          setMessages(prev => [...prev, { ...assistantMsg, id: `local-${Date.now()}` }]);
-        }
+      if (assistantMessageRef) {
+        await updateDoc(assistantMessageRef, {
+          ...assistantMsg,
+          updatedAt: serverTimestamp(),
+          completedAt: serverTimestamp(),
+        } as any);
+      } else if (assistantMessageFallbackId) {
+        const fallbackId = assistantMessageFallbackId;
+        setMessages(prev => prev.map((m) => (m.id === fallbackId ? { ...m, ...assistantMsg, id: fallbackId } : m)));
       } else {
-        setMessages(prev => [...prev, { ...assistantMsg, id: `local-${Date.now()}` }]);
+        await addDoc(collection(db, messagesPath), assistantMsg);
       }
+      await updateDoc(doc(db, sessionDocPath!), {
+        updatedAt: serverTimestamp(),
+        lastMessageAt: serverTimestamp(),
+      });
     } catch (err: any) {
       console.error('Plan turn failed:', err);
       const msg = err?.message ?? 'Please try again.';
+      if (assistantMessageRef) {
+        await updateDoc(assistantMessageRef, {
+          role: 'assistant',
+          content: 'Plan failed to respond. Please retry.',
+          status: 'failed',
+          error: msg,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (assistantMessageFallbackId) {
+        setMessages(prev => prev.map((m) => (
+          m.id === assistantMessageFallbackId
+            ? { ...m, content: 'Plan failed to respond. Please retry.', status: 'failed', error: msg }
+            : m
+        )));
+      }
       toast.error('Plan failed to respond', {
         description: msg.includes('MISSING_API_KEY')
           ? 'No API key configured. Check your server environment.'
@@ -256,7 +371,7 @@ export default function Plan({ profile }: { profile: any }) {
 
   const handleClearChat = async () => {
     if (!projectId || !window.confirm('Clear this Plan conversation?')) return;
-    if (!messagesPath) return;
+    if (!messagesPath || !sessionDocPath) return;
     const toastId = toast.loading('Clearing…');
     try {
       const q = query(collection(db, messagesPath));
@@ -264,6 +379,10 @@ export default function Plan({ profile }: { profile: any }) {
       const batch = writeBatch(db);
       snap.docs.forEach(d => batch.delete(d.ref));
       await batch.commit();
+      await updateDoc(doc(db, sessionDocPath), {
+        updatedAt: serverTimestamp(),
+        lastMessageAt: serverTimestamp(),
+      });
       setSuggestedActions([]);
       toast.success('Conversation cleared', { id: toastId });
     } catch (err: any) {
@@ -317,7 +436,7 @@ export default function Plan({ profile }: { profile: any }) {
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-6">
 
             {/* Empty state */}
-            {messages.length === 0 && !isThinking && (
+            {messages.length === 0 && !isThinking && !isHydratingMessages && (
               <div className="max-w-xl space-y-5 pt-4">
                 <h2 className="text-xl font-mono uppercase tracking-tight text-white">
                   What are you building?
@@ -342,7 +461,7 @@ export default function Plan({ profile }: { profile: any }) {
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] space-y-1`}>
                   <span className="text-[9px] font-mono uppercase tracking-widest text-[#333] px-1">
-                    {msg.role === 'user' ? 'You' : 'Plan'}
+                    {msg.role === 'user' ? 'You' : msg.role === 'assistant' ? 'Plan' : 'System'}
                   </span>
                   <div className={`px-4 py-3 rounded-xl ${
                     msg.role === 'user'
@@ -363,14 +482,32 @@ export default function Plan({ profile }: { profile: any }) {
                       ✓ {msg.patches.length} spec update{msg.patches.length !== 1 ? 's' : ''} applied
                     </p>
                   )}
+                  {msg.status === 'failed' && (
+                    <p className="text-[9px] font-mono text-rose-500 px-1">
+                      ⚠ Failed: {msg.error ?? 'Unknown failure'}
+                    </p>
+                  )}
                 </div>
               </motion.div>
             ))}
+
+            {isHydratingMessages && (
+              <div className="flex items-center gap-2 text-[#444]">
+                <Loader2 size={14} className="animate-spin" />
+                <span className="text-[10px] font-mono uppercase tracking-widest">Loading persisted thread…</span>
+              </div>
+            )}
 
             {isThinking && (
               <div className="flex items-center gap-2 text-[#444]">
                 <Loader2 size={14} className="animate-spin" />
                 <span className="text-[10px] font-mono uppercase tracking-widest">Thinking…</span>
+              </div>
+            )}
+
+            {sessionError && (
+              <div className="text-[10px] font-mono text-rose-500 uppercase tracking-widest">
+                Persistence error: {sessionError}
               </div>
             )}
           </div>

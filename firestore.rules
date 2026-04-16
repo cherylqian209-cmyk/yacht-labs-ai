@@ -163,6 +163,14 @@ service cloud.firestore {
         allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
 
+      match /planSessions/{sessionId} {
+        allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
+
+        match /messages/{messageId} {
+          allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
+        }
+      }
+
       match /specs/{specId} {
         allow read: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
         allow create: if (isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin()) &&
