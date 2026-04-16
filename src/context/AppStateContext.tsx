@@ -23,7 +23,7 @@ import {
   query,
   orderBy,
   limit,
-  serverTimestamp,
+  writeBatch,
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
@@ -32,16 +32,13 @@ import {
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
-  VERSIONS_COLLECTION,
-  VERSION_DOC_PATH,
+  SPEC_VERSION_DOC_PATH,
   deriveProjectStatus,
   normalizeSpec,
   validateSpec,
   computeReadiness,
   type ProjectStatus,
-  type ProjectVersion,
-  type ProjectVersionSource,
-  type ProjectVersionDiffSummary,
+  type ProjectSpecVersion,
 } from '../lib/appSpec';
 import type { SpecPatch } from '../lib/specPatch';
 import { applyPatch } from '../lib/specPatch';
@@ -141,6 +138,30 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const persistSpecVersion = useCallback(
+    async (nextSpec: AppSpec, createdBy: ProjectSpecVersion['createdBy']) => {
+      if (!projectId) return;
+      const versionId = `v${nextSpec.version}`;
+      const versionRef = doc(db, SPEC_VERSION_DOC_PATH(projectId, versionId));
+      const existing = await getDoc(versionRef);
+      if (existing.exists()) return;
+
+      const versionRecord: ProjectSpecVersion = {
+        id: versionId,
+        projectId,
+        versionNumber: nextSpec.version,
+        spec: nextSpec,
+        createdAt: nextSpec.updatedAt,
+        createdBy,
+      };
+      await setDoc(versionRef, versionRecord, { merge: false });
+    },
+    [projectId],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Subscribe to spec
+  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!projectId) {
       setSpec(null);
@@ -171,6 +192,9 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
             // Write failed (permissions). Set locally so UI is not stuck.
             setSpec(seed);
           });
+          persistSpecVersion(seed, 'system').catch((err) =>
+            console.error('[AppStateContext] seed version snapshot failed:', err),
+          );
         }
         setLoading(false);
       },
@@ -182,7 +206,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     );
 
     return () => unsub();
-  }, [projectId]);
+  }, [projectId, projectName, persistSpecVersion]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -375,17 +399,17 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
       setSaving(true);
       try {
         const next = applyPatch(spec, patch, source);
-        const created = await createVersion(
-          next,
-          {
-            userRequest: `Single patch (${patch.op})`,
-            planSummary: `Applied ${patch.op} from ${source}`,
-            patchType: 'patch',
-          },
-          spec,
-        );
-        if (!created) return;
-        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
+        const batch = writeBatch(db);
+        batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
+        batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
+          id: `v${next.version}`,
+          projectId,
+          versionNumber: next.version,
+          spec: next,
+          createdAt: next.updatedAt,
+          createdBy: source,
+        } as ProjectSpecVersion);
+        await batch.commit();
       } finally {
         setSaving(false);
       }
@@ -417,17 +441,17 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
           (s, p) => applyPatch(s, p, source),
           spec,
         );
-        const created = await createVersion(
-          next,
-          {
-            userRequest: patches.map((patch) => patch.op).join(', '),
-            planSummary: `${patches.length} patch${patches.length === 1 ? '' : 'es'} applied from ${source}`,
-            patchType: 'patch',
-          },
-          spec,
-        );
-        if (!created) return;
-        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
+        const batch = writeBatch(db);
+        batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
+        batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
+          id: `v${next.version}`,
+          projectId,
+          versionNumber: next.version,
+          spec: next,
+          createdAt: next.updatedAt,
+          createdBy: source,
+        } as ProjectSpecVersion);
+        await batch.commit();
       } finally {
         setSaving(false);
       }

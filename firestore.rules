@@ -137,6 +137,26 @@ service cloud.firestore {
       match /missions/{missionId} {
         allow read, write: if isAuthenticated() && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin();
       }
+
+      match /specs/{specId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
+
+      match /specVersions/{versionId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
+
+      match /checkpoints/{checkpointId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
+
+      match /builds/{buildId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
+
+      match /deployments/{deploymentId} {
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
+      }
     }
     
     match /deployments/{depId} {
