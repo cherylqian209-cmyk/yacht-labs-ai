@@ -309,6 +309,7 @@ export interface DeploymentTargetSpec {
 // J. Readiness — computed from the spec, used as a build gate
 // ---------------------------------------------------------------------------
 export interface ReadinessSpec {
+  score: number;
   hasPages: boolean;
   hasNavigation: boolean;
   hasPrimaryFlow: boolean;
@@ -336,7 +337,8 @@ export interface AppSpec {
     promptId?: string;
   };
 
-  metadata: AppMetadata;
+  /** Canonical spec sections (strict AppSpec foundation). */
+  meta: AppMetadata;
   product: ProductDefinition;
   structure: AppStructure;
   design: DesignSystemSpec;
@@ -344,6 +346,14 @@ export interface AppSpec {
   data: DataSpec;
   behavior: BehaviorSpec;
   integrations: IntegrationSpec[];
+  auth: AuthSpec | null;
+
+  /** Legacy aliases retained for compatibility with older modules. */
+  metadata?: AppMetadata;
+  structure?: AppStructure;
+  design?: DesignSystemSpec;
+  data?: DataSpec;
+  behavior?: BehaviorSpec;
   build: BuildTargetSpec;
   deployment: DeploymentTargetSpec;
   readiness: ReadinessSpec;
@@ -420,6 +430,7 @@ export interface DeploymentRecord {
 // ---------------------------------------------------------------------------
 export function blankReadiness(): ReadinessSpec {
   return {
+    score: 1,
     hasPages: false,
     hasNavigation: false,
     hasPrimaryFlow: false,
@@ -440,7 +451,7 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
     createdAt: now,
     updatedAt: now,
     source: { createdBy: 'plan', lastModifiedBy: 'plan' },
-    metadata: { name, slug, summary: '', category: 'saas_dashboard', tags: [] },
+    meta: { name, slug, summary: '', category: 'saas_dashboard', tags: [] },
     product: {
       targetUsers: [],
       coreJobs: [],
@@ -457,8 +468,11 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
         requiresRealtime: false,
       },
     },
-    structure: { routes: [], pages: [], navigation: { primary: [] } },
-    design: {
+    navigation: { primary: [] },
+    pages: [],
+    dataModels: [],
+    workflows: [],
+    ui: {
       theme: 'light',
       brand: {
         primaryColor: '#4F46E5',
@@ -476,6 +490,7 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
     data: { models: [], auth: null, storage: null, seedData: [] },
     behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
     integrations: [],
+    auth: null,
     build: {
       outputType: 'nextjs',
       framework: 'nextjs',
@@ -490,23 +505,172 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
       productionEnabled: false,
     },
     readiness: blankReadiness(),
+    metadata: { name, slug, summary: '', category: 'saas_dashboard', tags: [] },
+    structure: { routes: [], pages: [], navigation: { primary: [] } },
+    design: {
+      theme: 'light',
+      brand: {
+        primaryColor: '#4F46E5',
+        accentColor: '#7C3AED',
+        neutralColor: '#6B7280',
+        fontFamily: 'Inter',
+        borderRadius: 'md',
+        density: 'balanced',
+      },
+      tokens: { colors: {}, fontSizes: {}, spacing: {} },
+    },
+    data: { models: [], auth: null, storage: null, seedData: [] },
+    behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
   };
 }
 
+function withLegacyAliases(spec: AppSpec): AppSpec {
+  return {
+    ...spec,
+    metadata: spec.meta,
+    structure: {
+      routes: spec.pages.map((page) => ({
+        id: `route_${page.id}`,
+        path: `/${page.slug || page.id}`,
+        name: page.name,
+        pageId: page.id,
+        isPublic: !(spec.auth && spec.product.constraints.requiresAuthentication),
+        requiresAuth: Boolean(spec.auth && spec.product.constraints.requiresAuthentication),
+      })),
+      pages: spec.pages,
+      navigation: spec.navigation,
+    },
+    design: spec.ui,
+    data: { models: spec.dataModels, auth: spec.auth, storage: null, seedData: [] },
+    behavior: { userFlows: spec.workflows, actions: [], validations: [], uiStates: [] },
+  };
+}
+
+export interface AppSpecPatch {
+  meta?: Partial<AppMetadata>;
+  product?: Partial<ProductDefinition>;
+  navigation?: Partial<AppNavigation>;
+  pages?: AppPage[];
+  dataModels?: DataModel[];
+  workflows?: UserFlow[];
+  ui?: Partial<DesignSystemSpec>;
+  integrations?: IntegrationSpec[];
+  auth?: AuthSpec | null;
+}
+
+export function mergeSpec(existingSpec: AppSpec, patch: AppSpecPatch): AppSpec {
+  const next: AppSpec = {
+    ...existingSpec,
+    meta: patch.meta ? { ...existingSpec.meta, ...patch.meta } : existingSpec.meta,
+    product: patch.product ? { ...existingSpec.product, ...patch.product } : existingSpec.product,
+    navigation: patch.navigation
+      ? {
+          ...existingSpec.navigation,
+          ...patch.navigation,
+          primary: patch.navigation.primary ?? existingSpec.navigation.primary,
+          secondary: patch.navigation.secondary ?? existingSpec.navigation.secondary,
+          footerLinks: patch.navigation.footerLinks ?? existingSpec.navigation.footerLinks,
+        }
+      : existingSpec.navigation,
+    pages: patch.pages ?? existingSpec.pages,
+    dataModels: patch.dataModels ?? existingSpec.dataModels,
+    workflows: patch.workflows ?? existingSpec.workflows,
+    ui: patch.ui
+      ? {
+          ...existingSpec.ui,
+          ...patch.ui,
+          brand: patch.ui.brand
+            ? { ...existingSpec.ui.brand, ...patch.ui.brand }
+            : existingSpec.ui.brand,
+          tokens: patch.ui.tokens
+            ? {
+                colors: { ...existingSpec.ui.tokens.colors, ...patch.ui.tokens.colors },
+                fontSizes: { ...existingSpec.ui.tokens.fontSizes, ...patch.ui.tokens.fontSizes },
+                spacing: { ...existingSpec.ui.tokens.spacing, ...patch.ui.tokens.spacing },
+              }
+            : existingSpec.ui.tokens,
+        }
+      : existingSpec.ui,
+    integrations: patch.integrations ?? existingSpec.integrations,
+    auth: patch.auth === undefined ? existingSpec.auth : patch.auth,
+    updatedAt: new Date().toISOString(),
+    version: existingSpec.version + 1,
+  };
+
+  const withAliases = withLegacyAliases(next);
+  withAliases.readiness = computeReadiness(withAliases);
+  return withAliases;
+}
+
+export function normalizeAppSpec(raw: AppSpec): AppSpec {
+  const fallback = blankAppSpec(raw.projectId ?? '', raw.metadata?.name ?? raw.meta?.name ?? 'Untitled');
+  const meta = raw.meta ?? raw.metadata ?? { name: 'Untitled', slug: 'untitled', summary: '', category: 'other', tags: [] };
+  const pages = raw.pages ?? raw.structure?.pages ?? [];
+  const navigation = raw.navigation ?? raw.structure?.navigation ?? { primary: [] };
+  const dataModels = raw.dataModels ?? raw.data?.models ?? [];
+  const workflows = raw.workflows ?? raw.behavior?.userFlows ?? [];
+  const ui = raw.ui ?? raw.design ?? {
+    theme: 'light',
+    brand: {
+      primaryColor: '#4F46E5',
+      accentColor: '#7C3AED',
+      neutralColor: '#6B7280',
+      fontFamily: 'Inter',
+      borderRadius: 'md',
+      density: 'balanced',
+    },
+    tokens: { colors: {}, fontSizes: {}, spacing: {} },
+  };
+  const auth = raw.auth ?? raw.data?.auth ?? null;
+
+  const normalized: AppSpec = {
+    ...raw,
+    meta,
+    product: raw.product ?? fallback.product,
+    navigation,
+    pages,
+    dataModels,
+    workflows,
+    ui,
+    integrations: raw.integrations ?? [],
+    auth,
+    build: raw.build ?? fallback.build,
+    deployment: raw.deployment ?? fallback.deployment,
+  };
+
+  return withLegacyAliases({
+    ...normalized,
+    readiness: computeReadiness(normalized),
+  });
+}
+
 /** Derive readiness from current spec state. */
-export function computeReadiness(spec: AppSpec): ReadinessSpec {
+export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
+  if (!spec) {
+    return {
+      score: 0,
+      hasPages: false,
+      hasNavigation: false,
+      hasPrimaryFlow: false,
+      hasCoreContent: false,
+      hasRequiredDataModel: false,
+      hasAuthConfigured: false,
+      hasIntegrationConfig: false,
+      blockers: ['No AppSpec yet.'],
+    };
+  }
   const blockers: string[] = [];
 
-  const hasPages = spec.structure.pages.length > 0;
-  const hasNavigation = spec.structure.navigation.primary.length > 0;
+  const hasPages = spec.pages.length > 0;
+  const hasNavigation = spec.navigation.primary.length > 0;
   const hasPrimaryFlow = Boolean(spec.product.primaryWorkflow?.trim());
-  const hasCoreContent = spec.structure.pages.some(p => p.sections.length > 0);
+  const hasCoreContent = spec.pages.some(p => p.sections.length > 0);
   const hasRequiredDataModel =
     !spec.product.constraints.requiresDatabase ||
-    spec.data.models.length > 0;
+    spec.dataModels.length > 0;
   const hasAuthConfigured =
     !spec.product.constraints.requiresAuthentication ||
-    spec.data.auth !== null;
+    spec.auth !== null;
   const hasIntegrationConfig =
     spec.integrations.length === 0 ||
     spec.integrations.every(i => !i.enabled || Object.keys(i.config).length > 0);
@@ -518,7 +682,19 @@ export function computeReadiness(spec: AppSpec): ReadinessSpec {
   if (!hasRequiredDataModel) blockers.push('App requires a database but no data models are defined.');
   if (!hasAuthConfigured) blockers.push('App requires authentication but auth config is missing.');
 
+  const scoreRaw = [
+    hasPages,
+    hasNavigation,
+    hasPrimaryFlow,
+    hasCoreContent,
+    hasRequiredDataModel,
+    hasAuthConfigured,
+    hasIntegrationConfig,
+  ].filter(Boolean).length;
+  const score = Math.max(1, Math.round((scoreRaw / 7) * 100));
+
   return {
+    score,
     hasPages,
     hasNavigation,
     hasPrimaryFlow,
@@ -546,9 +722,9 @@ export function deriveProjectStatus(
   const isReady = r.hasPages && r.hasPrimaryFlow && r.blockers.length === 0;
   if (isReady) return 'ready_to_build';
   const hasAnyContent =
-    spec.structure.pages.length > 0 ||
+    spec.pages.length > 0 ||
     spec.product.primaryWorkflow ||
-    spec.metadata.summary;
+    spec.meta.summary;
   if (hasAnyContent) return 'editing';
   return 'planned';
 }
