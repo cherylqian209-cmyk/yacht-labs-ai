@@ -92,6 +92,15 @@ service cloud.firestore {
              data.ownerId == existing.ownerId;
     }
 
+    function isValidSpecCreate(projectId, data) {
+      return data.keys().hasAll(['projectId', 'ownerId', 'createdAt', 'updatedAt', 'version', 'spec_json']) &&
+             data.projectId == projectId &&
+             data.ownerId is string &&
+             data.ownerId == request.auth.uid &&
+             data.version is int &&
+             data.version > 0;
+    }
+
     function isValidDocument(data) {
       return data.keys().hasAll(['title', 'content', 'projectId', 'ownerId']) &&
              isValidString(data.title, 1, 100) &&
@@ -155,7 +164,9 @@ service cloud.firestore {
       }
 
       match /specs/{specId} {
-        allow read, write: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
+        allow read: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
+        allow create: if (isProjectOwner(projectId) || isAdmin()) && isValidSpecCreate(projectId, request.resource.data);
+        allow update, delete: if isProjectOwner(projectId) || isAdmin();
       }
 
       match /specVersions/{versionId} {

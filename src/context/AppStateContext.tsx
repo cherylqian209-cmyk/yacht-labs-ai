@@ -63,6 +63,7 @@ import {
 } from '../lib/specPersistence';
 
 type InitialSpecInsertPayload = AppSpec & {
+  ownerId: string | null;
   project_id: string;
   owner_id: string | null;
   user_id: string | null;
@@ -555,6 +556,7 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
         });
         const specInsertPayload: InitialSpecInsertPayload = {
           ...validated,
+          ownerId,
           project_id: projectId,
           owner_id: ownerId,
           user_id: userId,
