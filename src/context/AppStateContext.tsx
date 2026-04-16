@@ -27,6 +27,8 @@ import {
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
+  blankAppSpec,
+  normalizeAppSpec,
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
@@ -138,7 +140,21 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     const unsub = onSnapshot(
       specRef,
       (snap) => {
-        setSpec(snap.exists() ? (snap.data() as AppSpec) : null);
+        if (snap.exists()) {
+          setSpec(normalizeAppSpec(snap.data() as AppSpec));
+        } else {
+          // First time seeing this project — seed a blank spec
+          const uid = auth.currentUser?.uid ?? '';
+          const seed = normalizeAppSpec({
+            id: `spec_${projectId}`,
+            ...blankAppSpec(projectId, projectName ?? 'Untitled'),
+            ownerId: uid,
+          } as AppSpec);
+          setDoc(specRef, seed).catch(() => {
+            // Write failed (permissions). Set locally so UI is not stuck.
+            setSpec(seed);
+          });
+        }
         setLoading(false);
       },
       (err) => {

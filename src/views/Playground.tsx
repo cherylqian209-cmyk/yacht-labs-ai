@@ -185,13 +185,13 @@ function OnboardingHint({ show }: { show: boolean }) {
 // Derive UISchema from AppSpec structure pages (for seeding on open)
 // ---------------------------------------------------------------------------
 function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
-  if (!spec?.structure?.pages?.length) return fallback;
+  if (!spec?.pages?.length) return fallback;
   return {
-    name: spec.metadata?.name ?? fallback.name,
+    name: spec.meta?.name ?? fallback.name,
     activePageIndex: 0,
-    theme: spec.design?.theme === 'dark' ? 'dark' : 'light',
+    theme: spec.ui?.theme === 'dark' ? 'dark' : 'light',
     palette: 'indigo',
-    pages: spec.structure.pages.map((p: any) => ({
+    pages: spec.pages.map((p: any) => ({
       id: p.id ?? gid(),
       name: p.name ?? 'Page',
       components: (p.sections ?? []).flatMap((s: any) =>
@@ -209,16 +209,28 @@ function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
 // Convert UISchema back to spec patches for autosave
 // ---------------------------------------------------------------------------
 function uiSchemaToSpecPatches(schema: UISchema): any[] {
-  return [
-    {
-      op: 'set_design',
-      payload: { theme: schema.theme },
-    },
-    // Sync page names if they've changed
-    ...schema.pages.map((p, i) => ({
-      op: 'update_page',
-      payload: { pageId: p.id, changes: { name: p.name } },
+  const pages = schema.pages.map((page) => ({
+    id: page.id,
+    name: page.name,
+    slug: page.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || page.id,
+    purpose: `${page.name} page`,
+    sections: page.components.map((component) => ({
+      id: `section_${component.id}`,
+      type: 'custom',
+      name: component.type,
+      components: [{ id: component.id, type: component.type, name: component.type, props: component.props ?? {} }],
+      props: {},
     })),
+  }));
+
+  const navigationPrimary = pages.map((page) => ({
+    label: page.name,
+    href: `/${page.slug}`,
+  }));
+
+  return [
+    { ui: { theme: schema.theme } },
+    { pages, navigation: { primary: navigationPrimary } },
   ];
 }
 
@@ -254,10 +266,13 @@ export default function Playground() {
 
   // Keep the editor synced to the canonical spec state.
   useEffect(() => {
-    if (!spec) {
-      setSpecSeeded(false);
-      lastSyncedSpecVersion.current = null;
-      return;
+    if (!specSeeded && spec) {
+      const seeded = specPagesToUISchema(spec, clone(SAAS_SCHEMA));
+      // Only replace if the spec has real pages (avoid overwriting user's work with blank)
+      if (spec.pages?.length > 0) {
+        dispatch({ type: 'SET', schema: seeded });
+      }
+      setSpecSeeded(true);
     }
 
     if (lastSyncedSpecVersion.current === spec.version) return;
