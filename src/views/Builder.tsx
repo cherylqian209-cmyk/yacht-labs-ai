@@ -3,10 +3,9 @@ import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAppState } from '../context/AppStateContext';
 import type { AppSpec, BuildLogEntry, BuildStep, DeploymentRecord } from '../lib/appSpec';
-import { blankAppSpec, computeReadiness, normalizeSpec } from '../lib/appSpec';
+import { computeReadiness, normalizeSpec } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
-import { applyPatches } from '../lib/specPatch';
 import {
   BUILDER_READINESS_THRESHOLD,
   type BuilderAgentErrorResponse,
@@ -35,7 +34,7 @@ function formatAssistantSummary(response: BuilderAgentSuccessResponse): string {
 
 export default function Builder() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { spec, latestBuild, latestDeployment, patchSpecBatch, saveBuild, saveDeployment, saving } = useAppState();
+  const { spec, latestBuild, latestDeployment, createInitialSpec, patchSpecBatch, saveBuild, saveDeployment, saving } = useAppState();
 
   const [input, setInput] = useState('');
   const [chat, setChat] = useState<BuilderChatMessage[]>([]);
@@ -58,7 +57,7 @@ export default function Builder() {
   const canRunBuild = readiness.score >= BUILDER_READINESS_THRESHOLD;
   const buildStatus = latestBuild?.status ?? (isBuilding ? 'building' : 'idle');
   const activeSpec = spec;
-  const specStatusLabel = activeSpec ? (saving ? 'Saving spec…' : 'Spec loaded') : 'No spec yet';
+  const specStatusLabel = activeSpec ? (saving ? 'Saving spec…' : 'Spec loaded') : 'Ready to create spec';
   const lastChangeSummary = chat.length > 0
     ? new Date(chat[chat.length - 1].createdAt).toLocaleString()
     : 'No agent turns yet';
@@ -211,7 +210,20 @@ export default function Builder() {
     try {
       const payload = await requestSpec(prompt, spec);
 
-      await patchSpecBatch(payload.patches, 'plan');
+      if (spec === null) {
+        if (payload.mode !== 'create') {
+          throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
+        }
+        await createInitialSpec(payload.specDocument, 'plan');
+      } else {
+        if (payload.mode !== 'patch') {
+          throw new Error('Builder mode mismatch: expected patch mode for existing spec.');
+        }
+        if (!payload.patches) {
+          throw new Error('Patch mode response missing patches.');
+        }
+        await patchSpecBatch(payload.patches, 'plan');
+      }
 
       pushChat({
         id: `assistant_${Date.now()}`,
@@ -222,11 +234,7 @@ export default function Builder() {
 
       setInput('');
 
-      const fallbackSpec = normalizeSpec({
-        id: `spec_${projectId}`,
-        ...blankAppSpec(projectId, 'Untitled app'),
-      } as AppSpec);
-      const nextSpec = normalizeSpec(applyPatches(spec ?? fallbackSpec, payload.patches, 'plan'));
+      const nextSpec = normalizeSpec(payload.specDocument);
 
       if (payload.spec.readiness.score >= BUILDER_READINESS_THRESHOLD) {
         await runBuild(nextSpec, prompt);
@@ -241,13 +249,7 @@ export default function Builder() {
       const message = error instanceof Error ? error.message : 'Builder turn failed.';
       setInlineError(message);
       setPreviewState(spec ? 'preview_ready' : 'empty');
-      pushChat({
-        id: `assistant_error_${Date.now()}`,
-        role: 'assistant',
-        content: `Error: ${message}`,
-        createdAt: new Date().toISOString(),
-        error: true,
-      });
+      setInput('');
       console.error('[Builder] handleSubmit failed:', error);
     } finally {
       setIsSubmitting(false);
@@ -317,7 +319,10 @@ export default function Builder() {
         >
           <textarea
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => {
+              setInput(event.target.value);
+              if (inlineError) setInlineError(null);
+            }}
             onKeyDown={onComposerKeyDown}
             placeholder="Describe the app to build..."
             className="w-full h-24 bg-[#0d0d0d] border border-[#222] rounded-lg p-3 text-sm text-white"
