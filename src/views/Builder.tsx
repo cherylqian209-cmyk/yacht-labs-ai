@@ -5,6 +5,11 @@ import { useAppState } from '../context/AppStateContext';
 import type { AppSpec, BuildLogEntry, BuildStep, DeploymentRecord } from '../lib/appSpec';
 import { computeReadiness, normalizeSpec } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
+import {
+  mapPermissionFailureToUserMessage,
+  mapCreateSpecPersistenceError,
+  type BuilderPermissionErrorCode,
+} from '../lib/builderErrors';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import {
   BUILDER_READINESS_THRESHOLD,
@@ -27,6 +32,17 @@ const previewLabels: Record<BuilderPreviewState, string> = {
   build_in_progress: 'Build in progress',
   build_failed: 'Build failed',
 };
+
+
+type BuilderRequestFailure = Error & { code?: string; failedStage?: string; hint?: string };
+
+function toBuilderRequestFailure(payload: BuilderAgentErrorResponse): BuilderRequestFailure {
+  const error = new Error(payload.error.message) as BuilderRequestFailure;
+  error.code = payload.error.code;
+  error.failedStage = payload.error.failedStage;
+  error.hint = payload.error.hint;
+  return error;
+}
 
 function formatAssistantSummary(response: BuilderAgentSuccessResponse): string {
   return `${response.message.content} (${response.spec.readiness.blockers.length} blockers)`;
@@ -94,8 +110,14 @@ export default function Builder() {
 
     const payload = (await response.json()) as BuilderAgentSuccessResponse | BuilderAgentErrorResponse;
     if (!response.ok || !payload.ok) {
-      const message = payload.ok ? 'Spec request failed.' : payload.error.message;
-      throw new Error(message);
+      if (!payload.ok) {
+        throw toBuilderRequestFailure(payload);
+      }
+      throw new Error('Spec request failed.');
+    }
+
+    if (payload.diagnostics) {
+      console.info('[Builder] createSpec diagnostics', payload.diagnostics);
     }
 
     return payload;
@@ -214,7 +236,16 @@ export default function Builder() {
         if (payload.mode !== 'create') {
           throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
         }
-        await createInitialSpec(payload.specDocument, 'plan');
+        try {
+          await createInitialSpec(payload.specDocument, 'plan');
+        } catch (persistError) {
+          const mapped = mapCreateSpecPersistenceError(persistError);
+          const withCode = new Error(mapped.message) as BuilderRequestFailure;
+          withCode.code = mapped.code;
+          withCode.failedStage = mapped.failedStage;
+          withCode.hint = mapped.hint;
+          throw withCode;
+        }
       } else {
         if (payload.mode !== 'patch') {
           throw new Error('Builder mode mismatch: expected patch mode for existing spec.');
@@ -246,8 +277,18 @@ export default function Builder() {
         description: `Spec v${payload.spec.version} • readiness ${payload.spec.readiness.score}%`,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Builder turn failed.';
+      const maybe = error as BuilderRequestFailure;
+      const message = maybe?.code
+        ? mapPermissionFailureToUserMessage(maybe.code as BuilderPermissionErrorCode)
+        : (error instanceof Error ? error.message : 'Builder turn failed.');
       setInlineError(message);
+      if (maybe?.code) {
+        console.error('[Builder] permission failure', {
+          code: maybe.code,
+          failedStage: maybe.failedStage,
+          hint: maybe.hint,
+        });
+      }
       setPreviewState(spec ? 'preview_ready' : 'empty');
       setInput('');
       console.error('[Builder] handleSubmit failed:', error);

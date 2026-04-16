@@ -38,15 +38,37 @@ export interface BuilderAgentSuccessResponse {
   patches: SpecPatch[] | null;
   specDocument: AppSpec;
   spec: BuilderSpecContract;
+  diagnostics?: BuilderAgentDiagnostics;
+}
+
+export interface BuilderAgentDiagnostics {
+  userId: string | null;
+  workspaceId: string | null;
+  projectId: string;
+  projectOwnerId: string | null;
+  accessCheck: 'granted' | 'denied' | 'unknown';
+  failedPermissionCheck: string | null;
 }
 
 export interface BuilderAgentErrorResponse {
   ok: false;
   error: {
-    code: 'INVALID_REQUEST' | 'SPEC_GENERATION_FAILED';
+    code:
+      | 'INVALID_REQUEST'
+      | 'SPEC_GENERATION_FAILED'
+      | 'NOT_AUTHENTICATED'
+      | 'PROJECT_NOT_FOUND'
+      | 'PROJECT_ACCESS_DENIED'
+      | 'WORKSPACE_ACCESS_DENIED'
+      | 'MISSING_SERVER_API_KEY'
+      | 'DB_WRITE_DENIED'
+      | 'FEATURE_NOT_ENABLED'
+      | 'UNKNOWN_PERMISSION_ERROR';
     message: string;
     hint?: string;
+    failedStage?: string;
   };
+  diagnostics?: BuilderAgentDiagnostics;
 }
 
 export type BuilderAgentResponse = BuilderAgentSuccessResponse | BuilderAgentErrorResponse;
@@ -59,7 +81,13 @@ export interface BuilderAgentRequest {
 
 export interface BuilderStageLog {
   stage:
+    | 'load_session'
+    | 'load_user'
     | 'load_project'
+    | 'verify_project_access'
+    | 'verify_workspace_access'
+    | 'verify_builder_entitlement'
+    | 'verify_server_keys'
     | 'detect_mode=create'
     | 'detect_mode=patch'
     | 'create_spec'
@@ -67,6 +95,7 @@ export interface BuilderStageLog {
     | 'persist_spec'
     | 'compute_readiness'
     | 'update_preview'
+    | 'create_version'
     | 'success'
     | 'failure';
   status: 'ok' | 'error';
