@@ -9,6 +9,7 @@ Output contract:
 Must define clearly:
 - app purpose and primary job-to-be-done
 - target user
+- ui.designMode (one of: default, stripe, linear, notion)
 - concrete core user flows
 - required pages/screens
 - required and optional features

@@ -1,15 +1,7 @@
 /**
- * specPatch.ts — patch-based mutation system for AppSpec.
+ * specPatch.ts — strict patch-based mutation system for AppSpec.
  *
- * Every change to an AppSpec goes through a typed patch operation.
- * This ensures:
- *  - auditability (we know which module made which change)
- *  - safe partial updates (no full rewrites for small edits)
- *  - a clear contract between Plan/Playground and the spec
- *
- * Usage:
- *   const patch: SpecPatch = { op: 'set_metadata', payload: { name: 'My App' } };
- *   const nextSpec = applyPatch(currentSpec, patch, 'playground');
+ * Plan and Playground only emit structured AppSpecPatch objects.
  */
 
 import type {
@@ -30,7 +22,6 @@ import type {
   DeploymentTargetSpec,
   AppConstraints,
 } from './appSpec';
-import { computeReadiness } from './appSpec';
 
 type PatchSource = AppSpec['source']['lastModifiedBy'];
 
@@ -64,6 +55,7 @@ export type SpecPatch =
   | { op: 'remove_component'; payload: { pageId: string; sectionId: string; componentId: string } }
   | { op: 'set_navigation'; payload: Partial<AppNavigation> }
   | { op: 'set_design'; payload: Partial<DesignSystemSpec> }
+  | { op: 'set_ui'; payload: Partial<UISpec> }
   | { op: 'add_model'; payload: DataModel }
   | { op: 'update_model'; payload: { modelId: string; changes: Partial<DataModel> } }
   | { op: 'remove_model'; payload: { modelId: string } }
@@ -430,8 +422,6 @@ export function applyPatch(
       break;
   }
 
-  // Always recompute readiness after any patch
-  next.readiness = computeReadiness(next);
   return next;
 }
 
@@ -636,10 +626,9 @@ export function applyPatches(
   patches: SpecPatch[],
   source: AppSpec['source']['lastModifiedBy'],
 ): AppSpec {
-  return patches.reduce((s, p) => applyPatch(s, p, source), spec);
+  return patches.reduce((current, patch) => applyPatch(current, patch, source), spec);
 }
 
-/** Describe a patch in human-readable form (for event logs). */
 export function describePatch(patch: SpecPatch): string {
   switch (patch.op) {
     case 'set_metadata': return `Updated metadata: ${Object.keys(patch.payload).join(', ')}`;
@@ -656,6 +645,7 @@ export function describePatch(patch: SpecPatch): string {
     case 'remove_component': return `Removed component`;
     case 'set_navigation': return `Updated navigation`;
     case 'set_design': return `Updated design tokens`;
+    case 'set_ui': return `Updated UI mode`;
     case 'add_model': return `Added data model: ${patch.payload.name}`;
     case 'update_model': return `Updated data model`;
     case 'remove_model': return `Removed data model`;
