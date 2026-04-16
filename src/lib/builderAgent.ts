@@ -61,7 +61,14 @@ export interface BuilderAgentErrorResponse {
       | 'PROJECT_ACCESS_DENIED'
       | 'WORKSPACE_ACCESS_DENIED'
       | 'MISSING_SERVER_API_KEY'
-      | 'DB_WRITE_DENIED'
+      | 'DB_SCHEMA_VALIDATION_FAILED'
+      | 'DB_INSERT_DENIED'
+      | 'DB_UPDATE_DENIED'
+      | 'DB_RLS_DENIED'
+      | 'DB_MISSING_REQUIRED_FIELD'
+      | 'DB_INVALID_PAYLOAD'
+      | 'DB_TRANSACTION_FAILED'
+      | 'DB_UNKNOWN_WRITE_ERROR'
       | 'FEATURE_NOT_ENABLED'
       | 'UNKNOWN_PERMISSION_ERROR';
     message: string;
