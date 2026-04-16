@@ -15,11 +15,9 @@ import React, {
 } from 'react';
 import {
   db,
-  auth,
   doc,
   onSnapshot,
   setDoc,
-  getDoc,
   updateDoc,
   serverTimestamp,
   collection,
@@ -30,7 +28,6 @@ import {
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
-  blankAppSpec,
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
@@ -87,6 +84,10 @@ export interface AppStateContextValue {
     patches: SpecPatch[],
     source: AppSpec['source']['lastModifiedBy'],
   ) => Promise<void>;
+  createInitialSpec: (
+    nextSpec: AppSpec,
+    source: AppSpec['source']['lastModifiedBy'],
+  ) => Promise<void>;
   updateProjectSpecFromPlanTurn: (
     planTurnInput: { patches: SpecPatch[] },
   ) => Promise<{ updatedSpec: AppSpec | null; appliedPatchCount: number }>;
@@ -135,6 +136,7 @@ const AppStateContext = createContext<AppStateContextValue>({
   saving: false,
   patchSpec: async () => {},
   patchSpecBatch: async () => {},
+  createInitialSpec: async () => {},
   updateProjectSpecFromPlanTurn: async () => ({ updatedSpec: null, appliedPatchCount: 0 }),
   saveBuild: async () => {},
   saveDeployment: async () => {},
@@ -149,7 +151,7 @@ interface AppStateProviderProps {
   children: React.ReactNode;
 }
 
-export function AppStateProvider({ projectId, projectName, children }: AppStateProviderProps) {
+export function AppStateProvider({ projectId, projectName: _projectName, children }: AppStateProviderProps) {
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
@@ -157,27 +159,6 @@ export function AppStateProvider({ projectId, projectName, children }: AppStateP
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const persistSpecVersion = useCallback(
-    async (nextSpec: AppSpec, createdBy: ProjectSpecVersion['createdBy']) => {
-      if (!projectId) return;
-      const versionId = `v${nextSpec.version}`;
-      const versionRef = doc(db, SPEC_VERSION_DOC_PATH(projectId, versionId));
-      const existing = await getDoc(versionRef);
-      if (existing.exists()) return;
-
-      const versionRecord: ProjectSpecVersion = {
-        id: versionId,
-        projectId,
-        versionNumber: nextSpec.version,
-        spec: nextSpec,
-        createdAt: nextSpec.updatedAt,
-        createdBy,
-      };
-      await setDoc(versionRef, versionRecord, { merge: false });
-    },
-    [projectId],
-  );
 
   // ---------------------------------------------------------------------------
   // Subscribe to spec
@@ -200,20 +181,8 @@ export function AppStateProvider({ projectId, projectName, children }: AppStateP
         if (snap.exists()) {
           setSpec(normalizeSpec(snap.data() as AppSpec));
         } else {
-          // First time seeing this project — seed a blank spec
-          const uid = auth.currentUser?.uid ?? '';
-          const seed = normalizeSpec({
-            id: `spec_${projectId}`,
-            ...blankAppSpec(projectId, projectName ?? 'Untitled'),
-            ownerId: uid,
-          } as AppSpec);
-          setDoc(specRef, seed).catch(() => {
-            // Write failed (permissions). Set locally so UI is not stuck.
-            setSpec(seed);
-          });
-          persistSpecVersion(seed, 'system').catch((err) =>
-            console.error('[AppStateContext] seed version snapshot failed:', err),
-          );
+          // Project has no spec yet — initial user prompt should create v1 spec.
+          setSpec(null);
         }
         setLoading(false);
       },
@@ -225,7 +194,7 @@ export function AppStateProvider({ projectId, projectName, children }: AppStateP
     );
 
     return () => unsub();
-  }, [projectId, projectName, persistSpecVersion]);
+  }, [projectId]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -483,6 +452,46 @@ export function AppStateProvider({ projectId, projectName, children }: AppStateP
     [spec, projectId, createVersion],
   );
 
+  const createInitialSpec = useCallback(
+    async (
+      nextSpecInput: AppSpec,
+      source: AppSpec['source']['lastModifiedBy'],
+    ) => {
+      if (!projectId) throw new Error('Missing project id for initial spec creation.');
+      if (spec) throw new Error('Initial spec already exists; use patch mode for follow-up prompts.');
+
+      const normalized = normalizeSpec({
+        ...nextSpecInput,
+        id: nextSpecInput.id || `spec_${projectId}`,
+        projectId,
+        version: 1,
+        source: {
+          createdBy: source,
+          lastModifiedBy: source,
+        },
+      } as AppSpec);
+
+      const nextProject = createProjectModel(normalized, latestBuild, latestDeployment);
+      assertProjectInvariants(nextProject);
+
+      setSaving(true);
+      try {
+        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), normalized, { merge: false });
+        await setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${normalized.version}`)), {
+          id: `v${normalized.version}`,
+          projectId,
+          versionNumber: normalized.version,
+          spec: normalized,
+          createdAt: normalized.updatedAt,
+          createdBy: source,
+        } as ProjectSpecVersion);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [projectId, spec, latestBuild, latestDeployment],
+  );
+
   const saveBuild = useCallback(
     async (build: BuildRecord) => {
       if (!projectId) return;
@@ -618,6 +627,7 @@ export function AppStateProvider({ projectId, projectName, children }: AppStateP
         saving,
         patchSpec,
         patchSpecBatch,
+        createInitialSpec,
         updateProjectSpecFromPlanTurn,
         saveBuild,
         saveDeployment,

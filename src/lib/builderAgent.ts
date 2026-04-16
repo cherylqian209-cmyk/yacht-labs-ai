@@ -33,8 +33,10 @@ export interface BuilderSpecContract {
 
 export interface BuilderAgentSuccessResponse {
   ok: true;
+  mode: 'create' | 'patch';
   message: Pick<BuilderChatMessage, 'role' | 'content'>;
-  patches: SpecPatch[];
+  patches: SpecPatch[] | null;
+  specDocument: AppSpec;
   spec: BuilderSpecContract;
 }
 
@@ -53,6 +55,22 @@ export interface BuilderAgentRequest {
   prompt: string;
   projectId: string;
   currentSpec: AppSpec | null;
+}
+
+export interface BuilderStageLog {
+  stage:
+    | 'load_project'
+    | 'detect_mode=create'
+    | 'detect_mode=patch'
+    | 'create_spec'
+    | 'patch_spec'
+    | 'persist_spec'
+    | 'compute_readiness'
+    | 'update_preview'
+    | 'success'
+    | 'failure';
+  status: 'ok' | 'error';
+  detail?: string;
 }
 
 const slugify = (value: string): string =>
@@ -215,29 +233,84 @@ export function deriveSpecContract(spec: AppSpec, userPrompt: string): BuilderSp
   };
 }
 
-export function buildSpecFromPrompt(request: BuilderAgentRequest): BuilderAgentSuccessResponse {
+export function createSpecFromPrompt(request: BuilderAgentRequest): BuilderAgentSuccessResponse {
   const prompt = request.prompt.trim();
-  if (!prompt) {
-    throw new Error('Prompt is required to generate a spec.');
-  }
+  if (!prompt) throw new Error('Prompt is required to generate a spec.');
+  if (request.currentSpec) throw new Error('Cannot create initial spec: spec already exists.');
 
-  const base = request.currentSpec
-    ? normalizeSpec(request.currentSpec)
-    : normalizeSpec({
-        id: `spec_${request.projectId}`,
-        ...blankAppSpec(request.projectId, 'Untitled app'),
-      } as AppSpec);
+  const base = normalizeSpec({
+    id: `spec_${request.projectId}`,
+    ...blankAppSpec(request.projectId, 'Untitled app'),
+  } as AppSpec);
 
   const patches = generateSpecPatches(base, prompt);
   const nextSpec = normalizeSpec(applyPatches(base, patches, 'plan'));
 
   return {
     ok: true,
+    mode: 'create',
+    message: {
+      role: 'assistant',
+      content: `Created initial spec v${nextSpec.version} with readiness ${nextSpec.readiness.score}%.`,
+    },
+    patches: null,
+    specDocument: nextSpec,
+    spec: deriveSpecContract(nextSpec, prompt),
+  };
+}
+
+export function patchSpecFromPrompt(request: BuilderAgentRequest): BuilderAgentSuccessResponse {
+  const prompt = request.prompt.trim();
+  if (!prompt) throw new Error('Prompt is required to patch the spec.');
+  if (!request.currentSpec) throw new Error('Cannot patch spec: no spec exists for this project yet.');
+
+  const base = normalizeSpec(request.currentSpec);
+  const patches = generateSpecPatches(base, prompt);
+  const nextSpec = normalizeSpec(applyPatches(base, patches, 'plan'));
+
+  return {
+    ok: true,
+    mode: 'patch',
     message: {
       role: 'assistant',
       content: `Generated spec v${nextSpec.version} with readiness ${nextSpec.readiness.score}%.`,
     },
     patches,
+    specDocument: nextSpec,
     spec: deriveSpecContract(nextSpec, prompt),
   };
+}
+
+export function processPromptWithModeGate(
+  request: BuilderAgentRequest,
+  onStage?: (entry: BuilderStageLog) => void,
+): BuilderAgentSuccessResponse {
+  const emit = (entry: BuilderStageLog) => onStage?.(entry);
+  emit({ stage: 'load_project', status: 'ok', detail: `projectId=${request.projectId}` });
+
+  try {
+    if (request.currentSpec === null) {
+      emit({ stage: 'detect_mode=create', status: 'ok' });
+      emit({ stage: 'create_spec', status: 'ok' });
+      const response = createSpecFromPrompt(request);
+      emit({ stage: 'persist_spec', status: 'ok', detail: 'client must persist initial spec and create v1 snapshot' });
+      emit({ stage: 'compute_readiness', status: 'ok', detail: `${response.spec.readiness.score}` });
+      emit({ stage: 'update_preview', status: 'ok' });
+      emit({ stage: 'success', status: 'ok', detail: 'mode=create' });
+      return response;
+    }
+
+    emit({ stage: 'detect_mode=patch', status: 'ok' });
+    emit({ stage: 'patch_spec', status: 'ok' });
+    const response = patchSpecFromPrompt(request);
+    emit({ stage: 'persist_spec', status: 'ok', detail: 'client must persist patches' });
+    emit({ stage: 'compute_readiness', status: 'ok', detail: `${response.spec.readiness.score}` });
+    emit({ stage: 'update_preview', status: 'ok' });
+    emit({ stage: 'success', status: 'ok', detail: 'mode=patch' });
+    return response;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown builder processing error.';
+    emit({ stage: 'failure', status: 'error', detail: message });
+    throw error;
+  }
 }

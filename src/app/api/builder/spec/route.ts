@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
-  buildSpecFromPrompt,
+  processPromptWithModeGate,
+  type BuilderStageLog,
   type BuilderAgentErrorResponse,
   type BuilderAgentRequest,
   type BuilderAgentResponse,
@@ -20,6 +21,12 @@ const invalidRequest = (message: string, hint?: string) =>
   );
 
 export async function POST(req: Request) {
+  const stageLogs: BuilderStageLog[] = [];
+  const logStage = (entry: BuilderStageLog) => {
+    stageLogs.push(entry);
+    console.info('[builder.prompt.stage]', entry);
+  };
+
   try {
     const body = (await req.json()) as Partial<BuilderAgentRequest>;
     const prompt = typeof body.prompt === 'string' ? body.prompt : '';
@@ -33,16 +40,16 @@ export async function POST(req: Request) {
       return invalidRequest('prompt is required.', 'Type a prompt in Agent Chat before sending.');
     }
 
-    const response: BuilderAgentResponse = buildSpecFromPrompt({
+    const response: BuilderAgentResponse = processPromptWithModeGate({
       prompt,
       projectId,
       currentSpec: body.currentSpec ?? null,
-    });
+    }, logStage);
 
     return NextResponse.json(response, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Spec generation failed.';
-    console.error('[api/builder/spec] failed:', error);
+    console.error('[api/builder/spec] failed:', { error, stageLogs });
 
     return NextResponse.json<BuilderAgentErrorResponse>(
       {
