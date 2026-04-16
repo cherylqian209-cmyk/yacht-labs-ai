@@ -32,6 +32,20 @@ import type {
 } from './appSpec';
 import { computeReadiness } from './appSpec';
 
+type PatchSource = AppSpec['source']['lastModifiedBy'];
+
+export type RebuildScope =
+  | { mode: 'none' }
+  | { mode: 'pages'; pageIds: string[] }
+  | { mode: 'shell' }
+  | { mode: 'full'; reason: string };
+
+export interface PatchApplyResult {
+  spec: AppSpec;
+  rebuild: RebuildScope;
+  changedRoots: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Patch operation union
 // ---------------------------------------------------------------------------
@@ -63,6 +77,103 @@ export type SpecPatch =
   | { op: 'update_integration'; payload: { integrationId: string; changes: Partial<IntegrationSpec> } }
   | { op: 'set_build_target'; payload: Partial<BuildTargetSpec> }
   | { op: 'set_deployment'; payload: Partial<DeploymentTargetSpec> };
+
+type PatchDomain = 'design' | 'layout' | 'content' | 'feature' | 'fix';
+
+const DOMAIN_ALLOWED_OPS: Record<PatchDomain, Set<SpecPatch['op']>> = {
+  design: new Set(['set_design']),
+  layout: new Set([
+    'add_page',
+    'update_page',
+    'remove_page',
+    'add_section',
+    'update_section',
+    'remove_section',
+    'add_component',
+    'update_component',
+    'remove_component',
+    'set_navigation',
+  ]),
+  content: new Set(['set_metadata', 'set_product']),
+  feature: new Set([
+    'set_constraints',
+    'add_model',
+    'update_model',
+    'remove_model',
+    'set_auth',
+    'add_flow',
+    'update_flow',
+    'remove_flow',
+    'add_action',
+    'update_action',
+    'add_integration',
+    'update_integration',
+    'set_build_target',
+    'set_deployment',
+  ]),
+  fix: new Set([
+    'set_metadata',
+    'set_product',
+    'set_constraints',
+    'add_page',
+    'update_page',
+    'remove_page',
+    'add_section',
+    'update_section',
+    'remove_section',
+    'add_component',
+    'update_component',
+    'remove_component',
+    'set_navigation',
+    'set_design',
+    'add_model',
+    'update_model',
+    'remove_model',
+    'set_auth',
+    'add_flow',
+    'update_flow',
+    'remove_flow',
+    'add_action',
+    'update_action',
+    'add_integration',
+    'update_integration',
+    'set_build_target',
+    'set_deployment',
+  ]),
+};
+
+const DOMAIN_ALLOWED_ROOTS: Record<PatchDomain, Set<keyof AppSpec>> = {
+  design: new Set(['design', 'updatedAt', 'version', 'source', 'readiness']),
+  layout: new Set(['structure', 'updatedAt', 'version', 'source', 'readiness']),
+  content: new Set(['metadata', 'product', 'updatedAt', 'version', 'source', 'readiness']),
+  feature: new Set([
+    'product',
+    'data',
+    'behavior',
+    'integrations',
+    'build',
+    'deployment',
+    'updatedAt',
+    'version',
+    'source',
+    'readiness',
+  ]),
+  fix: new Set([
+    'metadata',
+    'product',
+    'structure',
+    'design',
+    'data',
+    'behavior',
+    'integrations',
+    'build',
+    'deployment',
+    'updatedAt',
+    'version',
+    'source',
+    'readiness',
+  ]),
+};
 
 // ---------------------------------------------------------------------------
 // Apply a single patch to a spec and return the new spec
@@ -322,6 +433,201 @@ export function applyPatch(
   // Always recompute readiness after any patch
   next.readiness = computeReadiness(next);
   return next;
+}
+
+const TOP_LEVEL_ROOTS: Array<keyof AppSpec> = [
+  'metadata',
+  'product',
+  'structure',
+  'design',
+  'data',
+  'behavior',
+  'integrations',
+  'build',
+  'deployment',
+  'readiness',
+  'updatedAt',
+  'version',
+  'source',
+];
+
+const uniqueById = <T extends { id: string }>(items: T[]): T[] => {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+};
+
+export function normalizeSpec(spec: AppSpec): AppSpec {
+  const pageIds = new Set(spec.structure.pages.map((p) => p.id));
+  const normalizedPages = spec.structure.pages.map((page) => ({
+    ...page,
+    sections: uniqueById(page.sections).map((section) => ({
+      ...section,
+      components: uniqueById(section.components),
+    })),
+  }));
+
+  return {
+    ...spec,
+    structure: {
+      ...spec.structure,
+      pages: uniqueById(normalizedPages),
+      routes: uniqueById(spec.structure.routes).filter((route) => pageIds.has(route.pageId)),
+    },
+    data: {
+      ...spec.data,
+      models: uniqueById(spec.data.models),
+    },
+    behavior: {
+      ...spec.behavior,
+      userFlows: uniqueById(spec.behavior.userFlows),
+      actions: uniqueById(spec.behavior.actions),
+    },
+    integrations: uniqueById(spec.integrations),
+  };
+}
+
+export function validateSpec(spec: AppSpec): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const pageIds = new Set(spec.structure.pages.map((page) => page.id));
+  const routeIds = new Set<string>();
+  const pageSeen = new Set<string>();
+  const modelSeen = new Set<string>();
+  const flowSeen = new Set<string>();
+  const actionSeen = new Set<string>();
+
+  for (const page of spec.structure.pages) {
+    if (pageSeen.has(page.id)) errors.push(`Duplicate page id: ${page.id}`);
+    pageSeen.add(page.id);
+  }
+
+  for (const route of spec.structure.routes) {
+    if (routeIds.has(route.id)) errors.push(`Duplicate route id: ${route.id}`);
+    routeIds.add(route.id);
+    if (!pageIds.has(route.pageId)) {
+      errors.push(`Route ${route.id} points to missing page ${route.pageId}`);
+    }
+  }
+
+  for (const model of spec.data.models) {
+    if (modelSeen.has(model.id)) errors.push(`Duplicate model id: ${model.id}`);
+    modelSeen.add(model.id);
+  }
+  for (const flow of spec.behavior.userFlows) {
+    if (flowSeen.has(flow.id)) errors.push(`Duplicate user flow id: ${flow.id}`);
+    flowSeen.add(flow.id);
+  }
+  for (const action of spec.behavior.actions) {
+    if (actionSeen.has(action.id)) errors.push(`Duplicate action id: ${action.id}`);
+    actionSeen.add(action.id);
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+function detectChangedRoots(before: AppSpec, after: AppSpec): string[] {
+  return TOP_LEVEL_ROOTS.filter((root) => JSON.stringify(before[root]) !== JSON.stringify(after[root]));
+}
+
+function collectTouchedPageIds(before: AppSpec, after: AppSpec): string[] {
+  const prev = new Map(before.structure.pages.map((page) => [page.id, JSON.stringify(page)]));
+  const next = new Map(after.structure.pages.map((page) => [page.id, JSON.stringify(page)]));
+  const ids = new Set<string>();
+  for (const [id, snapshot] of prev.entries()) {
+    if (!next.has(id) || next.get(id) !== snapshot) ids.add(id);
+  }
+  for (const [id, snapshot] of next.entries()) {
+    if (!prev.has(id) || prev.get(id) !== snapshot) ids.add(id);
+  }
+  return Array.from(ids);
+}
+
+function computeRebuildScope(before: AppSpec, after: AppSpec, changedRoots: string[]): RebuildScope {
+  if (changedRoots.length === 0) return { mode: 'none' };
+  if (changedRoots.some((root) => ['build', 'deployment', 'data'].includes(root))) {
+    return { mode: 'full', reason: 'build/data/deployment changed' };
+  }
+  if (changedRoots.includes('structure')) {
+    const touched = collectTouchedPageIds(before, after);
+    return touched.length ? { mode: 'pages', pageIds: touched } : { mode: 'shell' };
+  }
+  if (changedRoots.some((root) => ['design', 'metadata', 'product'].includes(root))) {
+    return { mode: 'shell' };
+  }
+  return { mode: 'none' };
+}
+
+function enforcePatchDomain(patch: SpecPatch, domain: PatchDomain): void {
+  if (!DOMAIN_ALLOWED_OPS[domain].has(patch.op)) {
+    throw new Error(`Operation "${patch.op}" is not allowed for ${domain} patches.`);
+  }
+}
+
+function enforcePreservation(before: AppSpec, after: AppSpec, domain: PatchDomain): string[] {
+  const changedRoots = detectChangedRoots(before, after);
+  const allowedRoots = DOMAIN_ALLOWED_ROOTS[domain];
+  const violations = changedRoots.filter((root) => !allowedRoots.has(root as keyof AppSpec));
+  if (violations.length) {
+    throw new Error(`Unintended cross-domain changes detected: ${violations.join(', ')}`);
+  }
+  if (domain === 'design') {
+    if (JSON.stringify(before.structure.routes) !== JSON.stringify(after.structure.routes)) {
+      throw new Error('Design patches cannot mutate routes.');
+    }
+    if (JSON.stringify(before.data) !== JSON.stringify(after.data)) {
+      throw new Error('Design patches cannot mutate data models/auth.');
+    }
+  }
+  if (domain === 'content' && JSON.stringify(before.structure) !== JSON.stringify(after.structure)) {
+    throw new Error('Content patches cannot change structure.');
+  }
+  return changedRoots;
+}
+
+function applyDomainPatches(
+  spec: AppSpec,
+  patches: SpecPatch[],
+  source: PatchSource,
+  domain: PatchDomain,
+): PatchApplyResult {
+  if (patches.length === 0) {
+    return { spec, rebuild: { mode: 'none' }, changedRoots: [] };
+  }
+  patches.forEach((patch) => enforcePatchDomain(patch, domain));
+  const patched = patches.reduce((state, patch) => applyPatch(state, patch, source), spec);
+  const normalized = normalizeSpec(patched);
+  const changedRoots = enforcePreservation(spec, normalized, domain);
+  const validation = validateSpec(normalized);
+  if (!validation.valid) {
+    throw new Error(`Spec validation failed after ${domain} patch: ${validation.errors.join('; ')}`);
+  }
+  const rebuild = computeRebuildScope(spec, normalized, changedRoots);
+  return { spec: normalized, rebuild, changedRoots };
+}
+
+const asPatchList = (patch: SpecPatch | SpecPatch[]): SpecPatch[] => Array.isArray(patch) ? patch : [patch];
+
+export function applyDesignPatch(spec: AppSpec, patch: SpecPatch | SpecPatch[], source: PatchSource): PatchApplyResult {
+  return applyDomainPatches(spec, asPatchList(patch), source, 'design');
+}
+
+export function applyLayoutPatch(spec: AppSpec, patch: SpecPatch | SpecPatch[], source: PatchSource): PatchApplyResult {
+  return applyDomainPatches(spec, asPatchList(patch), source, 'layout');
+}
+
+export function applyContentPatch(spec: AppSpec, patch: SpecPatch | SpecPatch[], source: PatchSource): PatchApplyResult {
+  return applyDomainPatches(spec, asPatchList(patch), source, 'content');
+}
+
+export function applyFeaturePatch(spec: AppSpec, patch: SpecPatch | SpecPatch[], source: PatchSource): PatchApplyResult {
+  return applyDomainPatches(spec, asPatchList(patch), source, 'feature');
+}
+
+export function applyFixPatch(spec: AppSpec, patch: SpecPatch | SpecPatch[], source: PatchSource): PatchApplyResult {
+  return applyDomainPatches(spec, asPatchList(patch), source, 'fix');
 }
 
 /** Apply multiple patches in sequence. */
