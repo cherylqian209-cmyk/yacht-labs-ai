@@ -14,7 +14,7 @@ Must include:
 - state model and interaction requirements
 - backend plan and API plan
 - component library plan and visual system constraints
-- design token plan (spacing, typography, layout, radius)
+- design-mode specific page recipes for landing, dashboard, list, form, and settings screens
 - loading / empty / error states
 - acceptance criteria and build constraints
 
@@ -23,3 +23,4 @@ Rules:
 - Enforce section-grouped layouts with 3-4 sections max per page and consistent spacing rhythm.
 - Keep scope implementable; if over-scoped, downgrade to the closest working version.
 - Never plan fake UI surfaces.
+- Keep design language generalized (no direct brand cloning), reusable, and component-driven.

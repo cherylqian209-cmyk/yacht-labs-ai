@@ -15,6 +15,9 @@ export interface AppSpec {
   primaryJobToBeDone: string;
   productSummary: string;
   appType: AppCategory;
+  ui: {
+    designMode: 'default' | 'stripe' | 'linear' | 'notion';
+  };
   primaryUser: string;
   primaryUseCase: string;
   targetUsers: string[];
@@ -45,6 +48,141 @@ export interface AppSpec {
   qualityBar: string[];
   explicitAvoids: string[];
 }
+
+type DesignMode = AppSpec['ui']['designMode'];
+
+type DesignProfile = {
+  mode: DesignMode;
+  density: string;
+  spacing: string;
+  typographyTreatment: string;
+  cardStyle: string;
+  tableStyle: string;
+  ctaHierarchy: string;
+  copyTone: string;
+  behaviorIntent: string;
+  pageRecipes: {
+    landing: string;
+    dashboard: string;
+    list: string;
+    form: string;
+    settings: string;
+  };
+};
+
+const DESIGN_PROFILES: Record<DesignMode, DesignProfile> = {
+  default: {
+    mode: 'default',
+    density: 'Balanced information density with room for scanning and confidence.',
+    spacing: '8/12/16/24 rhythm; moderate whitespace between sections.',
+    typographyTreatment: 'Neutral modern sans, clear heading scale, strong readability.',
+    cardStyle: 'Rounded cards with subtle elevation and defined section boundaries.',
+    tableStyle: 'Readable tables with row hover states and practical column spacing.',
+    ctaHierarchy: 'One clear primary CTA per section, secondary actions visually softened.',
+    copyTone: 'Helpful and direct, product-focused without hype.',
+    behaviorIntent: 'Reliable, familiar SaaS baseline with clear workflow affordances.',
+    pageRecipes: {
+      landing: 'Hero + proof metrics + feature grid + CTA strip; conversion flow should be obvious above the fold.',
+      dashboard: 'KPI ribbon + activity/data panel split + recent actions rail with clear state badges.',
+      list: 'Filter bar + sortable list/table + contextual quick actions and empty-state guidance.',
+      form: 'Single dominant form surface with grouped fields, helper text, and sticky submit area.',
+      settings: 'Tabbed or sectioned settings groups with safe defaults, inline validation, and save feedback.',
+    },
+  },
+  stripe: {
+    mode: 'stripe',
+    density: 'Structured medium density with deliberate breathing room and premium pacing.',
+    spacing: 'Generous vertical spacing, disciplined grid alignment, clean gutters.',
+    typographyTreatment: 'Crisp display headings with compact body text and polished label language.',
+    cardStyle: 'Layered premium surfaces, soft gradients/highlights, precise borders and shadow depth.',
+    tableStyle: 'Structured enterprise table composition, strong alignment, restrained chrome.',
+    ctaHierarchy: 'Clear premium primary CTA, supporting CTAs understated but always discoverable.',
+    copyTone: 'Confident, precise, and professional with concise value framing.',
+    behaviorIntent: 'Polished, premium, structured interfaces that feel production-ready.',
+    pageRecipes: {
+      landing: 'Editorial hero with premium visual anchor, trust band, modular feature narratives, and strong conversion lane.',
+      dashboard: 'Executive summary row, segmented analytic surfaces, and orchestrated workflows with obvious progression.',
+      list: 'High-clarity command row + structured data grid + detail preview panel for selected rows.',
+      form: 'Polished multi-section form with clear progression, assistive copy, and premium completion feedback.',
+      settings: 'Enterprise-style settings architecture with grouped controls, integration blocks, and audit-friendly affordances.',
+    },
+  },
+  linear: {
+    mode: 'linear',
+    density: 'Compact, high-signal density optimized for operators and keyboard-first speed.',
+    spacing: 'Tight spacing cadence, compressed section gaps, minimal decorative whitespace.',
+    typographyTreatment: 'Sharp compact typography, high contrast labels, minimal ornament.',
+    cardStyle: 'Low-chrome panels with crisp edges and strong functional grouping.',
+    tableStyle: 'Dense operator tables/lists with fast scan patterns and emphasis on status + ownership.',
+    ctaHierarchy: 'Primary action always visible but restrained; quick actions prioritized over large hero CTAs.',
+    copyTone: 'Brief, tactical, and action-oriented.',
+    behaviorIntent: 'Compact, sharp, operator-focused surfaces optimized for throughput.',
+    pageRecipes: {
+      landing: 'Lean narrative header + immediate product screenshot/panel + fast path CTA and proof snippets.',
+      dashboard: 'Command center layout with compact metrics, queue views, and prioritized action columns.',
+      list: 'Issue/queue style list with dense rows, inline status editing, and bulk action affordances.',
+      form: 'Fast-entry form with dense field layout, keyboard-first flow, and immediate validation feedback.',
+      settings: 'Utility-first settings with compact grouped toggles and rapid-save controls.',
+    },
+  },
+  notion: {
+    mode: 'notion',
+    density: 'Calm medium-low density with readable blocks and deliberate content rhythm.',
+    spacing: 'Soft spacing, generous text breathing room, consistent block stacking.',
+    typographyTreatment: 'Editorial hierarchy with readable body text and calm heading rhythm.',
+    cardStyle: 'Gentle block-based surfaces with light borders and minimal shadow.',
+    tableStyle: 'Document-like tables with subtle separators and content-first emphasis.',
+    ctaHierarchy: 'Calm primary actions integrated into flow, with low-pressure secondary actions.',
+    copyTone: 'Clear, thoughtful, and editorial without being verbose.',
+    behaviorIntent: 'Calm, editorial, block-based product surfaces for focus and clarity.',
+    pageRecipes: {
+      landing: 'Narrative intro block + benefit sections as editorial blocks + soft conversion callout.',
+      dashboard: 'Workspace digest with block sections, recent updates, and calm status overviews.',
+      list: 'Collection view with block headers, gentle filters, and readable row rhythm.',
+      form: 'Guided block-form experience with contextual notes and low-friction completion.',
+      settings: 'Documentation-like settings grouped into readable blocks with explanatory context.',
+    },
+  },
+};
+
+type PageRecipeType = 'landing' | 'dashboard' | 'list' | 'form' | 'settings';
+
+const inferPageRecipeType = (page: { name: string; route: string; purpose: string }): PageRecipeType => {
+  const target = `${page.name} ${page.route} ${page.purpose}`.toLowerCase();
+  if (/settings|preferences|account|integrations|billing/.test(target)) return 'settings';
+  if (/form|create|new|submit|intake|onboard/.test(target)) return 'form';
+  if (/list|table|catalog|directory|records|queue|backlog/.test(target)) return 'list';
+  if (/dashboard|analytics|overview|reports|kpi|metrics/.test(target)) return 'dashboard';
+  return 'landing';
+};
+
+const getDesignProfile = (mode: DesignMode | undefined): DesignProfile =>
+  DESIGN_PROFILES[mode ?? 'default'] || DESIGN_PROFILES.default;
+
+const buildDesignModeGuidance = (spec: AppSpec): string => {
+  const profile = getDesignProfile(spec.ui?.designMode);
+  const recipeHints = spec.pages
+    .map((page) => {
+      const recipeType = inferPageRecipeType(page);
+      return `- ${page.name} (${page.route}) → ${recipeType}: ${profile.pageRecipes[recipeType]}`;
+    })
+    .join('\n');
+
+  return `
+Design mode: ${profile.mode}
+- Density: ${profile.density}
+- Spacing: ${profile.spacing}
+- Typography treatment: ${profile.typographyTreatment}
+- Card style: ${profile.cardStyle}
+- Table style: ${profile.tableStyle}
+- CTA hierarchy: ${profile.ctaHierarchy}
+- Copy tone: ${profile.copyTone}
+- Intent: ${profile.behaviorIntent}
+
+Page recipe map:
+${recipeHints || '- No pages defined; default to a balanced working home screen recipe.'}
+`;
+};
 
 export interface ImplementationPlan {
   appShell: string[];
@@ -468,6 +606,9 @@ const fallbackSpec = (prompt: string, category: AppCategory): AppSpec => ({
   primaryJobToBeDone: 'Complete the core workflow with clear stateful feedback',
   productSummary: prompt.slice(0, 280),
   appType: category,
+  ui: {
+    designMode: 'default',
+  },
   primaryUser: 'Primary end user described in the prompt',
   primaryUseCase: 'Complete core task quickly with clear feedback',
   targetUsers: ['End users described in the prompt'],
@@ -1467,6 +1608,9 @@ Category: ${category}
 Product spec JSON:
 ${JSON.stringify(spec, null, 2)}
 
+Design profile constraints:
+${buildDesignModeGuidance(spec)}
+
 Return strict JSON for ImplementationPlan schema.
 `;
 
@@ -1481,6 +1625,8 @@ Build a deployable interactive web app as code files.
 Source of truth specification:\n${JSON.stringify(spec, null, 2)}
 
 Implementation plan:\n${JSON.stringify(plan, null, 2)}
+
+Design profile constraints:\n${buildDesignModeGuidance(spec)}
 
 Treat the spec and plan above as a mandatory pre-coding blueprint.
 Do not invent scope that conflicts with the blueprint.
@@ -1538,6 +1684,8 @@ Current output:\n${output}
 Spec:\n${JSON.stringify(spec, null, 2)}
 
 Plan:\n${JSON.stringify(plan, null, 2)}
+
+Design profile constraints:\n${buildDesignModeGuidance(spec)}
 
 Polish requirements:
 - Repair weak hierarchy, sparse layouts, dead controls, and inconsistent spacing.
@@ -1650,6 +1798,7 @@ const mapSpecIntoLegacyShape = (base: AppSpec, candidate: ProductSpec): AppSpec 
   targetUser: candidate.targetUser,
   primaryJobToBeDone: candidate.primaryJobToBeDone,
   appType: (candidate.appType as AppCategory) || base.appType,
+  ui: candidate.ui,
   requiredFeatures: candidate.requiredFeatures,
   optionalFeatures: candidate.optionalFeatures,
   constraints: candidate.constraints,
@@ -1693,6 +1842,7 @@ const projectLegacySpecToSchema = (spec: AppSpec): ProductSpec => ({
   targetUser: spec.targetUser,
   primaryJobToBeDone: spec.primaryJobToBeDone,
   appType: spec.appType,
+  ui: spec.ui,
   coreUserFlows: spec.coreUserFlows,
   pages: spec.pages,
   requiredFeatures: spec.requiredFeatures,
