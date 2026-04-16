@@ -163,7 +163,7 @@ export async function POST(req: Request) {
       logStage,
     );
 
-    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Spec persistence executes in AppStateContext createInitialSpec/patchSpecBatch.' });
+    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Initial spec persistence executes on POST /api/builder/spec/create (server admin path).' });
     logStage({ stage: 'compute_readiness', status: 'ok', detail: `${response.spec.readiness.score}` });
     logStage({ stage: 'create_version', status: 'ok', detail: `v${response.spec.version}` });
 

@@ -20,7 +20,6 @@ import {
   onSnapshot,
   setDoc,
   updateDoc,
-  getDoc,
   serverTimestamp,
   collection,
   query,
@@ -56,22 +55,18 @@ import {
 } from '../lib/projectState';
 import {
   SpecPersistenceError,
-  mapDatabaseWriteError,
   payloadShapeKeys,
-  validateInitialSpecPayload,
   type SpecPersistenceDiagnostics,
 } from '../lib/specPersistence';
 
-type InitialSpecInsertPayload = AppSpec & {
-  ownerId: string | null;
-  project_id: string;
-  owner_id: string | null;
-  user_id: string | null;
-  workspace_id: string | null;
-  spec_json: AppSpec;
-  created_at: string;
-  updated_at: string;
-};
+export interface WriteSpecRuntimeDiagnostic {
+  stage: 'write_spec_record';
+  writeEnvironment: 'browser' | 'server';
+  sdkType: string;
+  targetPath: string;
+  authUid: string | null;
+  permissionMode: string;
+}
 
 export interface WriteSpecRuntimeDiagnostic {
   stage: 'write_spec_record';
@@ -510,19 +505,7 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       const nextProject = createProjectModel(normalized, latestBuild, latestDeployment);
       assertProjectInvariants(nextProject);
 
-      const logPersistStage = (stage: string, detail: string, extra?: Record<string, unknown>) => {
-        console.info('[builder.spec.persistence]', { projectId, stage, detail, ...(extra ?? {}) });
-      };
       const authUid = auth.currentUser?.uid ?? null;
-
-      const baseDiagnostics = {
-        projectId,
-        userId: authUid,
-        workspaceId: null as string | null,
-        operation: 'insert' as const,
-        runtime: 'client' as const,
-        databaseClient: 'firebase/firestore browser SDK',
-      };
 
       setSaving(true);
       try {
@@ -547,231 +530,47 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
             hint: 'Ensure user is signed into Firebase before creating the first spec.',
           });
         }
-
-        logPersistStage('build_initial_spec_payload', 'Constructed normalized initial AppSpec payload.', {
+        console.info('[builder.spec.persistence.client]', {
+          stage: 'create_initial_spec_request',
+          detail: 'Delegating initial spec persistence to /api/builder/spec/create.',
+          projectId,
+          authUid,
           payloadKeys: payloadShapeKeys(normalized),
         });
-
-        const projectRef = doc(db, 'projects', projectId);
-        const projectSnap = await getDoc(projectRef);
-        const projectData = projectSnap.exists() ? (projectSnap.data() as { ownerId?: string; workspaceId?: string | null }) : {};
-        const ownerId = projectData.ownerId ?? null;
-        const workspaceId = projectData.workspaceId ?? null;
-        const userId = auth.currentUser?.uid ?? ownerId;
-        const canWriteProjectAsWorkspaceMember = async (): Promise<boolean> => {
-          if (!workspaceId || !userId) return false;
-          const membershipRef = doc(db, `users/${userId}/ownership/${workspaceId}`);
-          const membershipSnap = await getDoc(membershipRef);
-          return membershipSnap.exists();
+        const response = await fetch('/api/builder/spec/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectId,
+            specDocument: normalized,
+            source,
+            firebaseAuthUid: authUid,
+          }),
+        });
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          diagnostic?: WriteSpecRuntimeDiagnostic;
+          error?: { code?: string; message?: string; stage?: string; hint?: string };
+          diagnostics?: SpecPersistenceDiagnostics;
         };
-
-        const validated = validateInitialSpecPayload(normalized, {
-          projectId,
-          ownerId,
-          workspaceId,
-        });
-        const specInsertPayload: InitialSpecInsertPayload = {
-          ...validated,
-          ownerId: userId,
-          project_id: projectId,
-          owner_id: ownerId,
-          user_id: userId,
-          workspace_id: workspaceId,
-          spec_json: validated,
-          created_at: validated.createdAt,
-          updated_at: validated.updatedAt,
-        };
-        logPersistStage('validate_spec_payload', 'Validated initial AppSpec payload.', {
-          payloadKeys: payloadShapeKeys(validated),
-        });
-        logPersistStage('prepare_insert_payload', 'Prepared insert payload for projects/{projectId}/specs/current.', {
-          tableName: 'projects/{projectId}/specs',
-          authUid,
-          payloadKeys: payloadShapeKeys(specInsertPayload),
-        });
-        logPersistStage('write_path_trace', 'Initial spec create flow write plan.', {
-          functionName: 'createInitialSpec',
-          runtime: 'client',
-          databaseClient: 'firebase/firestore browser SDK',
-          writes: [
-            { table: 'projects/{projectId}/specs', operation: 'insert', stage: 'write_spec_record' },
-            { table: 'projects', operation: 'upsert', stage: 'update_project_head_current_version' },
-            { table: 'projects/{projectId}/specVersions', operation: 'insert', stage: 'create_initial_version_record' },
-            { table: 'projects', operation: 'update', stage: 'recompute_store_readiness' },
-          ],
-        });
-
-        logPersistStage('serialize_payload', 'Verified initial AppSpec payload JSON serialization.');
-
-        if (workspaceId && userId && ownerId && userId !== ownerId) {
-          const isWorkspaceMember = await canWriteProjectAsWorkspaceMember();
-          logPersistStage('verify_workspace_membership', 'Checked workspace member access for initial spec insert.', {
-            workspaceId,
-            userId,
-            isWorkspaceMember,
+        if (!response.ok || !payload.ok || !payload.diagnostic) {
+          throw new SpecPersistenceError({
+            code: (payload.error?.code as SpecPersistenceError['code']) ?? 'DB_UNKNOWN_WRITE_ERROR',
+            message: payload.error?.message ?? 'Server failed to persist initial spec.',
+            stage: payload.error?.stage ?? 'write_spec_record',
+            hint: payload.error?.hint,
+            diagnostics: payload.diagnostics,
           });
-          if (!isWorkspaceMember) {
-            throw new SpecPersistenceError({
-              code: 'DB_RLS_DENIED',
-              message: 'User is not a member of the project workspace required for spec creation.',
-              stage: 'verify_workspace_membership',
-              diagnostics: {
-                projectId,
-                userId,
-                workspaceId,
-                targetWriteDestination: SPEC_DOC_PATH(projectId),
-                operation: 'insert',
-                runtime: 'client',
-                databaseClient: 'firebase/firestore browser SDK',
-                payloadKeys: payloadShapeKeys(specInsertPayload),
-                dbErrorCode: 'workspace-membership-missing',
-                dbErrorMessage: 'Workspace membership check failed before DB insert.',
-                failingConstraint: 'workspace_membership_required',
-              },
-              hint: `Grant user ${userId} membership in workspace ${workspaceId}.`,
-            });
-          }
         }
-
-        const writeWithDiagnostics = async (
-          stage: string,
-          targetWriteDestination: string,
-          operation: 'insert' | 'update' | 'upsert' | 'transaction',
-          payload: Record<string, unknown>,
-          action: () => Promise<void>,
-        ) => {
-          try {
-            logPersistStage(stage, 'Executing DB write.', {
-              executingEnvironment: 'browser',
-              sdkType: 'firebase/firestore browser SDK',
-              targetWriteDestination,
-              operation,
-              authUid: userId,
-              payloadKeys: payloadShapeKeys(payload),
-            });
-            await action();
-          } catch (error) {
-            const maybe = error as { code?: string; message?: string; details?: string };
-            const diagnostics: SpecPersistenceDiagnostics = {
-              projectId,
-              userId,
-              workspaceId,
-              targetWriteDestination,
-              operation,
-              runtime: 'client',
-              databaseClient: 'firebase/firestore browser SDK',
-              payloadKeys: payloadShapeKeys(payload),
-              dbErrorCode: String(maybe?.code ?? 'unknown'),
-              dbErrorMessage: String(maybe?.message ?? 'Unknown DB write error'),
-              failingConstraint: maybe?.details ?? null,
-            };
-            logPersistStage(stage, 'DB write failed.', diagnostics as unknown as Record<string, unknown>);
-            logPersistStage('rls_failure_diagnostics', 'Captured potential RLS failure diagnostics.', {
-              tableName: targetWriteDestination.includes('/specs/') ? 'projects/{projectId}/specs' : targetWriteDestination,
-              authUid,
-              operation,
-              payloadKeys: diagnostics.payloadKeys,
-              dbErrorCode: diagnostics.dbErrorCode,
-              dbErrorMessage: diagnostics.dbErrorMessage,
-              failingConstraint: diagnostics.failingConstraint,
-            });
-            throw new SpecPersistenceError({
-              code: mapDatabaseWriteError(error, operation),
-              message: diagnostics.dbErrorMessage,
-              stage,
-              diagnostics,
-              hint: diagnostics.failingConstraint ?? undefined,
-            });
-          }
-        };
-
-        const versionRecord = {
-          id: `v${normalized.version}`,
-          projectId,
-          versionNumber: normalized.version,
-          spec: validated,
-          createdAt: normalized.updatedAt,
-          createdBy: source,
-        } as ProjectSpecVersion;
-
-        const readiness = computeReadiness(validated);
-
-        await writeWithDiagnostics(
-          'write_spec_record',
-          SPEC_DOC_PATH(projectId),
-          'insert',
-          specInsertPayload as unknown as Record<string, unknown>,
-          () => setDoc(doc(db, SPEC_DOC_PATH(projectId)), specInsertPayload, { merge: false }),
-        );
-
-        await writeWithDiagnostics(
-          'update_project_head_current_version',
-          `projects/${projectId}`,
-          'upsert',
-          {
-            currentSpecId: validated.id,
-            currentSpecPath: SPEC_DOC_PATH(projectId),
-            currentVersionId: versionRecord.id,
-            currentVersionNumber: versionRecord.versionNumber,
-            ownerId,
-            workspaceId,
-          },
-          () =>
-            setDoc(
-              projectRef,
-              {
-                currentSpecId: validated.id,
-                currentSpecPath: SPEC_DOC_PATH(projectId),
-                currentVersionId: versionRecord.id,
-                currentVersionNumber: versionRecord.versionNumber,
-                updatedAt: serverTimestamp(),
-              },
-              { merge: true },
-            ),
-        );
-
-        await writeWithDiagnostics(
-          'create_initial_version_record',
-          SPEC_VERSION_DOC_PATH(projectId, versionRecord.id),
-          'insert',
-          versionRecord as unknown as Record<string, unknown>,
-          () => setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, versionRecord.id)), versionRecord),
-        );
-
-        await writeWithDiagnostics(
-          'recompute_store_readiness',
-          `projects/${projectId}`,
-          'update',
-          { readiness: readiness.score, readinessBlockers: readiness.blockers },
-          () =>
-            setDoc(
-              projectRef,
-              {
-                readiness: readiness.score,
-                readinessBlockers: readiness.blockers,
-                updatedAt: serverTimestamp(),
-              },
-              { merge: true },
-            ),
-        );
-        logPersistStage('persist_complete', 'Initial spec persistence completed.', {
-          readiness: readiness.score,
-          ...baseDiagnostics,
-        });
-        return {
-          stage: 'write_spec_record',
-          writeEnvironment: 'browser',
-          sdkType: 'firebase/firestore browser SDK',
-          targetPath: SPEC_DOC_PATH(projectId),
-          authUid: userId,
-          permissionMode: 'client_firestore_rules',
-        };
+        return payload.diagnostic;
       } catch (error) {
         if (error instanceof SpecPersistenceError) {
           throw error;
         }
         const diagnostics: SpecPersistenceDiagnostics = {
-          ...baseDiagnostics,
+          projectId,
+          userId: authUid,
+          workspaceId: null,
           targetWriteDestination: SPEC_DOC_PATH(projectId),
           operation: 'insert',
           runtime: 'client',
