@@ -320,6 +320,22 @@ export interface ReadinessSpec {
   blockers: string[];           // human-readable list of what's missing
 }
 
+export interface SpecValidationError {
+  code:
+    | 'duplicate_page_id'
+    | 'duplicate_route'
+    | 'nav_missing_page'
+    | 'component_missing_model'
+    | 'no_meaningful_content';
+  message: string;
+  path: string;
+}
+
+export interface SpecValidationResult {
+  valid: boolean;
+  errors: SpecValidationError[];
+}
+
 // ---------------------------------------------------------------------------
 // Root AppSpec type
 // ---------------------------------------------------------------------------
@@ -546,102 +562,312 @@ function withLegacyAliases(spec: AppSpec): AppSpec {
   };
 }
 
-export interface AppSpecPatch {
-  meta?: Partial<AppMetadata>;
-  product?: Partial<ProductDefinition>;
-  navigation?: Partial<AppNavigation>;
-  pages?: AppPage[];
-  dataModels?: DataModel[];
-  workflows?: UserFlow[];
-  ui?: Partial<DesignSystemSpec>;
-  integrations?: IntegrationSpec[];
-  auth?: AuthSpec | null;
-}
+const DEFAULT_DESIGN: DesignSystemSpec = {
+  theme: 'light',
+  brand: {
+    primaryColor: '#4F46E5',
+    accentColor: '#7C3AED',
+    neutralColor: '#6B7280',
+    fontFamily: 'Inter',
+    borderRadius: 'md',
+    density: 'balanced',
+  },
+  tokens: { colors: {}, fontSizes: {}, spacing: {} },
+};
 
-export function mergeSpec(existingSpec: AppSpec, patch: AppSpecPatch): AppSpec {
-  const next: AppSpec = {
-    ...existingSpec,
-    meta: patch.meta ? { ...existingSpec.meta, ...patch.meta } : existingSpec.meta,
-    product: patch.product ? { ...existingSpec.product, ...patch.product } : existingSpec.product,
-    navigation: patch.navigation
-      ? {
-          ...existingSpec.navigation,
-          ...patch.navigation,
-          primary: patch.navigation.primary ?? existingSpec.navigation.primary,
-          secondary: patch.navigation.secondary ?? existingSpec.navigation.secondary,
-          footerLinks: patch.navigation.footerLinks ?? existingSpec.navigation.footerLinks,
-        }
-      : existingSpec.navigation,
-    pages: patch.pages ?? existingSpec.pages,
-    dataModels: patch.dataModels ?? existingSpec.dataModels,
-    workflows: patch.workflows ?? existingSpec.workflows,
-    ui: patch.ui
-      ? {
-          ...existingSpec.ui,
-          ...patch.ui,
-          brand: patch.ui.brand
-            ? { ...existingSpec.ui.brand, ...patch.ui.brand }
-            : existingSpec.ui.brand,
-          tokens: patch.ui.tokens
-            ? {
-                colors: { ...existingSpec.ui.tokens.colors, ...patch.ui.tokens.colors },
-                fontSizes: { ...existingSpec.ui.tokens.fontSizes, ...patch.ui.tokens.fontSizes },
-                spacing: { ...existingSpec.ui.tokens.spacing, ...patch.ui.tokens.spacing },
-              }
-            : existingSpec.ui.tokens,
-        }
-      : existingSpec.ui,
-    integrations: patch.integrations ?? existingSpec.integrations,
-    auth: patch.auth === undefined ? existingSpec.auth : patch.auth,
-    updatedAt: new Date().toISOString(),
-    version: existingSpec.version + 1,
-  };
+const slugify = (value: string): string =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
-  const withAliases = withLegacyAliases(next);
-  withAliases.readiness = computeReadiness(withAliases);
-  return withAliases;
-}
+const toTitleCase = (value: string): string =>
+  value
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 
-export function normalizeAppSpec(raw: AppSpec): AppSpec {
-  const fallback = blankAppSpec(raw.projectId ?? '', raw.metadata?.name ?? raw.meta?.name ?? 'Untitled');
-  const meta = raw.meta ?? raw.metadata ?? { name: 'Untitled', slug: 'untitled', summary: '', category: 'other', tags: [] };
-  const pages = raw.pages ?? raw.structure?.pages ?? [];
-  const navigation = raw.navigation ?? raw.structure?.navigation ?? { primary: [] };
-  const dataModels = raw.dataModels ?? raw.data?.models ?? [];
-  const workflows = raw.workflows ?? raw.behavior?.userFlows ?? [];
-  const ui = raw.ui ?? raw.design ?? {
-    theme: 'light',
-    brand: {
-      primaryColor: '#4F46E5',
-      accentColor: '#7C3AED',
-      neutralColor: '#6B7280',
-      fontFamily: 'Inter',
-      borderRadius: 'md',
-      density: 'balanced',
-    },
-    tokens: { colors: {}, fontSizes: {}, spacing: {} },
-  };
-  const auth = raw.auth ?? raw.data?.auth ?? null;
+const getComponentModelRefs = (component: AppComponent): string[] => {
+  const refs = new Set<string>();
+  const props = component.props || {};
+  for (const [key, rawValue] of Object.entries(props)) {
+    if (typeof rawValue !== 'string') continue;
+    const normalizedKey = key.toLowerCase();
+    if (!/(model|entity)/.test(normalizedKey)) continue;
+    const value = rawValue.trim();
+    if (value) refs.add(value);
+  }
+  return [...refs];
+};
 
-  const normalized: AppSpec = {
-    ...raw,
-    meta,
-    product: raw.product ?? fallback.product,
-    navigation,
-    pages,
-    dataModels,
-    workflows,
-    ui,
-    integrations: raw.integrations ?? [],
-    auth,
-    build: raw.build ?? fallback.build,
-    deployment: raw.deployment ?? fallback.deployment,
-  };
+/**
+ * Normalize AppSpec into a fully-usable shape for Plan/Build.
+ * Every update should pass through this before validation/persist.
+ */
+export function normalizeSpec(spec: AppSpec): AppSpec {
+  const normalized = structuredClone(spec) as AppSpec;
 
-  return withLegacyAliases({
-    ...normalized,
-    readiness: computeReadiness(normalized),
+  // 1) Ensure pages have id/slug/sections/components
+  normalized.structure.pages = normalized.structure.pages.map((page, pageIndex) => {
+    const pageSlug = slugify(page.slug || page.name || `page-${pageIndex + 1}`) || `page-${pageIndex + 1}`;
+    const pageId = page.id?.trim() || pageSlug;
+    const pageName = page.name?.trim() || toTitleCase(pageSlug);
+
+    let sections = Array.isArray(page.sections) ? page.sections : [];
+    sections = sections.map((section, sectionIndex) => {
+      const sectionId = section.id?.trim() || `${pageId}-section-${sectionIndex + 1}`;
+      let components = Array.isArray(section.components) ? section.components : [];
+      if (components.length === 0) {
+        components = [{
+          id: `${sectionId}-content`,
+          type: 'text',
+          name: `${pageName} content`,
+          props: { text: `${pageName} content area` },
+        }];
+      }
+      return {
+        ...section,
+        id: sectionId,
+        name: section.name?.trim() || toTitleCase(section.type || `section ${sectionIndex + 1}`),
+        type: section.type || 'custom',
+        props: section.props || {},
+        components: components.map((component, componentIndex) => ({
+          ...component,
+          id: component.id?.trim() || `${sectionId}-component-${componentIndex + 1}`,
+          name: component.name?.trim() || toTitleCase(component.type || `component ${componentIndex + 1}`),
+          type: component.type || 'custom',
+          props: component.props || {},
+        })),
+      };
+    });
+
+    // 2) Inject header section if missing
+    const hasHeader = sections.some(s => s.type === 'header' || s.type === 'navbar');
+    if (!hasHeader) {
+      sections = [{
+        id: `${pageId}-header`,
+        type: 'header',
+        name: 'Header',
+        props: {},
+        components: [{
+          id: `${pageId}-header-nav`,
+          type: 'navigation',
+          name: 'Primary Navigation',
+          props: { variant: 'primary' },
+        }],
+      }, ...sections];
+    }
+
+    if (sections.length === 0) {
+      sections = [{
+        id: `${pageId}-content`,
+        type: 'custom',
+        name: 'Content',
+        props: {},
+        components: [{
+          id: `${pageId}-content-component`,
+          type: 'text',
+          name: `${pageName} content`,
+          props: { text: `${pageName} content area` },
+        }],
+      }];
+    }
+
+    return {
+      ...page,
+      id: pageId,
+      slug: pageSlug,
+      name: pageName,
+      purpose: page.purpose?.trim() || `${pageName} page`,
+      sections,
+    };
   });
+
+  // 3) Enforce minimum 2 pages
+  while (normalized.structure.pages.length < 2) {
+    const isFirst = normalized.structure.pages.length === 0;
+    const slug = isFirst ? 'home' : 'overview';
+    const id = slug;
+    const name = toTitleCase(slug);
+    normalized.structure.pages.push({
+      id,
+      slug,
+      name,
+      purpose: isFirst ? 'Primary landing page' : 'Secondary workflow page',
+      sections: [
+        {
+          id: `${id}-header`,
+          type: 'header',
+          name: 'Header',
+          props: {},
+          components: [{
+            id: `${id}-header-nav`,
+            type: 'navigation',
+            name: 'Primary Navigation',
+            props: { variant: 'primary' },
+          }],
+        },
+        {
+          id: `${id}-content`,
+          type: 'custom',
+          name: 'Content',
+          props: {},
+          components: [{
+            id: `${id}-content-component`,
+            type: 'text',
+            name: `${name} content`,
+            props: { text: `${name} content area` },
+          }],
+        },
+      ],
+    });
+  }
+
+  // 4) Ensure every page has a route entry
+  const existingRoutesByPageId = new Map(
+    normalized.structure.routes.map(route => [route.pageId, route]),
+  );
+  normalized.structure.routes = normalized.structure.pages.map((page, index) => {
+    const existing = existingRoutesByPageId.get(page.id);
+    const path = existing?.path?.trim()
+      || (index === 0 ? '/' : `/${page.slug}`);
+    return {
+      id: existing?.id?.trim() || `route-${page.id}`,
+      path,
+      name: existing?.name?.trim() || page.name,
+      pageId: page.id,
+      isPublic: existing?.isPublic ?? true,
+      requiresAuth: existing?.requiresAuth ?? false,
+    };
+  });
+
+  // 5) Generate navigation if missing
+  if (!normalized.structure.navigation?.primary?.length) {
+    normalized.structure.navigation = {
+      ...(normalized.structure.navigation || { primary: [] }),
+      primary: normalized.structure.routes.map(route => ({
+        label: route.name || toTitleCase(route.pageId),
+        href: route.path,
+        requiresAuth: route.requiresAuth,
+      })),
+    };
+  }
+
+  // 6) Create missing data models for referenced components
+  const modelNames = new Set(normalized.data.models.map(model => model.name));
+  for (const page of normalized.structure.pages) {
+    for (const section of page.sections) {
+      for (const component of section.components) {
+        for (const ref of getComponentModelRefs(component)) {
+          if (modelNames.has(ref)) continue;
+          const modelId = slugify(ref) || `model-${normalized.data.models.length + 1}`;
+          normalized.data.models.push({
+            id: modelId,
+            name: ref,
+            tableName: slugify(ref) || modelId,
+            fields: [
+              { name: 'id', type: 'uuid', required: true, unique: true },
+              { name: 'createdAt', type: 'date', required: true },
+            ],
+            relations: [],
+          });
+          modelNames.add(ref);
+        }
+      }
+    }
+  }
+
+  // 7) Apply UI defaults
+  normalized.design = {
+    ...DEFAULT_DESIGN,
+    ...normalized.design,
+    brand: {
+      ...DEFAULT_DESIGN.brand,
+      ...(normalized.design?.brand || {}),
+    },
+    tokens: {
+      ...DEFAULT_DESIGN.tokens,
+      ...(normalized.design?.tokens || {}),
+    },
+  };
+
+  return normalized;
+}
+
+export function validateSpec(spec: AppSpec): SpecValidationResult {
+  const errors: SpecValidationError[] = [];
+
+  const seenPageIds = new Set<string>();
+  spec.structure.pages.forEach((page, index) => {
+    if (seenPageIds.has(page.id)) {
+      errors.push({
+        code: 'duplicate_page_id',
+        message: `Duplicate page id "${page.id}" found.`,
+        path: `structure.pages[${index}].id`,
+      });
+    }
+    seenPageIds.add(page.id);
+  });
+
+  const seenRoutes = new Set<string>();
+  spec.structure.routes.forEach((route, index) => {
+    if (seenRoutes.has(route.path)) {
+      errors.push({
+        code: 'duplicate_route',
+        message: `Duplicate route path "${route.path}" found.`,
+        path: `structure.routes[${index}].path`,
+      });
+    }
+    seenRoutes.add(route.path);
+  });
+
+  const knownRoutePaths = new Set(spec.structure.routes.map(route => route.path));
+  spec.structure.navigation.primary.forEach((item, index) => {
+    if (!knownRoutePaths.has(item.href)) {
+      errors.push({
+        code: 'nav_missing_page',
+        message: `Navigation item "${item.label}" points to missing page route "${item.href}".`,
+        path: `structure.navigation.primary[${index}].href`,
+      });
+    }
+  });
+
+  const knownModelNames = new Set(spec.data.models.map(model => model.name));
+  spec.structure.pages.forEach((page, pageIndex) => {
+    page.sections.forEach((section, sectionIndex) => {
+      section.components.forEach((component, componentIndex) => {
+        for (const modelRef of getComponentModelRefs(component)) {
+          if (!knownModelNames.has(modelRef)) {
+            errors.push({
+              code: 'component_missing_model',
+              message: `Component "${component.name}" references missing model "${modelRef}".`,
+              path: `structure.pages[${pageIndex}].sections[${sectionIndex}].components[${componentIndex}]`,
+            });
+          }
+        }
+      });
+    });
+  });
+
+  const hasMeaningfulContent =
+    Boolean(spec.metadata.summary.trim()) ||
+    Boolean(spec.product.primaryWorkflow.trim()) ||
+    spec.structure.pages.some((page) =>
+      page.sections.some((section) =>
+        section.components.some((component) => component.type !== 'navigation'),
+      ),
+    );
+  if (!hasMeaningfulContent) {
+    errors.push({
+      code: 'no_meaningful_content',
+      message: 'App spec has no meaningful content (summary, primary workflow, or functional components).',
+      path: 'metadata.summary',
+    });
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
 }
 
 /** Derive readiness from current spec state. */

@@ -34,7 +34,7 @@ import { useAppState } from '../context/AppStateContext';
 import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import type { BuildRecord, BuildStep, BuildLogEntry } from '../lib/appSpec';
-import { BUILDS_COLLECTION } from '../lib/appSpec';
+import { BUILDS_COLLECTION, validateSpec } from '../lib/appSpec';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -187,6 +187,14 @@ export default function Build({ profile }: { profile: any }) {
     if (!canBuild || !spec || !projectId || !auth.currentUser || isRunning) return;
 
     // Readiness gate — never start if blockers exist
+    const validation = validateSpec(spec);
+    if (!validation.valid) {
+      toast.error('Spec is invalid', {
+        description: validation.errors[0]?.message ?? 'Validation failed',
+        action: { label: 'Fix in Plan', onClick: () => navigate(`/studio/${projectId}/plan`) },
+      });
+      return;
+    }
     if (spec.readiness.blockers.length > 0) {
       toast.error('Spec has blockers', {
         description: spec.readiness.blockers[0],
@@ -230,6 +238,10 @@ export default function Build({ profile }: { profile: any }) {
       updateStep('validate', 'running');
       addLog('Validating AppSpec…', 'info', 'validate');
       const readiness = spec.readiness;
+      const validation = validateSpec(spec);
+      if (!validation.valid) {
+        throw new Error(`Spec validation failed: ${validation.errors.map(error => error.message).join('; ')}`);
+      }
       if (readiness.blockers.length > 0) {
         throw new Error(`Spec validation failed: ${readiness.blockers.join('; ')}`);
       }

@@ -18,12 +18,10 @@ import type {
   AppAction,
   IntegrationSpec,
   DesignSystemSpec,
-  UISpec,
   BuildTargetSpec,
   DeploymentTargetSpec,
   AppConstraints,
 } from './appSpec';
-import { computeReadiness } from './appSpec';
 
 // ---------------------------------------------------------------------------
 // Patch operation union
@@ -228,10 +226,6 @@ export function applyPatch(
       next.design = { ...next.design, ...patch.payload };
       break;
 
-    case 'set_ui':
-      next.ui = { ...next.ui, ...patch.payload };
-      break;
-
     case 'add_model':
       next.data = { ...next.data, models: [...next.data.models, patch.payload] };
       break;
@@ -314,8 +308,6 @@ export function applyPatch(
       break;
   }
 
-  // Always recompute readiness after any patch
-  next.readiness = computeReadiness(next);
   return next;
 }
 
