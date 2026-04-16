@@ -8,6 +8,7 @@ import { computeReadiness } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import { toast } from 'sonner';
+import { createCheckpoint } from '../lib/projectCheckpoints';
 
 interface ChatMessage {
   id: string;
@@ -22,6 +23,8 @@ interface ChatMessage {
     deployed: boolean;
   };
 }
+
+type PlanningStage = 'idle' | 'structuring' | 'defining_pages' | 'building_ui';
 
 const toSlug = (value: string) =>
   value
@@ -130,15 +133,26 @@ const buildSteps: BuildStep[] = [
   { id: 'build', name: 'Build app', status: 'done' },
 ];
 
+const planningStatusCopy: Record<PlanningStage, string> = {
+  idle: 'Waiting for input',
+  structuring: 'Structuring app',
+  defining_pages: 'Defining pages',
+  building_ui: 'Building UI',
+};
+
 export default function Builder() {
   const { projectId } = useParams<{ projectId: string }>();
   const {
     spec,
     latestBuild,
     latestDeployment,
+    versions,
     patchSpecBatch,
     saveBuild,
     saveDeployment,
+    createVersion,
+    undoLastChange,
+    restoreVersion,
     saving,
   } = useAppState();
 
@@ -147,8 +161,41 @@ export default function Builder() {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [building, setBuilding] = useState(false);
   const [deploying, setDeploying] = useState(false);
+  const [planningStage, setPlanningStage] = useState<PlanningStage>('idle');
+  const [planningSpec, setPlanningSpec] = useState<AppSpec | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [checkpointModalOpen, setCheckpointModalOpen] = useState(false);
+  const [checkpointName, setCheckpointName] = useState('');
+  const [savingCheckpoint, setSavingCheckpoint] = useState(false);
 
-  const computedReadiness = useMemo(() => readinessScore(spec), [spec]);
+  const activeSpec = planningSpec ?? spec;
+  const computedReadiness = useMemo(() => readinessScore(activeSpec), [activeSpec]);
+  const readiness = useMemo(() => computeReadiness(activeSpec), [activeSpec]);
+
+  const planningReadinessItems = useMemo(() => {
+    if (!activeSpec) {
+      return [
+        { label: 'Pages defined', done: false },
+        { label: 'Flows defined', done: false },
+        { label: 'Data model defined', done: false },
+        { label: 'UI structure defined', done: false },
+      ];
+    }
+    return [
+      { label: 'Pages defined', done: activeSpec.structure.pages.length > 0 },
+      { label: 'Flows defined', done: activeSpec.behavior.userFlows.length > 0 || Boolean(activeSpec.product.primaryWorkflow?.trim()) },
+      { label: 'Data model defined', done: activeSpec.data.models.length > 0 || !activeSpec.product.constraints.requiresDatabase },
+      { label: 'UI structure defined', done: activeSpec.structure.pages.some(page => page.sections.length > 0) },
+    ];
+  }, [activeSpec]);
+
+  const lastVersion = versions[0] ?? null;
+  const lastChangeSummary = lastVersion?.source?.planSummary ?? 'No saved changes yet';
+  const specStatusLabel = building
+    ? planningStatusCopy[planningStage]
+    : !spec
+    ? 'Initializing spec'
+    : 'Ready';
 
   const runTurn = async () => {
     if (!input.trim() || !spec || !projectId || building) return;
@@ -161,15 +208,31 @@ export default function Builder() {
     setChat(prev => [...prev, userMessage]);
     setInput('');
     setBuilding(true);
+    setPlanningStage('structuring');
+    setPlanningSpec(spec);
 
     const patch = makeSpecPatches(spec, userText);
     let persisted = false;
     let nextSpec = spec;
 
     try {
+      setPlanningStage('defining_pages');
+      setPlanningSpec(applyPatches(spec, patch.slice(0, 1), 'plan'));
+      setPlanningStage('building_ui');
+      const stagedSpec = applyPatches(spec, patch, 'plan');
+      setPlanningSpec(stagedSpec);
       await patchSpecBatch(patch, 'plan');
       persisted = true;
-      nextSpec = applyPatches(spec, patch, 'plan');
+      nextSpec = stagedSpec;
+      await createVersion(
+        nextSpec,
+        {
+          userRequest: userText,
+          planSummary: `Applied ${patch.length} change(s): ${userText.slice(0, 88)}`,
+          patchType: 'patch',
+        },
+        spec,
+      );
     } catch (error: any) {
       toast.error('Failed to persist spec patch', {
         description: error?.message ?? 'Unknown persistence error',
@@ -271,6 +334,8 @@ export default function Builder() {
     };
     setChat(prev => [...prev, assistantMessage]);
     setBuilding(false);
+    setPlanningStage('idle');
+    setPlanningSpec(null);
   };
 
   const deployEnabled = latestBuild?.status === 'succeeded' && !deploying;
@@ -296,6 +361,28 @@ export default function Builder() {
       toast.error('Deployment failed', { description: error?.message ?? 'Unknown deploy error' });
     } finally {
       setDeploying(false);
+    }
+  };
+
+  const handleSaveCheckpoint = async () => {
+    if (!projectId || !lastVersion || !checkpointName.trim()) return;
+    setSavingCheckpoint(true);
+    try {
+      await createCheckpoint({
+        projectId,
+        versionId: lastVersion.id,
+        versionNumber: lastVersion.versionNumber,
+        name: checkpointName.trim(),
+      });
+      toast.success('Checkpoint saved', {
+        description: `Saved for v${lastVersion.versionNumber}`,
+      });
+      setCheckpointModalOpen(false);
+      setCheckpointName('');
+    } catch (error: any) {
+      toast.error('Failed to save checkpoint', { description: error?.message ?? 'Unknown checkpoint error' });
+    } finally {
+      setSavingCheckpoint(false);
     }
   };
 
@@ -339,9 +426,14 @@ export default function Builder() {
       <section className="col-span-6 flex flex-col min-h-0">
         <div className="p-4 border-b border-[#1a1a1a] flex items-center justify-between">
           <h2 className="font-mono text-xs uppercase tracking-widest">Live App Preview</h2>
-          <span className="text-[10px] text-[#777] font-mono">
-            {latestBuild?.status === 'succeeded' ? 'Preview is synced to latest build' : 'Awaiting successful build'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] px-2 py-1 rounded-full bg-[#101720] border border-[#1d3d5d] text-[#8cc8ff] font-mono">
+              v{activeSpec?.version ?? 1}
+            </span>
+            <span className="text-[10px] text-[#777] font-mono">
+              {latestBuild?.status === 'succeeded' ? 'Preview is synced to latest build' : planningStatusCopy[planningStage]}
+            </span>
+          </div>
         </div>
         <div className="flex-1 p-4">
           {previewHtml ? (
@@ -352,8 +444,9 @@ export default function Builder() {
               sandbox="allow-scripts allow-forms allow-modals"
             />
           ) : (
-            <div className="h-full border border-dashed border-[#333] rounded-lg flex items-center justify-center text-[#666] font-mono text-xs">
-              Send a message to generate and preview an app.
+            <div className="h-full border border-dashed border-[#333] rounded-lg flex flex-col items-center justify-center text-[#666] font-mono text-xs gap-3">
+              <p className="text-[#9aa5b1]">{planningStatusCopy[planningStage]}</p>
+              <p>{building ? 'System is preparing your app preview...' : 'Preview initializes as soon as planning starts.'}</p>
             </div>
           )}
         </div>
@@ -363,15 +456,55 @@ export default function Builder() {
         <h2 className="font-mono text-xs uppercase tracking-widest">System State</h2>
 
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
-          <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Spec</p>
-          <p className="text-sm text-[#ddd]">{spec ? spec.metadata.name : 'No spec'}</p>
-          <p className="text-xs text-[#888] mt-1">Version: {spec?.version ?? 0}</p>
+          <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Spec Status</p>
+          <p className="text-sm text-[#ddd]">{specStatusLabel}</p>
+          <p className="text-xs text-[#888] mt-1">Version: v{activeSpec?.version ?? 1}</p>
+          <p className="text-xs text-[#888] mt-1">Last change: {lastChangeSummary}</p>
         </div>
 
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
           <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Readiness</p>
           <p className="text-xl font-semibold">{computedReadiness}%</p>
-          <p className="text-xs text-[#888] mt-1">{spec?.readiness.blockers.length ?? 0} blockers</p>
+          <p className="text-xs text-[#888] mt-1">{readiness.blockers.length} blockers</p>
+          <ul className="mt-3 space-y-1">
+            {planningReadinessItems.map((item) => (
+              <li key={item.label} className="text-xs flex items-center justify-between">
+                <span className="text-[#b8b8b8]">{item.label}</span>
+                <span className={item.done ? 'text-[#7fe2a1]' : 'text-[#888]'}>{item.done ? 'Done' : 'Pending'}</span>
+              </li>
+            ))}
+          </ul>
+          {readiness.blockers.length > 0 && (
+            <ul className="mt-3 space-y-1">
+              {readiness.blockers.slice(0, 3).map((blocker) => (
+                <li key={blocker} className="text-[11px] text-[#d1a56a]">• {blocker}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3 space-y-2">
+          <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Version Controls</p>
+          <button
+            onClick={() => undoLastChange().catch((error: any) => toast.error('Undo failed', { description: error?.message ?? 'Unknown undo error' }))}
+            disabled={versions.length < 2}
+            className="w-full bg-[#111] border border-[#333] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg py-2 text-xs font-mono uppercase tracking-widest"
+          >
+            Undo
+          </button>
+          <button
+            onClick={() => setHistoryOpen(true)}
+            className="w-full bg-[#111] border border-[#333] rounded-lg py-2 text-xs font-mono uppercase tracking-widest"
+          >
+            Open history
+          </button>
+          <button
+            onClick={() => setCheckpointModalOpen(true)}
+            disabled={!lastVersion}
+            className="w-full bg-[#111] border border-[#333] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg py-2 text-xs font-mono uppercase tracking-widest"
+          >
+            Save checkpoint
+          </button>
         </div>
 
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
@@ -397,6 +530,63 @@ export default function Builder() {
           </button>
         </div>
       </section>
+
+      {historyOpen && (
+        <div className="fixed inset-0 bg-black/70 flex justify-end z-30">
+          <div className="w-[420px] h-full bg-[#090909] border-l border-[#1f1f1f] p-4 overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-mono text-xs uppercase tracking-widest">Version history</h3>
+              <button onClick={() => setHistoryOpen(false)} className="text-xs text-[#8f8f8f]">Close</button>
+            </div>
+            <div className="space-y-3">
+              {versions.length === 0 ? (
+                <p className="text-xs text-[#888]">Initializing spec</p>
+              ) : (
+                versions.map((version) => (
+                  <div key={version.id} className="border border-[#1f1f1f] rounded-lg p-3">
+                    <p className="text-xs text-[#d9d9d9] font-mono">v{version.versionNumber}</p>
+                    <p className="text-[11px] text-[#8f8f8f] mt-1">{version.source?.planSummary ?? 'Snapshot saved'}</p>
+                    <button
+                      onClick={() => restoreVersion(version.id).then(() => {
+                        toast.success(`Restored v${version.versionNumber}`);
+                        setHistoryOpen(false);
+                      }).catch((error: any) => toast.error('Restore failed', { description: error?.message ?? 'Unknown restore error' }))}
+                      className="mt-2 w-full bg-[#101010] border border-[#313131] rounded-lg py-2 text-xs"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {checkpointModalOpen && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-30">
+          <div className="w-[360px] bg-[#090909] border border-[#1f1f1f] rounded-xl p-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest">Save checkpoint</h3>
+            <p className="text-xs text-[#888] mt-2">Store a named restore point for the current version.</p>
+            <input
+              value={checkpointName}
+              onChange={(event) => setCheckpointName(event.target.value)}
+              placeholder="Checkpoint name"
+              className="w-full mt-3 bg-[#101010] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm"
+            />
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button onClick={() => setCheckpointModalOpen(false)} className="text-xs text-[#9a9a9a]">Cancel</button>
+              <button
+                onClick={handleSaveCheckpoint}
+                disabled={savingCheckpoint || !checkpointName.trim()}
+                className="bg-[#0074D9] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-widest"
+              >
+                {savingCheckpoint ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
