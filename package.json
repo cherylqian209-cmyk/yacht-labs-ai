@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "start": "next start",
+    "dev": "node scripts/generate-favicons.mjs && next dev",
+    "start": "node scripts/generate-favicons.mjs && next start",
     "postinstall": "prisma generate",
-    "prebuild": "if [ -f scripts/check-merge-conflicts.mjs ]; then node scripts/check-merge-conflicts.mjs; else echo 'check-merge-conflicts script missing, skipping'; fi",
+    "prebuild": "node scripts/generate-favicons.mjs && if [ -f scripts/check-merge-conflicts.mjs ]; then node scripts/check-merge-conflicts.mjs; else echo 'check-merge-conflicts script missing, skipping'; fi",
     "build": "next build",
     "preview": "next start",
     "clean": "rm -rf dist",

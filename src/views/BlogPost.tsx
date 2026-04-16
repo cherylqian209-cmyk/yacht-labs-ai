@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Share2, Twitter, Linkedin } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup, signInWithRedirect } from '../firebase';
+import { Logo } from '../components/Logo';
 import { BLOG_DATA } from '../lib/blogData';
 
 export default function BlogPost() {
@@ -67,10 +68,8 @@ export default function BlogPost() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
-            <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
-              ))}
+            <div className="flex h-5 w-5 items-center justify-center bg-white">
+              <Logo size={20} />
             </div>
             <span className="font-mono text-xl tracking-tighter uppercase hidden sm:inline-block">Yacht Labs</span>
           </Link>

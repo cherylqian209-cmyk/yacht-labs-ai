@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Logo } from '../components/Logo';
 import { fetchPublicGalleryPage, createGalleryPreviewSrcDoc, formatGalleryDate, type PublicGalleryItem } from '../lib/publicGallery';
 
 const PAGE_SIZE = 12;
@@ -60,10 +61,8 @@ export default function Gallery() {
             <span className="text-xs font-mono uppercase tracking-widest">Back</span>
           </Link>
           <div className="w-px h-4 bg-zinc-800 mx-2" />
-          <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-            ))}
+          <div className="flex h-5 w-5 items-center justify-center bg-white">
+            <Logo size={20} />
           </div>
           <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
