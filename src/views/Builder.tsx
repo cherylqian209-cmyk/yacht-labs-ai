@@ -47,10 +47,34 @@ export default function Builder() {
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [buildFailure, setBuildFailure] = useState<string | null>(null);
   const [lastPrompt, setLastPrompt] = useState<string>('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [checkpointModalOpen, setCheckpointModalOpen] = useState(false);
+  const [checkpointName, setCheckpointName] = useState('');
+  const [savingCheckpoint, setSavingCheckpoint] = useState(false);
+
+  const versions: Array<{ id: string; versionNumber: number; source?: { planSummary?: string } }> = [];
 
   const readiness = useMemo(() => computeReadiness(spec), [spec]);
   const canRunBuild = readiness.score >= BUILDER_READINESS_THRESHOLD;
   const buildStatus = latestBuild?.status ?? (isBuilding ? 'building' : 'idle');
+  const activeSpec = spec;
+  const specStatusLabel = activeSpec ? (saving ? 'Saving spec…' : 'Spec loaded') : 'No spec yet';
+  const lastChangeSummary = chat.length > 0
+    ? new Date(chat[chat.length - 1].createdAt).toLocaleString()
+    : 'No agent turns yet';
+  const restoreVersion = async (_versionId: string): Promise<void> => {
+    throw new Error('Version restore is not available in this view.');
+  };
+  const handleSaveCheckpoint = async (): Promise<void> => {
+    setSavingCheckpoint(true);
+    try {
+      toast.info('Checkpointing is not available in this view.');
+      setCheckpointModalOpen(false);
+      setCheckpointName('');
+    } finally {
+      setSavingCheckpoint(false);
+    }
+  };
 
 
   useEffect(() => {

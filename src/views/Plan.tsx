@@ -121,7 +121,7 @@ const QUICK_ACTIONS = [
 export default function Plan({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving, versions, restoreVersion, undoLastChange } = useAppState();
+  const { project, spec, patchSpecBatch, saving, versions, restoreVersion, undoLastChange } = useAppState();
 
   const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [input, setInput] = useState('');
@@ -168,7 +168,7 @@ export default function Plan({ profile }: { profile: any }) {
       integrations_decided: 'Decide and configure required integrations.',
       acceptance_criteria_defined: 'Write acceptance criteria for the MVP.',
     };
-    const derived = spec.readiness.missingItems.slice(0, 3).map(item => labels[item] ?? `Address readiness gap: ${item}`);
+    const derived = spec.readiness.blockers.slice(0, 3).map(item => labels[item] ?? item);
     if (derived.length > 0) setSuggestedActions(prev => (prev.length > 0 ? prev : derived));
   }, [spec]);
 
@@ -204,15 +204,16 @@ export default function Plan({ profile }: { profile: any }) {
       } catch {
         parsed = { patches: [] };
       }
-      const parsedPatches = (parsed.specPatches ?? []).filter(isSpecPatch);
+      const parsedPatches = (parsed.patches ?? []).filter(isSpecPatch);
 
+      let persistedSpec = false;
       // Apply patches to AppSpec
       if (parsedPatches.length > 0 && spec) {
         try {
           await patchSpecBatch(parsedPatches, 'plan');
+          persistedSpec = true;
           trackEvent('plan_spec_patched', { projectId, patchCount: parsedPatches.length });
         } catch (err: any) {
-          patchPersistenceFailed = true;
           console.error('Spec patch failed:', err);
           toast.error('Spec update failed', { description: err.message });
         }
@@ -221,15 +222,13 @@ export default function Plan({ profile }: { profile: any }) {
       setSuggestedActions([]);
 
       // Persist assistant message
-      const assistantContent = persistedSpec
-        ? parsed.message
-        : 'I generated an AppSpec draft but could not persist it. Nothing was saved yet — please retry.';
-
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
-        content: (parsed.patches && parsed.patches.length > 0)
+        content: persistedSpec
+          ? ((parsed.patches && parsed.patches.length > 0)
           ? `Applied ${parsed.patches.length} spec patch${parsed.patches.length > 1 ? 'es' : ''}.`
-          : 'No spec changes were returned.',
+          : 'No spec changes were returned.')
+          : 'I generated patches but could not persist them. Please retry.',
         patches: parsed.patches ?? [],
         timestamp: serverTimestamp(),
       };
@@ -413,15 +412,13 @@ export default function Plan({ profile }: { profile: any }) {
             ) : (
               <div className="space-y-1.5">
                 {[
-                  { label: 'Problem defined', ok: readiness?.problemDefined },
-                  { label: 'Target users', ok: readiness?.targetUsersDefined },
-                  { label: 'Core pages', ok: readiness?.corePagesDefined },
-                  { label: 'Primary workflow', ok: readiness?.primaryWorkflowDefined },
-                  { label: 'Data model', ok: readiness?.dataModelDefined },
-                  { label: 'Auth decided', ok: readiness?.authDecided },
-                  { label: 'Design direction', ok: readiness?.designDirectionDefined },
-                  { label: 'Integrations decided', ok: readiness?.integrationsDecided },
-                  { label: 'Acceptance criteria', ok: readiness?.acceptanceCriteriaDefined },
+                  { label: 'Core pages', ok: readiness?.hasPages },
+                  { label: 'Navigation', ok: readiness?.hasNavigation },
+                  { label: 'Primary workflow', ok: readiness?.hasPrimaryFlow },
+                  { label: 'Core content', ok: readiness?.hasCoreContent },
+                  { label: 'Data model', ok: readiness?.hasRequiredDataModel },
+                  { label: 'Auth configured', ok: readiness?.hasAuthConfigured },
+                  { label: 'Integrations configured', ok: readiness?.hasIntegrationConfig },
                 ].map(row => (
                   <div key={row.label} className="flex items-center gap-2">
                     {row.ok
@@ -434,7 +431,7 @@ export default function Plan({ profile }: { profile: any }) {
             )}
             {spec && (
               <p className="mt-3 text-[10px] text-[#666] font-mono">
-                Score: {readiness?.readinessScore ?? 0}%
+                Score: {readiness?.score ?? 0}%
               </p>
             )}
             {readiness?.blockers && readiness.blockers.length > 0 && (
@@ -449,15 +446,15 @@ export default function Plan({ profile }: { profile: any }) {
             )}
           </div>
 
-          {import.meta.env.DEV && (
+          {process.env.NODE_ENV !== 'production' && (
             <div className="rounded-xl border border-[#1a1a1a] bg-[#080808] p-4 space-y-1.5">
               <p className="text-[10px] font-mono uppercase tracking-widest text-[#666]">Plan Debug</p>
               <p className="text-[10px] font-mono text-[#555]">appSpec exists: {String(Boolean(spec))}</p>
               <p className="text-[10px] font-mono text-[#555]">appSpec version: {spec?.version ?? 0}</p>
               <p className="text-[10px] font-mono text-[#555]">last spec updated at: {spec?.updatedAt ?? 'n/a'}</p>
-              <p className="text-[10px] font-mono text-[#555]">readiness score: {spec?.readiness.readinessScore ?? 0}%</p>
+              <p className="text-[10px] font-mono text-[#555]">readiness score: {spec?.readiness.score ?? 0}%</p>
               <p className="text-[10px] font-mono text-[#555]">
-                missing readiness items: {(spec?.readiness.missingItems ?? []).join(', ') || 'none'}
+                readiness blockers: {(spec?.readiness.blockers ?? []).join(', ') || 'none'}
               </p>
               <p className="text-[10px] font-mono text-[#555]">last Plan patch applied: {lastAppliedPatchSummary}</p>
             </div>
@@ -475,11 +472,11 @@ export default function Plan({ profile }: { profile: any }) {
                   <p className="text-[10px] text-[#666]">{spec.product.primaryWorkflow}</p>
                 </div>
               )}
-              {spec.pages.length > 0 && (
+              {spec.structure.pages.length > 0 && (
                 <div>
-                  <p className="text-[9px] font-mono uppercase text-[#333] mb-1">Pages ({spec.pages.length})</p>
+                  <p className="text-[9px] font-mono uppercase text-[#333] mb-1">Pages ({spec.structure.pages.length})</p>
                   <ul className="space-y-0.5">
-                    {spec.pages.slice(0, 6).map(p => (
+                    {spec.structure.pages.slice(0, 6).map(p => (
                       <li key={p.id} className="text-[10px] text-[#555] font-mono">/{p.slug}</li>
                     ))}
                   </ul>
