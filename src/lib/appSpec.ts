@@ -408,6 +408,28 @@ export interface DeploymentRecord {
   error?: string;
 }
 
+export interface ProjectSpecVersion {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  spec: AppSpec;
+  createdAt: string;
+  createdBy: AppSpec['source']['lastModifiedBy'] | 'system';
+  sourceVersionId?: string;
+}
+
+export interface ProjectCheckpoint {
+  id: string;
+  projectId: string;
+  versionId: string;
+  versionNumber: number;
+  name: string;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+  pinned: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // Factories
 // ---------------------------------------------------------------------------
@@ -554,3 +576,11 @@ export const DEPLOYMENT_DOC_PATH = (projectId: string, deploymentId: string) =>
   `projects/${projectId}/deployments/${deploymentId}`;
 export const DEPLOYMENTS_COLLECTION = (projectId: string) =>
   `projects/${projectId}/deployments`;
+export const SPEC_VERSIONS_COLLECTION = (projectId: string) =>
+  `projects/${projectId}/specVersions`;
+export const SPEC_VERSION_DOC_PATH = (projectId: string, versionId: string) =>
+  `${SPEC_VERSIONS_COLLECTION(projectId)}/${versionId}`;
+export const CHECKPOINTS_COLLECTION = (projectId: string) =>
+  `projects/${projectId}/checkpoints`;
+export const CHECKPOINT_DOC_PATH = (projectId: string, checkpointId: string) =>
+  `${CHECKPOINTS_COLLECTION(projectId)}/${checkpointId}`;

@@ -4,15 +4,27 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
+  ChevronRight,
   Layers, LayoutDashboard, MousePointer2, Check,
   RotateCcw, RotateCw, Sun, Moon, Save, Code2,
+  Bookmark, Pin, PinOff, History, Trash2,
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 import { useAppState } from '../context/AppStateContext';
-import { auth, db, doc, onSnapshot, setDoc, serverTimestamp } from '../firebase';
+import { collection, db, doc, onSnapshot, orderBy, query } from '../firebase';
+import type { ProjectCheckpoint, ProjectSpecVersion } from '../lib/appSpec';
+import { CHECKPOINTS_COLLECTION, SPEC_VERSIONS_COLLECTION } from '../lib/appSpec';
+import {
+  createCheckpoint,
+  deleteCheckpoint,
+  renameCheckpoint,
+  restoreCheckpoint,
+  setCheckpointPinned,
+} from '../lib/projectCheckpoints';
+import { toast } from 'sonner';
 
 import SchemaRenderer from '../components/playground/SchemaRenderer';
 import CommandBar, { QuickCommandChips } from '../components/playground/CommandBar';
@@ -248,7 +260,10 @@ export default function Playground() {
   const [activeTemplate, setActiveTemplate] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
+  const [showCheckpointsPanel, setShowCheckpointsPanel] = useState(true);
   const [specSeeded, setSpecSeeded] = useState(false);
+  const [versions, setVersions] = useState<ProjectSpecVersion[]>([]);
+  const [checkpoints, setCheckpoints] = useState<ProjectCheckpoint[]>([]);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -278,6 +293,24 @@ export default function Playground() {
     }, 2000);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
   }, [schema, specSeeded]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(collection(db, SPEC_VERSIONS_COLLECTION(projectId)), orderBy('versionNumber', 'desc'));
+    const unsubscribe = onSnapshot(q, (snap) => {
+      setVersions(snap.docs.map((item) => ({ id: item.id, ...(item.data() as Omit<ProjectSpecVersion, 'id'>) })));
+    });
+    return () => unsubscribe();
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(collection(db, CHECKPOINTS_COLLECTION(projectId)), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snap) => {
+      setCheckpoints(snap.docs.map((item) => ({ id: item.id, ...(item.data() as Omit<ProjectCheckpoint, 'id'>) })));
+    });
+    return () => unsubscribe();
+  }, [projectId]);
 
   // Hide hint after 8s or first interaction
   useEffect(() => {
@@ -448,6 +481,48 @@ export default function Playground() {
     dispatch({ type: 'UPDATE', updater: (prev) => ({ ...prev, activePageIndex: pageIdx }) });
     setSelectedId(null);
   }, []);
+
+  const sortedCheckpoints = [...checkpoints].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  const handleSaveCheckpoint = useCallback(
+    async (version: ProjectSpecVersion) => {
+      if (!projectId) return;
+      const name = window.prompt('Checkpoint name', `Milestone v${version.versionNumber}`);
+      if (!name || !name.trim()) return;
+      const description = window.prompt('Description (optional)', '') ?? '';
+      await createCheckpoint({
+        projectId,
+        versionId: version.id,
+        versionNumber: version.versionNumber,
+        name,
+        description,
+      });
+      toast.success(`Saved checkpoint "${name.trim()}"`);
+    },
+    [projectId],
+  );
+
+  const handleSaveCurrentCheckpoint = useCallback(async () => {
+    if (!spec || !projectId) return;
+    const currentVersion = versions.find((v) => v.versionNumber === spec.version);
+    if (!currentVersion) {
+      toast.error('Current version is still syncing. Try again in a moment.');
+      return;
+    }
+    await handleSaveCheckpoint(currentVersion);
+  }, [handleSaveCheckpoint, projectId, spec, versions]);
+
+  const handleRestoreCheckpoint = useCallback(
+    async (checkpoint: ProjectCheckpoint) => {
+      if (!projectId) return;
+      await restoreCheckpoint(projectId, checkpoint);
+      toast.success(`Restored checkpoint "${checkpoint.name}" as a new version`);
+    },
+    [projectId],
+  );
 
   // ---------------------------------------------------------------------------
   // Selected component (for PropertiesPanel)
@@ -625,6 +700,14 @@ export default function Playground() {
 
         {/* Build → navigates to real Build module */}
         <button
+          onClick={handleSaveCurrentCheckpoint}
+          disabled={!spec || versions.length === 0}
+          className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-[#111] hover:bg-[#1a1a1a] border border-[#222] text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <Bookmark size={13} />
+          <span>Save checkpoint</span>
+        </button>
+        <button
           onClick={() => projectId && navigate(`/studio/${projectId}/build`)}
           className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-[#0074D9] hover:bg-[#0060bb] text-white text-xs font-semibold rounded-lg transition-all"
         >
@@ -683,6 +766,76 @@ export default function Playground() {
       {/* Main content: canvas + properties panel */}
       {/* ------------------------------------------------------------------ */}
       <div className="flex flex-1 overflow-hidden">
+        <div className={`shrink-0 border-r border-[#151515] bg-[#060606] transition-all ${showCheckpointsPanel ? 'w-[320px]' : 'w-[46px]'}`}>
+          <div className="h-10 px-3 border-b border-[#111] flex items-center justify-between">
+            {showCheckpointsPanel ? (
+              <p className="text-[10px] text-[#777] font-mono uppercase tracking-widest flex items-center gap-1.5">
+                <History size={11} />
+                Version checkpoints
+              </p>
+            ) : null}
+            <button
+              onClick={() => setShowCheckpointsPanel((v) => !v)}
+              className="p-1 text-[#666] hover:text-white"
+              title={showCheckpointsPanel ? 'Collapse checkpoints panel' : 'Expand checkpoints panel'}
+            >
+              {showCheckpointsPanel ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+            </button>
+          </div>
+          {showCheckpointsPanel && (
+            <div className="h-[calc(100%-40px)] overflow-y-auto p-3 space-y-4">
+              <div className="space-y-2">
+                <p className="text-[10px] text-[#555] font-mono uppercase tracking-widest">Checkpoints</p>
+                {sortedCheckpoints.length === 0 ? (
+                  <p className="text-[11px] text-[#666]">No checkpoints yet. Save your first milestone.</p>
+                ) : (
+                  sortedCheckpoints.map((checkpoint) => (
+                    <div key={checkpoint.id} className="rounded-lg border border-[#1e1e1e] bg-[#090909] p-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-white">{checkpoint.name}</p>
+                          <p className="text-[10px] text-[#666] font-mono">v{checkpoint.versionNumber} · {new Date(checkpoint.createdAt).toLocaleString()}</p>
+                        </div>
+                        <button onClick={() => setCheckpointPinned(projectId!, checkpoint.id, !checkpoint.pinned)}>
+                          {checkpoint.pinned ? <Pin size={11} className="text-amber-400" /> : <PinOff size={11} className="text-[#555]" />}
+                        </button>
+                      </div>
+                      {checkpoint.description ? <p className="text-[11px] text-[#888] mt-1.5">{checkpoint.description}</p> : null}
+                      <div className="mt-2 flex items-center gap-2">
+                        <button className="text-[10px] text-[#9ad1ff] font-mono" onClick={() => handleRestoreCheckpoint(checkpoint)}>Restore</button>
+                        <button className="text-[10px] text-[#aaa] font-mono" onClick={async () => {
+                          const name = window.prompt('Rename checkpoint', checkpoint.name);
+                          if (!name || !name.trim()) return;
+                          const description = window.prompt('Update description (optional)', checkpoint.description ?? '') ?? '';
+                          await renameCheckpoint(projectId!, checkpoint.id, name, description);
+                        }}>Rename</button>
+                        <button className="text-[10px] text-red-400 font-mono ml-auto" onClick={() => deleteCheckpoint(projectId!, checkpoint.id)}>
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] text-[#555] font-mono uppercase tracking-widest">Version history</p>
+                {versions.map((version) => (
+                  <div key={version.id} className="rounded-lg border border-[#171717] p-2 bg-[#080808]">
+                    <p className="text-[11px] text-[#ddd] font-mono">v{version.versionNumber}</p>
+                    <p className="text-[10px] text-[#555]">{new Date(version.createdAt).toLocaleString()}</p>
+                    <button
+                      onClick={() => handleSaveCheckpoint(version)}
+                      className="mt-1.5 text-[10px] font-mono text-[#9ad1ff]"
+                    >
+                      Save as checkpoint
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
         {/* Canvas */}
         <div
           className="flex-1 overflow-auto bg-[#0c0c0c]"
