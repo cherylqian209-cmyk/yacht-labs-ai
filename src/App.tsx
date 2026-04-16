@@ -25,11 +25,7 @@ import { AppStateProvider } from './context/AppStateContext';
 import LandingPage from './views/LandingPage';
 import Onboarding from './views/Onboarding';
 import Home from './views/Home';
-import ProjectHome from './views/ProjectHome';
-import Plan from './views/Plan';
-import Playground from './views/Playground';
-import Build from './views/Build';
-import Deploy from './views/Deploy';
+import Builder from './views/Builder';
 import Billing from './views/Billing';
 import Settings from './views/Settings';
 import Success from './views/Success';
@@ -46,11 +42,7 @@ import FeedbackButton from './components/FeedbackButton';
 import { trackEvent } from './lib/analytics';
 import { Toaster } from 'sonner';
 import {
-  LayoutDashboard,
   Sparkles,
-  Layers,
-  Code2,
-  Rocket,
   CreditCard,
   Settings as SettingsIcon,
   LogOut,
@@ -69,11 +61,7 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
 
   const base = `/studio/${projectId}`;
   const navItems = [
-    { name: 'Home', path: base, icon: LayoutDashboard, exact: true },
-    { name: 'Plan', path: `${base}/plan`, icon: Sparkles },
-    { name: 'Playground', path: `${base}/playground`, icon: Layers },
-    { name: 'Build', path: `${base}/build`, icon: Code2 },
-    { name: 'Deploy', path: `${base}/deploy`, icon: Rocket },
+    { name: 'Builder', path: base, icon: Sparkles, exact: true },
     { name: 'Billing', path: `${base}/billing`, icon: CreditCard },
     { name: 'Settings', path: `${base}/settings`, icon: SettingsIcon },
   ];
@@ -183,6 +171,7 @@ function ProjectSidebar({ user, projectId }: { user: any; projectId: string }) {
 function ProjectLayout({ user, profile }: { user: any; profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
   if (!projectId) return <Navigate to="/app" replace />;
+  const base = `/studio/${projectId}`;
 
   return (
     <AppStateProvider projectId={projectId}>
@@ -190,12 +179,12 @@ function ProjectLayout({ user, profile }: { user: any; profile: any }) {
         <ProjectSidebar user={user} projectId={projectId} />
         <main className="flex-1 overflow-auto relative bg-[#050505]">
           <Routes>
-            <Route index element={<ProjectHome profile={profile} />} />
-            <Route path="plan" element={<Plan profile={profile} />} />
-            <Route path="playground" element={<Playground />} />
-            <Route path="build" element={<Build profile={profile} />} />
-            <Route path="build/run/:buildId" element={<Build profile={profile} />} />
-            <Route path="deploy" element={<Deploy profile={profile} />} />
+            <Route index element={<Builder />} />
+            <Route path="plan" element={<Navigate to={base} replace />} />
+            <Route path="playground" element={<Navigate to={base} replace />} />
+            <Route path="build" element={<Navigate to={base} replace />} />
+            <Route path="build/run/:buildId" element={<Navigate to={base} replace />} />
+            <Route path="deploy" element={<Navigate to={base} replace />} />
             <Route path="billing" element={<Billing profile={profile} />} />
             <Route path="settings" element={<Settings profile={profile} />} />
             <Route path="success" element={<Success />} />
