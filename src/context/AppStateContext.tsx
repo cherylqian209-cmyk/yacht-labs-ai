@@ -73,6 +73,15 @@ type InitialSpecInsertPayload = AppSpec & {
   updated_at: string;
 };
 
+export interface WriteSpecRuntimeDiagnostic {
+  stage: 'write_spec_record';
+  writeEnvironment: 'browser' | 'server';
+  sdkType: string;
+  targetPath: string;
+  authUid: string | null;
+  permissionMode: string;
+}
+
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
   project: ProjectModel;
@@ -107,7 +116,7 @@ export interface AppStateContextValue {
   createInitialSpec: (
     nextSpec: AppSpec,
     source: AppSpec['source']['lastModifiedBy'],
-  ) => Promise<void>;
+  ) => Promise<WriteSpecRuntimeDiagnostic>;
   updateProjectSpecFromPlanTurn: (
     planTurnInput: { patches: SpecPatch[] },
   ) => Promise<{ updatedSpec: AppSpec | null; appliedPatchCount: number }>;
@@ -156,7 +165,14 @@ const AppStateContext = createContext<AppStateContextValue>({
   saving: false,
   patchSpec: async () => {},
   patchSpecBatch: async () => {},
-  createInitialSpec: async () => {},
+  createInitialSpec: async () => ({
+    stage: 'write_spec_record',
+    writeEnvironment: 'browser',
+    sdkType: 'firebase/firestore browser SDK',
+    targetPath: '',
+    authUid: null,
+    permissionMode: 'client_firestore_rules',
+  }),
   updateProjectSpecFromPlanTurn: async () => ({ updatedSpec: null, appliedPatchCount: 0 }),
   saveBuild: async () => {},
   saveDeployment: async () => {},
@@ -476,7 +492,7 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
     async (
       nextSpecInput: AppSpec,
       source: AppSpec['source']['lastModifiedBy'],
-    ) => {
+    ): Promise<WriteSpecRuntimeDiagnostic> => {
       if (!projectId) throw new Error('Missing project id for initial spec creation.');
       if (spec) throw new Error('Initial spec already exists; use patch mode for follow-up prompts.');
 
@@ -556,7 +572,7 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
         });
         const specInsertPayload: InitialSpecInsertPayload = {
           ...validated,
-          ownerId,
+          ownerId: userId,
           project_id: projectId,
           owner_id: ownerId,
           user_id: userId,
@@ -626,8 +642,11 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
         ) => {
           try {
             logPersistStage(stage, 'Executing DB write.', {
+              executingEnvironment: 'browser',
+              sdkType: 'firebase/firestore browser SDK',
               targetWriteDestination,
               operation,
+              authUid: userId,
               payloadKeys: payloadShapeKeys(payload),
             });
             await action();
@@ -739,6 +758,14 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
           readiness: readiness.score,
           ...baseDiagnostics,
         });
+        return {
+          stage: 'write_spec_record',
+          writeEnvironment: 'browser',
+          sdkType: 'firebase/firestore browser SDK',
+          targetPath: SPEC_DOC_PATH(projectId),
+          authUid: userId,
+          permissionMode: 'client_firestore_rules',
+        };
       } catch (error) {
         if (error instanceof SpecPersistenceError) {
           throw error;
