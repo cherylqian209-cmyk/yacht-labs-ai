@@ -46,6 +46,8 @@ import {
   Plus,
   RotateCcw,
   ArrowRight,
+  History,
+  Undo2,
 } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
@@ -120,7 +122,7 @@ const QUICK_ACTIONS = [
 export default function Plan({ profile }: { profile: any }) {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const { spec, patchSpecBatch, saving } = useAppState();
+  const { spec, patchSpecBatch, saving, versions, restoreVersion, undoLastChange } = useAppState();
 
   const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [input, setInput] = useState('');
@@ -247,6 +249,7 @@ export default function Plan({ profile }: { profile: any }) {
 
   const readiness = spec?.readiness;
   const isReady = readiness && !readiness.blockers.length;
+  const currentVersion = versions[0] ?? null;
 
   return (
     <div className="h-screen flex flex-col bg-[#050505]">
@@ -265,6 +268,9 @@ export default function Plan({ profile }: { profile: any }) {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <div className="text-[10px] font-mono text-[#555] uppercase tracking-widest">
+            Version {currentVersion?.versionNumber ?? 0}
+          </div>
           {saving && (
             <div className="flex items-center gap-1.5 text-[#555] text-[10px] font-mono">
               <Loader2 size={10} className="animate-spin" /> Saving…
@@ -445,6 +451,59 @@ export default function Plan({ profile }: { profile: any }) {
               ))}
             </div>
           )}
+
+          {/* Version history */}
+          <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#444] flex items-center gap-1.5">
+                <History size={11} /> History
+              </p>
+              <button
+                onClick={() => undoLastChange().catch((err) => toast.error('Undo failed', { description: err.message }))}
+                disabled={versions.length < 2}
+                className="text-[9px] font-mono uppercase tracking-widest text-[#666] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1"
+              >
+                <Undo2 size={10} /> Undo
+              </button>
+            </div>
+            {versions.length === 0 ? (
+              <p className="text-[10px] text-[#333] font-mono">No versions yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {versions.map((version) => (
+                  <div key={version.id} className="rounded-lg border border-[#141414] bg-[#090909] p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-mono text-white">
+                        v{version.versionNumber} · {version.source.patchType}
+                      </p>
+                      <button
+                        onClick={() => restoreVersion(version.id).then(() => toast.success(`Restored v${version.versionNumber}`)).catch((err) => toast.error('Restore failed', { description: err.message }))}
+                        disabled={version.id === currentVersion?.id}
+                        className="text-[9px] text-[#0074D9] hover:text-[#49a6ff] disabled:text-[#333] disabled:cursor-not-allowed font-mono uppercase tracking-widest"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                    <p className="text-[9px] text-[#444]">{new Date(version.createdAt).toLocaleString()}</p>
+                    <p className="text-[9px] text-[#666] leading-snug">{version.source.planSummary}</p>
+                    <p className="text-[9px] text-[#555]">
+                      Δ spec: {version.diffSummary.changedSpecPaths.slice(0, 3).join(', ') || 'none'}
+                    </p>
+                    {!!version.diffSummary.changedFiles.length && (
+                      <p className="text-[9px] text-[#555]">
+                        Files: {version.diffSummary.changedFiles.slice(0, 2).join(', ')}
+                      </p>
+                    )}
+                    {(version.diffSummary.addedRoutes.length > 0 || version.diffSummary.removedRoutes.length > 0) && (
+                      <p className="text-[9px] text-[#555]">
+                        Routes +{version.diffSummary.addedRoutes.length} / -{version.diffSummary.removedRoutes.length}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Module navigation */}
           <div className="rounded-xl border border-[#111] bg-[#0a0a0a] p-4 space-y-2">

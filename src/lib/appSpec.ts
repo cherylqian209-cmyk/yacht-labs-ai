@@ -409,6 +409,53 @@ export interface DeploymentRecord {
 }
 
 // ---------------------------------------------------------------------------
+// Version history — append-only snapshots for undo/restore safety
+// ---------------------------------------------------------------------------
+export type VersionPatchType = 'patch' | 'restore' | 'undo' | 'preserve_before_restore';
+
+export interface ProjectVersionSource {
+  userRequest: string;
+  planSummary: string;
+  patchType: VersionPatchType;
+}
+
+export interface ProjectSnapshotFile {
+  path: string;
+  contentHash: string;
+}
+
+export interface ProjectSnapshotRoute {
+  path: string;
+  pageId: string;
+  name: string;
+}
+
+export interface ProjectVersionSnapshot {
+  spec: AppSpec;
+  files: ProjectSnapshotFile[];
+  routeMap: ProjectSnapshotRoute[];
+  readiness: ReadinessSpec;
+  build: BuildRecord | null;
+}
+
+export interface ProjectVersionDiffSummary {
+  changedSpecPaths: string[];
+  changedFiles: string[];
+  addedRoutes: string[];
+  removedRoutes: string[];
+}
+
+export interface ProjectVersion {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  createdAt: string;
+  source: ProjectVersionSource;
+  snapshot: ProjectVersionSnapshot;
+  diffSummary: ProjectVersionDiffSummary;
+}
+
+// ---------------------------------------------------------------------------
 // Factories
 // ---------------------------------------------------------------------------
 export function blankReadiness(): ReadinessSpec {
@@ -554,3 +601,7 @@ export const DEPLOYMENT_DOC_PATH = (projectId: string, deploymentId: string) =>
   `projects/${projectId}/deployments/${deploymentId}`;
 export const DEPLOYMENTS_COLLECTION = (projectId: string) =>
   `projects/${projectId}/deployments`;
+export const VERSIONS_COLLECTION = (projectId: string) =>
+  `projects/${projectId}/versions`;
+export const VERSION_DOC_PATH = (projectId: string, versionId: string) =>
+  `projects/${projectId}/versions/${versionId}`;
