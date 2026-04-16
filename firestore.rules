@@ -165,7 +165,8 @@ service cloud.firestore {
 
       match /specs/{specId} {
         allow read: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
-        allow create: if (isProjectOwner(projectId) || isAdmin()) && isValidSpecCreate(projectId, request.resource.data);
+        allow create: if (isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin()) &&
+                      isValidSpecCreate(projectId, request.resource.data);
         allow update, delete: if isProjectOwner(projectId) || isAdmin();
       }
 

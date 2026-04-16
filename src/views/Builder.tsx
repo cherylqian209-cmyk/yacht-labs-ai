@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAppState } from '../context/AppStateContext';
+import type { WriteSpecRuntimeDiagnostic } from '../context/AppStateContext';
 import type { AppSpec, BuildLogEntry, BuildStep, DeploymentRecord } from '../lib/appSpec';
 import { computeReadiness, normalizeSpec } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
@@ -78,6 +79,7 @@ export default function Builder() {
   const [isDeploying, setIsDeploying] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [buildFailure, setBuildFailure] = useState<string | null>(null);
+  const [writeSpecDiagnostic, setWriteSpecDiagnostic] = useState<WriteSpecRuntimeDiagnostic | null>(null);
   const [lastPrompt, setLastPrompt] = useState<string>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [checkpointModalOpen, setCheckpointModalOpen] = useState(false);
@@ -234,6 +236,7 @@ export default function Builder() {
     if (!prompt || !projectId || isSubmitting) return;
 
     setInlineError(null);
+    setWriteSpecDiagnostic(null);
     setIsSubmitting(true);
     setPreviewState('generating_spec');
     setLastPrompt(prompt);
@@ -254,7 +257,8 @@ export default function Builder() {
           throw new Error('Builder mode mismatch: expected create mode for spec-less project.');
         }
         try {
-          await createInitialSpec(payload.specDocument, 'plan');
+          const diagnostic = await createInitialSpec(payload.specDocument, 'plan');
+          setWriteSpecDiagnostic(diagnostic);
         } catch (persistError) {
           const mapped = mapCreateSpecPersistenceError(persistError);
           const withCode = new Error(mapped.message) as BuilderRequestFailure;
@@ -392,6 +396,11 @@ export default function Builder() {
             className="w-full h-24 bg-[#0d0d0d] border border-[#222] rounded-lg p-3 text-sm text-white"
           />
           {inlineError && <p className="text-xs text-red-400">{inlineError}</p>}
+          {writeSpecDiagnostic && (
+            <p className="text-xs text-[#8ecbff] font-mono">
+              write_spec_record diagnostic: env={writeSpecDiagnostic.writeEnvironment}, sdk={writeSpecDiagnostic.sdkType}, target={writeSpecDiagnostic.targetPath}, permission={writeSpecDiagnostic.permissionMode}
+            </p>
+          )}
           <button
             type="submit"
             disabled={isSubmitting || saving || !input.trim()}
