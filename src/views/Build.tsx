@@ -367,7 +367,7 @@ export default function Build({ profile }: { profile: any }) {
   const buildStatus = activeBuild?.status ?? null;
 
   return (
-    <div className="min-h-screen bg-[#050505] p-6">
+    <div className="h-full bg-[#050505] p-6">
       <div className="max-w-4xl mx-auto space-y-6">
 
         {/* Header */}

@@ -278,7 +278,7 @@ export default function Plan({ profile }: { profile: any }) {
   const currentVersion = versions[0] ?? null;
 
   return (
-    <div className="h-screen flex flex-col bg-[#050505]">
+    <div className="h-full min-h-0 flex flex-col bg-[#050505]">
 
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 border-b border-[#1a1a1a] flex-shrink-0">

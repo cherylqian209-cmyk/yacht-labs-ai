@@ -183,7 +183,7 @@ export default function Deploy({ profile }: { profile: any }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] p-6">
+    <div className="h-full bg-[#050505] p-6">
       <div className="max-w-3xl mx-auto space-y-6">
 
         {/* Header */}
