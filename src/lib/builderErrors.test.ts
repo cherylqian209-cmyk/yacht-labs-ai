@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCreateSpecPersistenceError, mapPermissionFailureToUserMessage } from './builderErrors';
 
-test('mapCreateSpecPersistenceError maps firestore permission-denied to DB_WRITE_DENIED', () => {
+test('mapCreateSpecPersistenceError maps firestore permission-denied to DB_RLS_DENIED', () => {
   const error = new Error('FirebaseError: Missing or insufficient permissions.');
   const mapped = mapCreateSpecPersistenceError(error);
 
-  assert.equal(mapped.code, 'DB_WRITE_DENIED');
-  assert.equal(mapped.message, 'Database rejected spec creation.');
+  assert.equal(mapped.code, 'DB_RLS_DENIED');
+  assert.equal(mapped.message, 'Database row-level security denied this write.');
   assert.equal(mapped.failedStage, 'persist_spec');
 });
 

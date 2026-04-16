@@ -34,7 +34,21 @@ const previewLabels: Record<BuilderPreviewState, string> = {
 };
 
 
-type BuilderRequestFailure = Error & { code?: string; failedStage?: string; hint?: string };
+type BuilderRequestFailure = Error & {
+  code?: string;
+  failedStage?: string;
+  hint?: string;
+  diagnostics?: {
+    projectId: string;
+    userId: string | null;
+    workspaceId: string | null;
+    targetWriteDestination: string;
+    payloadKeys: string[];
+    dbErrorCode: string;
+    dbErrorMessage: string;
+    failingConstraint: string | null;
+  };
+};
 
 function toBuilderRequestFailure(payload: BuilderAgentErrorResponse): BuilderRequestFailure {
   const error = new Error(payload.error.message) as BuilderRequestFailure;
@@ -244,6 +258,7 @@ export default function Builder() {
           withCode.code = mapped.code;
           withCode.failedStage = mapped.failedStage;
           withCode.hint = mapped.hint;
+          withCode.diagnostics = mapped.diagnostics;
           throw withCode;
         }
       } else {
@@ -287,6 +302,7 @@ export default function Builder() {
           code: maybe.code,
           failedStage: maybe.failedStage,
           hint: maybe.hint,
+          diagnostics: maybe.diagnostics,
         });
       }
       setPreviewState(spec ? 'preview_ready' : 'empty');

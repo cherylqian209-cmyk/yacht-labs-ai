@@ -15,10 +15,12 @@ import React, {
 } from 'react';
 import {
   db,
+  auth,
   doc,
   onSnapshot,
   setDoc,
   updateDoc,
+  getDoc,
   serverTimestamp,
   collection,
   query,
@@ -52,6 +54,13 @@ import {
   createProjectModel,
   type ProjectModel,
 } from '../lib/projectState';
+import {
+  SpecPersistenceError,
+  mapDatabaseWriteError,
+  payloadShapeKeys,
+  validateInitialSpecPayload,
+  type SpecPersistenceDiagnostics,
+} from '../lib/specPersistence';
 
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
@@ -474,17 +483,168 @@ export function AppStateProvider({ projectId, projectName: _projectName, childre
       const nextProject = createProjectModel(normalized, latestBuild, latestDeployment);
       assertProjectInvariants(nextProject);
 
+      const logPersistStage = (stage: string, detail: string, extra?: Record<string, unknown>) => {
+        console.info('[builder.spec.persistence]', { projectId, stage, detail, ...(extra ?? {}) });
+      };
+
+      const baseDiagnostics = {
+        projectId,
+        userId: auth.currentUser?.uid ?? null,
+        workspaceId: null as string | null,
+      };
+
       setSaving(true);
       try {
-        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), normalized, { merge: false });
-        await setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${normalized.version}`)), {
+        logPersistStage('build_initial_spec_payload', 'Constructed normalized initial AppSpec payload.', {
+          payloadKeys: payloadShapeKeys(normalized),
+        });
+
+        const projectRef = doc(db, 'projects', projectId);
+        const projectSnap = await getDoc(projectRef);
+        const projectData = projectSnap.exists() ? (projectSnap.data() as { ownerId?: string; workspaceId?: string | null }) : {};
+        const ownerId = projectData.ownerId ?? null;
+        const workspaceId = projectData.workspaceId ?? null;
+        const userId = auth.currentUser?.uid ?? ownerId;
+
+        const validated = validateInitialSpecPayload(normalized, {
+          projectId,
+          ownerId,
+          workspaceId,
+        });
+        logPersistStage('validate_spec_payload', 'Validated initial AppSpec payload.', {
+          payloadKeys: payloadShapeKeys(validated),
+        });
+
+        logPersistStage('serialize_payload', 'Verified initial AppSpec payload JSON serialization.');
+
+        const writeWithDiagnostics = async (
+          stage: string,
+          targetWriteDestination: string,
+          operation: 'insert' | 'update' | 'upsert' | 'transaction',
+          payload: Record<string, unknown>,
+          action: () => Promise<void>,
+        ) => {
+          try {
+            logPersistStage(stage, 'Executing DB write.', {
+              targetWriteDestination,
+              operation,
+              payloadKeys: payloadShapeKeys(payload),
+            });
+            await action();
+          } catch (error) {
+            const maybe = error as { code?: string; message?: string; details?: string };
+            const diagnostics: SpecPersistenceDiagnostics = {
+              projectId,
+              userId,
+              workspaceId,
+              targetWriteDestination,
+              payloadKeys: payloadShapeKeys(payload),
+              dbErrorCode: String(maybe?.code ?? 'unknown'),
+              dbErrorMessage: String(maybe?.message ?? 'Unknown DB write error'),
+              failingConstraint: maybe?.details ?? null,
+            };
+            logPersistStage(stage, 'DB write failed.', diagnostics as unknown as Record<string, unknown>);
+            throw new SpecPersistenceError({
+              code: mapDatabaseWriteError(error, operation),
+              message: diagnostics.dbErrorMessage,
+              stage,
+              diagnostics,
+              hint: diagnostics.failingConstraint ?? undefined,
+            });
+          }
+        };
+
+        const versionRecord = {
           id: `v${normalized.version}`,
           projectId,
           versionNumber: normalized.version,
-          spec: normalized,
+          spec: validated,
           createdAt: normalized.updatedAt,
           createdBy: source,
-        } as ProjectSpecVersion);
+        } as ProjectSpecVersion;
+
+        const readiness = computeReadiness(validated);
+
+        await writeWithDiagnostics(
+          'write_spec_record',
+          SPEC_DOC_PATH(projectId),
+          'insert',
+          validated as unknown as Record<string, unknown>,
+          () => setDoc(doc(db, SPEC_DOC_PATH(projectId)), validated, { merge: false }),
+        );
+
+        await writeWithDiagnostics(
+          'update_project_head_current_version',
+          `projects/${projectId}`,
+          'upsert',
+          {
+            currentSpecId: validated.id,
+            currentSpecPath: SPEC_DOC_PATH(projectId),
+            currentVersionId: versionRecord.id,
+            currentVersionNumber: versionRecord.versionNumber,
+            ownerId,
+            workspaceId,
+          },
+          () =>
+            setDoc(
+              projectRef,
+              {
+                currentSpecId: validated.id,
+                currentSpecPath: SPEC_DOC_PATH(projectId),
+                currentVersionId: versionRecord.id,
+                currentVersionNumber: versionRecord.versionNumber,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true },
+            ),
+        );
+
+        await writeWithDiagnostics(
+          'create_initial_version_record',
+          SPEC_VERSION_DOC_PATH(projectId, versionRecord.id),
+          'insert',
+          versionRecord as unknown as Record<string, unknown>,
+          () => setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, versionRecord.id)), versionRecord),
+        );
+
+        await writeWithDiagnostics(
+          'recompute_store_readiness',
+          `projects/${projectId}`,
+          'update',
+          { readiness: readiness.score, readinessBlockers: readiness.blockers },
+          () =>
+            setDoc(
+              projectRef,
+              {
+                readiness: readiness.score,
+                readinessBlockers: readiness.blockers,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true },
+            ),
+        );
+        logPersistStage('persist_complete', 'Initial spec persistence completed.', {
+          readiness: readiness.score,
+          ...baseDiagnostics,
+        });
+      } catch (error) {
+        if (error instanceof SpecPersistenceError) {
+          throw error;
+        }
+        const diagnostics: SpecPersistenceDiagnostics = {
+          ...baseDiagnostics,
+          targetWriteDestination: SPEC_DOC_PATH(projectId),
+          payloadKeys: payloadShapeKeys(normalized),
+          dbErrorCode: String((error as { code?: string })?.code ?? 'unknown'),
+          dbErrorMessage: error instanceof Error ? error.message : 'Unknown initial spec persistence failure.',
+          failingConstraint: null,
+        };
+        throw new SpecPersistenceError({
+          code: 'DB_UNKNOWN_WRITE_ERROR',
+          message: diagnostics.dbErrorMessage,
+          stage: 'persist_spec',
+          diagnostics,
+        });
       } finally {
         setSaving(false);
       }
