@@ -1,86 +1,63 @@
-export type PageRecipe = 'landing' | 'dashboard' | 'list' | 'detail' | 'form' | 'settings';
+export const SUPPORTED_PAGE_TYPES = ['landing', 'dashboard', 'list', 'form', 'settings'] as const;
 
-export interface AppSpecMeta {
+export type SupportedPageType = (typeof SUPPORTED_PAGE_TYPES)[number];
+
+export interface AppSpecMetadata {
   name: string;
+  slug: string;
   description: string;
-  ctaLabel?: string;
 }
 
-export interface AppSpecShell {
-  mode: 'sidebar' | 'topnav';
-  navigation: Array<{
-    label: string;
-    path: string;
-  }>;
-}
-
-export interface AppSpecRoute {
-  id: string;
-  path: string;
-  title: string;
-  recipe: PageRecipe;
-  model?: string;
+export interface AppSpecModelField {
+  name: string;
+  type: 'string' | 'number' | 'boolean' | 'date' | 'json';
+  required: boolean;
 }
 
 export interface AppSpecModel {
   name: string;
-  fields: Array<{
-    name: string;
-    type: 'string' | 'number' | 'boolean' | 'date';
-  }>;
+  fields: AppSpecModelField[];
 }
 
-export interface AppSpecWorkflow {
-  id: string;
-  name: string;
-  pageIds: string[];
-}
-
-export interface AppSpecUI {
-  primaryCta: string;
-}
-
-export interface AppSpecInput {
-  meta?: Partial<AppSpecMeta>;
-  shell?: Partial<AppSpecShell>;
-  routes?: AppSpecRoute[];
-  models?: AppSpecModel[];
-  workflows?: AppSpecWorkflow[];
-  ui?: Partial<AppSpecUI>;
-}
-
-export interface NormalizedAppSpec {
-  meta: AppSpecMeta;
-  shell: AppSpecShell;
-  routes: AppSpecRoute[];
-  models: AppSpecModel[];
-  workflows: AppSpecWorkflow[];
-  ui: AppSpecUI;
-}
-
-export interface ValidationIssue {
-  code:
-    | 'missing_routes'
-    | 'missing_nav'
-    | 'workflow_page_missing'
-    | 'component_model_missing'
-    | 'empty_app';
-  message: string;
-}
-
-export interface RenderedFile {
+export interface AppSpecNavigationItem {
+  label: string;
   path: string;
-  content: string;
+  pageId: string;
 }
 
-export interface RenderedProject {
-  files: RenderedFile[];
+export interface AppSpecPage {
+  id: string;
+  type: SupportedPageType;
+  title: string;
+  path: string;
+  description?: string;
+  model?: string;
 }
 
-export interface BuildVerificationResult {
-  command: string;
+export interface AppSpec {
+  metadata: AppSpecMetadata;
+  pages: AppSpecPage[];
+  models: AppSpecModel[];
+  navigation: AppSpecNavigationItem[];
+}
+
+export type SpecPatch =
+  | { op: 'set_metadata'; payload: Partial<AppSpecMetadata> }
+  | { op: 'upsert_page'; payload: AppSpecPage }
+  | { op: 'remove_page'; payload: { id: string } }
+  | { op: 'upsert_model'; payload: AppSpecModel }
+  | { op: 'remove_model'; payload: { name: string } }
+  | { op: 'set_navigation'; payload: AppSpecNavigationItem[] };
+
+export interface ReadinessCheck {
+  id: string;
+  label: string;
   ok: boolean;
-  output: string;
+  reason?: string;
 }
 
-export type CommandExecutor = (command: string) => { status: number | null; output: string };
+export interface ReadinessReport {
+  ready: boolean;
+  checks: ReadinessCheck[];
+  blockers: string[];
+}
