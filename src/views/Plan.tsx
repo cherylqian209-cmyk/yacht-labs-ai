@@ -53,7 +53,7 @@ import {
 // ---------------------------------------------------------------------------
 const PLAN_SYSTEM_PROMPT = `You are Yacht Labs Plan, a product architect that helps users define web apps.
 
-Your job: convert product ideas into a structured AppSpec by returning typed patch operations.
+Your job: convert product ideas into a structured AppSpec by returning typed SpecPatch objects only.
 
 Rules:
 1. Be decisive. Infer missing details rather than asking clarifying questions for every field.
@@ -65,14 +65,14 @@ Rules:
 
 Response format (always return valid JSON):
 {
-  "message": "Short markdown message to the user — what you did or need.",
   "patches": [
     { "op": "set_metadata", "payload": { "name": "...", "summary": "..." } },
     { "op": "set_product", "payload": { "primaryWorkflow": "...", "targetUsers": ["..."] } },
     { "op": "add_page", "payload": { "id": "p1", "name": "Dashboard", "slug": "dashboard", "purpose": "Primary view", "sections": [] } }
-  ],
-  "suggestedActions": ["Add auth", "Define data model", "Sketch the dashboard page"]
+  ]
 }
+
+Do not return markdown, prose, suggested actions, or any keys other than patches.
 
 Supported patch ops:
 - set_metadata: { name, slug, summary, category, tags }
@@ -91,7 +91,7 @@ Supported patch ops:
 - set_build_target: { outputType, framework, styling, backendMode, qualityBar }
 
 When you add pages, generate a nav entry for each in set_navigation.
-When the user's request is complete, suggest 2–3 concrete next steps.`;
+Use only supported patch ops. If no changes are needed, return {"patches": []}.`;
 
 // ---------------------------------------------------------------------------
 // Message type stored in Firestore
@@ -178,12 +178,12 @@ export default function Plan({ profile }: { profile: any }) {
       const raw = await chatWithLlm(contextMessages, PLAN_SYSTEM_PROMPT);
 
       // Parse the JSON response
-      let parsed: { message: string; patches?: SpecPatch[]; suggestedActions?: string[] };
+      let parsed: { patches?: SpecPatch[] };
       try {
         const jsonStr = raw.match(/```json\s*([\s\S]*?)```/i)?.[1] ?? raw.match(/\{[\s\S]*\}/)?.[0] ?? raw;
         parsed = JSON.parse(jsonStr);
       } catch {
-        parsed = { message: raw, patches: [] };
+        parsed = { patches: [] };
       }
 
       // Apply patches to AppSpec
@@ -197,12 +197,14 @@ export default function Plan({ profile }: { profile: any }) {
         }
       }
 
-      if (parsed.suggestedActions?.length) setSuggestedActions(parsed.suggestedActions.slice(0, 3));
+      setSuggestedActions([]);
 
       // Persist assistant message
       const assistantMsg: Omit<PlanMessage, 'id'> = {
         role: 'assistant',
-        content: parsed.message,
+        content: (parsed.patches && parsed.patches.length > 0)
+          ? `Applied ${parsed.patches.length} spec patch${parsed.patches.length > 1 ? 'es' : ''}.`
+          : 'No spec changes were returned.',
         patches: parsed.patches ?? [],
         timestamp: serverTimestamp(),
       };
