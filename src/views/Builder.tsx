@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAppState } from '../context/AppStateContext';
+import { auth } from '../firebase';
 import type { AppSpec, BuildLogEntry, BuildStep, DeploymentRecord } from '../lib/appSpec';
 import { normalizeSpec } from '../lib/appSpec';
 import { runBuildPipeline } from '../lib/buildEngine';
@@ -153,6 +154,7 @@ export default function Builder() {
         projectId,
         mode: payload.mode,
         source: 'plan',
+        firebaseAuthUid: auth.currentUser?.uid ?? null,
         ...(payload.mode === 'create' ? { specDocument: payload.specDocument } : { patches: payload.patches }),
       }),
     });
