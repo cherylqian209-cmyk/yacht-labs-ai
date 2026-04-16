@@ -23,7 +23,38 @@ import type {
   AppConstraints,
 } from './appSpec';
 
-export type SpecPatch = AppSpecPatch;
+// ---------------------------------------------------------------------------
+// Patch operation union
+// ---------------------------------------------------------------------------
+export type SpecPatch =
+  | { op: 'set_metadata'; payload: Partial<AppMetadata> }
+  | { op: 'set_product'; payload: Partial<ProductDefinition> }
+  | { op: 'set_constraints'; payload: Partial<AppConstraints> }
+  | { op: 'add_page'; payload: AppPage }
+  | { op: 'update_page'; payload: { pageId: string; changes: Partial<Omit<AppPage, 'id' | 'sections'>> } }
+  | { op: 'remove_page'; payload: { pageId: string } }
+  | { op: 'add_section'; payload: { pageId: string; section: AppSection } }
+  | { op: 'update_section'; payload: { pageId: string; sectionId: string; changes: Partial<Omit<AppSection, 'id' | 'components'>> } }
+  | { op: 'remove_section'; payload: { pageId: string; sectionId: string } }
+  | { op: 'add_component'; payload: { pageId: string; sectionId: string; component: AppComponent } }
+  | { op: 'update_component'; payload: { pageId: string; sectionId: string; componentId: string; changes: Partial<Omit<AppComponent, 'id'>> } }
+  | { op: 'remove_component'; payload: { pageId: string; sectionId: string; componentId: string } }
+  | { op: 'set_navigation'; payload: Partial<AppNavigation> }
+  | { op: 'set_design'; payload: Partial<DesignSystemSpec> }
+  | { op: 'set_ui'; payload: Partial<UISpec> }
+  | { op: 'add_model'; payload: DataModel }
+  | { op: 'update_model'; payload: { modelId: string; changes: Partial<DataModel> } }
+  | { op: 'remove_model'; payload: { modelId: string } }
+  | { op: 'set_auth'; payload: AuthSpec | null }
+  | { op: 'add_flow'; payload: UserFlow }
+  | { op: 'update_flow'; payload: { flowId: string; changes: Partial<UserFlow> } }
+  | { op: 'remove_flow'; payload: { flowId: string } }
+  | { op: 'add_action'; payload: AppAction }
+  | { op: 'update_action'; payload: { actionId: string; changes: Partial<AppAction> } }
+  | { op: 'add_integration'; payload: IntegrationSpec }
+  | { op: 'update_integration'; payload: { integrationId: string; changes: Partial<IntegrationSpec> } }
+  | { op: 'set_build_target'; payload: Partial<BuildTargetSpec> }
+  | { op: 'set_deployment'; payload: Partial<DeploymentTargetSpec> };
 
 export function applyPatch(
   spec: AppSpec,
@@ -289,23 +320,35 @@ export function applyPatches(
 }
 
 export function describePatch(patch: SpecPatch): string {
-  const keys = Object.keys(patch);
-  if (!keys.length) return 'No-op patch';
-  return `Updated AppSpec sections: ${keys.join(', ')}`;
-}
-
-export function isSpecPatch(value: unknown): value is SpecPatch {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const allowed = new Set([
-    'meta',
-    'product',
-    'navigation',
-    'pages',
-    'dataModels',
-    'workflows',
-    'ui',
-    'integrations',
-    'auth',
-  ]);
-  return Object.keys(value as Record<string, unknown>).every((key) => allowed.has(key));
+  switch (patch.op) {
+    case 'set_metadata': return `Updated metadata: ${Object.keys(patch.payload).join(', ')}`;
+    case 'set_product': return `Updated product definition`;
+    case 'set_constraints': return `Updated app constraints`;
+    case 'add_page': return `Added page: ${patch.payload.name}`;
+    case 'update_page': return `Updated page`;
+    case 'remove_page': return `Removed page`;
+    case 'add_section': return `Added section`;
+    case 'update_section': return `Updated section`;
+    case 'remove_section': return `Removed section`;
+    case 'add_component': return `Added component`;
+    case 'update_component': return `Updated component`;
+    case 'remove_component': return `Removed component`;
+    case 'set_navigation': return `Updated navigation`;
+    case 'set_design': return `Updated design tokens`;
+    case 'set_ui': return `Updated UI mode`;
+    case 'add_model': return `Added data model: ${patch.payload.name}`;
+    case 'update_model': return `Updated data model`;
+    case 'remove_model': return `Removed data model`;
+    case 'set_auth': return patch.payload ? `Configured authentication` : `Removed authentication`;
+    case 'add_flow': return `Added user flow: ${patch.payload.name}`;
+    case 'update_flow': return `Updated user flow`;
+    case 'remove_flow': return `Removed user flow`;
+    case 'add_action': return `Added action: ${patch.payload.name}`;
+    case 'update_action': return `Updated action`;
+    case 'add_integration': return `Added integration: ${patch.payload.provider}`;
+    case 'update_integration': return `Updated integration`;
+    case 'set_build_target': return `Updated build target`;
+    case 'set_deployment': return `Updated deployment settings`;
+    default: return `Applied spec patch`;
+  }
 }

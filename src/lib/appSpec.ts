@@ -144,6 +144,12 @@ export interface DesignSystemSpec {
   tokens: DesignTokens;
 }
 
+export type DesignMode = 'default' | 'stripe' | 'linear' | 'notion';
+
+export interface UISpec {
+  designMode: DesignMode;
+}
+
 export interface BrandSpec {
   primaryColor: string;       // hex
   accentColor: string;        // hex
@@ -350,11 +356,11 @@ export interface AppSpec {
   /** Canonical spec sections (strict AppSpec foundation). */
   meta: AppMetadata;
   product: ProductDefinition;
-  navigation: AppNavigation;
-  pages: AppPage[];
-  dataModels: DataModel[];
-  workflows: UserFlow[];
-  ui: DesignSystemSpec;
+  structure: AppStructure;
+  design: DesignSystemSpec;
+  ui: UISpec;
+  data: DataSpec;
+  behavior: BehaviorSpec;
   integrations: IntegrationSpec[];
   auth: AuthSpec | null;
 
@@ -494,6 +500,11 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
       },
       tokens: { colors: {}, fontSizes: {}, spacing: {} },
     },
+    ui: {
+      designMode: 'default',
+    },
+    data: { models: [], auth: null, storage: null, seedData: [] },
+    behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
     integrations: [],
     auth: null,
     build: {
