@@ -52,6 +52,15 @@ service cloud.firestore {
              get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
     }
 
+    function isWorkspaceMemberForProject(projectId) {
+      return isAuthenticated() &&
+             projectId != null &&
+             projectId != "" &&
+             exists(/databases/$(database)/documents/projects/$(projectId)) &&
+             get(/databases/$(database)/documents/projects/$(projectId)).data.workspaceId is string &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)/ownership/$(get(/databases/$(database)/documents/projects/$(projectId)).data.workspaceId));
+    }
+
     function isAdmin() {
       return isAuthenticated() &&
         ((request.auth.token.email == "cheryl.q731@gmail.com" && request.auth.token.email_verified == true) ||
@@ -74,6 +83,13 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'ownerId']) &&
              isValidString(data.name, 1, 100) &&
              data.ownerId == request.auth.uid;
+    }
+
+    function isValidProjectUpdate(data, existing) {
+      return data.keys().hasAll(['name', 'ownerId']) &&
+             isValidString(data.name, 1, 100) &&
+             existing.ownerId is string &&
+             data.ownerId == existing.ownerId;
     }
 
     function isValidDocument(data) {
@@ -104,9 +120,9 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
-      allow read: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow read: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isWorkspaceMemberForProject(projectId) || isAdmin());
       allow create: if isAuthenticated() && isValidProject(request.resource.data);
-      allow update: if (resource.data.ownerId == request.auth.uid || isAdmin()) && isValidProject(request.resource.data);
+      allow update: if (resource.data.ownerId == request.auth.uid || isWorkspaceMemberForProject(projectId) || isAdmin()) && isValidProjectUpdate(request.resource.data, resource.data);
       allow delete: if resource.data.ownerId == request.auth.uid || isAdmin();
 
       match /tasks/{taskId} {
@@ -139,11 +155,11 @@ service cloud.firestore {
       }
 
       match /specs/{specId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
       }
 
       match /specVersions/{versionId} {
-        allow read, write: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isProjectOwner(projectId) || isWorkspaceMemberForProject(projectId) || isAdmin();
       }
 
       match /checkpoints/{checkpointId} {
