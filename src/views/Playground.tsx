@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Monitor, Smartphone, Zap, ChevronDown, Plus,
@@ -271,6 +272,8 @@ export default function Playground() {
   const [activeTemplate, setActiveTemplate] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
+  const [addSectionPlacement, setAddSectionPlacement] = useState<'bottom' | 'top'>('bottom');
+  const [addSectionAnchor, setAddSectionAnchor] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [showCheckpointsPanel, setShowCheckpointsPanel] = useState(true);
   const [specSeeded, setSpecSeeded] = useState(false);
   const [versions, setVersions] = useState<ProjectSpecVersion[]>([]);
@@ -278,6 +281,8 @@ export default function Playground() {
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSyncedSpecVersion = useRef<number | null>(null);
+  const addSectionTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const addSectionMenuRef = useRef<HTMLDivElement | null>(null);
   const canOpenPlayground = Boolean(spec);
 
   // Keep the editor synced to the canonical spec state.
@@ -340,6 +345,49 @@ export default function Playground() {
     const t = setTimeout(() => setShowHint(false), 8000);
     return () => clearTimeout(t);
   }, []);
+
+  const positionAddSectionMenu = useCallback(() => {
+    if (!addSectionTriggerRef.current) return;
+    const rect = addSectionTriggerRef.current.getBoundingClientRect();
+    const offset = 6;
+    const topSpace = rect.top;
+    const bottomSpace = window.innerHeight - rect.bottom;
+    const shouldOpenTop = bottomSpace < 220 && topSpace > bottomSpace + 120;
+
+    setAddSectionPlacement(shouldOpenTop ? 'top' : 'bottom');
+    setAddSectionAnchor({
+      top: shouldOpenTop ? rect.top - offset : rect.bottom + offset,
+      left: rect.right,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showAddSection) return;
+    positionAddSectionMenu();
+
+    const handleResizeOrScroll = () => positionAddSectionMenu();
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (addSectionTriggerRef.current?.contains(target)) return;
+      if (addSectionMenuRef.current?.contains(target)) return;
+      setShowAddSection(false);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowAddSection(false);
+    };
+
+    window.addEventListener('resize', handleResizeOrScroll);
+    window.addEventListener('scroll', handleResizeOrScroll, true);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('resize', handleResizeOrScroll);
+      window.removeEventListener('scroll', handleResizeOrScroll, true);
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [positionAddSectionMenu, showAddSection]);
 
 
   const hideHint = useCallback(() => setShowHint(false), []);
@@ -773,44 +821,59 @@ export default function Playground() {
         <span className="text-[10px] text-[#333] font-medium uppercase tracking-widest shrink-0">Quick:</span>
         <QuickCommandChips onSubmit={handleAiCommand} isProcessing={aiProcessing} />
 
-        <div className="ml-auto relative shrink-0">
+        <div className="ml-auto shrink-0">
           <button
+            ref={addSectionTriggerRef}
             onClick={() => setShowAddSection((v) => !v)}
             className="flex items-center gap-1 px-2 py-1 text-[#555] hover:text-white hover:bg-[#111] rounded-md text-[11px] font-medium transition-colors border border-transparent hover:border-[#222]"
           >
             <Plus size={12} />
             <span>Add section</span>
           </button>
-          <AnimatePresence>
-            {showAddSection && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.12 }}
-                className="absolute bottom-full mb-1 right-0 bg-[#111] border border-[#222] rounded-xl shadow-2xl z-50 overflow-hidden min-w-[160px] pb-1"
-              >
-                {ADD_SECTION_GROUPS.map((group) => (
-                  <div key={group.label}>
-                    <div className="px-3 pt-2.5 pb-1 text-[9px] font-semibold uppercase tracking-widest text-[#444]">
-                      {group.label}
-                    </div>
-                    {group.types.map((type) => (
-                      <button
-                        key={type}
-                        onClick={() => addSection(type)}
-                        className="w-full text-left px-3 py-1.5 text-xs text-[#aaa] hover:bg-[#1a1a1a] hover:text-white transition-colors font-mono"
-                      >
-                        {type}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {showAddSection && (
+            <motion.div
+              ref={addSectionMenuRef}
+              initial={{ opacity: 0, y: addSectionPlacement === 'bottom' ? -4 : 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: addSectionPlacement === 'bottom' ? -4 : 4 }}
+              transition={{ duration: 0.12 }}
+              style={{
+                position: 'fixed',
+                top: addSectionAnchor.top,
+                left: addSectionAnchor.left,
+                transform: `translateX(-100%) ${addSectionPlacement === 'top' ? 'translateY(-100%)' : ''}`.trim(),
+                maxHeight: addSectionPlacement === 'bottom'
+                  ? `min(60vh, calc(100vh - ${Math.max(addSectionAnchor.top + 12, 12)}px))`
+                  : `min(60vh, ${Math.max(addSectionAnchor.top - 12, 120)}px)`,
+                zIndex: 1000,
+              }}
+              className="bg-[#111] border border-[#222] rounded-xl shadow-2xl overflow-y-auto min-w-[180px] pb-1"
+            >
+              {ADD_SECTION_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <div className="px-3 pt-2.5 pb-1 text-[9px] font-semibold uppercase tracking-widest text-[#444]">
+                    {group.label}
+                  </div>
+                  {group.types.map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => addSection(type)}
+                      className="w-full text-left px-3 py-1.5 text-xs text-[#aaa] hover:bg-[#1a1a1a] hover:text-white transition-colors font-mono"
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* Main content: canvas + properties panel */}
