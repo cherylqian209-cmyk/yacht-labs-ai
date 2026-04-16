@@ -35,6 +35,7 @@ import {
   DEPLOYMENTS_COLLECTION,
   deriveProjectStatus,
   type ProjectStatus,
+  normalizeAppSpec,
 } from '../lib/appSpec';
 import type { SpecPatch } from '../lib/specPatch';
 import { applyPatch } from '../lib/specPatch';
@@ -136,13 +137,16 @@ export function AppStateProvider({
       specRef,
       (snap) => {
         if (snap.exists()) {
-          setSpec(snap.data() as AppSpec);
+          setSpec(normalizeAppSpec(snap.data() as AppSpec));
         } else {
           // First time seeing this project — seed a blank spec
           const uid = auth.currentUser?.uid ?? '';
-          const seed = {
+          const baseSpec = normalizeAppSpec({
             id: `spec_${projectId}`,
             ...blankAppSpec(projectId, projectName ?? 'Untitled'),
+          } as AppSpec);
+          const seed = {
+            ...baseSpec,
             ownerId: uid,
           } as AppSpec;
           setDoc(specRef, seed).catch(() => {

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import type { UISchema, SchemaComponent, PaletteKey, ThemeKey, ComponentType } from '../lib/playgroundSchema';
+import { normalizeDesignMode, type DesignMode } from '../lib/design-matrix';
 import { SAAS_SCHEMA, DASHBOARD_SCHEMA, setAtPath, createDefaultComponent, gid } from '../lib/playgroundSchema';
 import { processCommand } from '../lib/aiCommandHandler';
 import { useAppState } from '../context/AppStateContext';
@@ -192,6 +193,7 @@ function specPagesToUISchema(spec: any, fallback: UISchema): UISchema {
     activePageIndex: 0,
     theme: spec.design?.theme === 'dark' ? 'dark' : 'light',
     palette: 'indigo',
+    designMode: normalizeDesignMode(spec.ui?.designMode),
     pages: spec.structure.pages.map((p: any) => ({
       id: p.id ?? gid(),
       name: p.name ?? 'Page',
@@ -214,6 +216,10 @@ function uiSchemaToSpecPatches(schema: UISchema): any[] {
     {
       op: 'set_design',
       payload: { theme: schema.theme },
+    },
+    {
+      op: 'set_ui',
+      payload: { designMode: normalizeDesignMode(schema.designMode) },
     },
     // Sync page names if they've changed
     ...schema.pages.map((p, i) => ({
@@ -248,6 +254,7 @@ export default function Playground() {
   const [activeTemplate, setActiveTemplate] = useState(0);
   const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showAddSection, setShowAddSection] = useState(false);
+  const DESIGN_MODES: DesignMode[] = ['stripe', 'linear', 'notion'];
   const [specSeeded, setSpecSeeded] = useState(false);
   const lastMsgTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -542,6 +549,22 @@ export default function Playground() {
         </div>
 
         <div className="w-px h-5 bg-[#1e1e1e]" />
+
+        {/* Design mode + palette */}
+        <div className="flex items-center gap-1.5 shrink-0 mr-1">
+          {DESIGN_MODES.map((mode) => (
+            <button
+              key={mode}
+              onClick={() => dispatch({ type: 'UPDATE', updater: (prev) => ({ ...prev, designMode: mode }) })}
+              className={`px-2 py-1 rounded-md text-[11px] border transition-colors ${schema.designMode === mode
+                ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-200'
+                : 'bg-[#111] border-[#222] text-[#777] hover:text-[#bbb]'
+                }`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
 
         {/* Palette picker */}
         <div className="flex items-center gap-1 shrink-0">

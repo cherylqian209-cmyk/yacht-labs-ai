@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { UISchema, SchemaComponent, PaletteKey } from '../../lib/playgroundSchema';
+import { normalizeDesignMode } from '../../lib/design-matrix';
 
 import {
   NavbarPreview,
@@ -23,6 +24,7 @@ import {
   LoginFormPreview,
   ContactFormPreview,
 } from './preview/FormComponents';
+import { AppShell } from './preview/DesignSystemComponents';
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -33,6 +35,7 @@ type ComponentRenderer = React.FC<{
   onUpdateProp: (path: string, value: string) => void;
   palette: PaletteKey;
   isDark: boolean;
+  designMode: 'stripe' | 'linear' | 'notion';
 }>;
 
 const REGISTRY: Record<string, ComponentRenderer> = {
@@ -167,6 +170,7 @@ export default function SchemaRenderer({
   if (!page) return null;
 
   const isDark = schema.theme === 'dark';
+  const designMode = normalizeDesignMode(schema.designMode);
 
   return (
     <div className={isDark ? 'bg-gray-900' : 'bg-white'}>
@@ -178,6 +182,7 @@ export default function SchemaRenderer({
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2 }}
         >
+          <AppShell mode={designMode}>
           {page.components.map((component, idx) => {
             const Renderer = REGISTRY[component.type];
             if (!Renderer) return null;
@@ -197,6 +202,7 @@ export default function SchemaRenderer({
                   props={component.props}
                   palette={schema.palette}
                   isDark={isDark}
+                  designMode={designMode}
                   onUpdateProp={(path, value) =>
                     onUpdateComponentProp(component.id, path, value)
                   }
@@ -204,6 +210,7 @@ export default function SchemaRenderer({
               </ComponentWrapper>
             );
           })}
+          </AppShell>
         </motion.div>
       </AnimatePresence>
     </div>

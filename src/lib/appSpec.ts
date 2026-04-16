@@ -14,6 +14,8 @@
 // ---------------------------------------------------------------------------
 // A. Metadata
 // ---------------------------------------------------------------------------
+import { normalizeDesignMode } from './design-matrix';
+
 export interface AppMetadata {
   name: string;
   slug: string;
@@ -278,7 +280,15 @@ export const INTEGRATION_PROVIDERS = [
 export type IntegrationProvider = typeof INTEGRATION_PROVIDERS[number];
 
 // ---------------------------------------------------------------------------
-// H. Build spec — target, framework, quality bar
+// H. UI spec
+// ---------------------------------------------------------------------------
+
+export interface AppUISpec {
+  designMode: 'stripe' | 'linear' | 'notion';
+}
+
+// ---------------------------------------------------------------------------
+// I. Build spec — target, framework, quality bar
 // ---------------------------------------------------------------------------
 export interface BuildTargetSpec {
   outputType: 'nextjs' | 'react_spa' | 'html';
@@ -337,6 +347,7 @@ export interface AppSpec {
   data: DataSpec;
   behavior: BehaviorSpec;
   integrations: IntegrationSpec[];
+  ui: AppUISpec;
   build: BuildTargetSpec;
   deployment: DeploymentTargetSpec;
   readiness: ReadinessSpec;
@@ -466,6 +477,7 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
     data: { models: [], auth: null, storage: null, seedData: [] },
     behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
     integrations: [],
+    ui: { designMode: 'stripe' },
     build: {
       outputType: 'nextjs',
       framework: 'nextjs',
@@ -480,6 +492,16 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
       productionEnabled: false,
     },
     readiness: blankReadiness(),
+  };
+}
+
+
+export function normalizeAppSpec(spec: AppSpec): AppSpec {
+  return {
+    ...spec,
+    ui: {
+      designMode: normalizeDesignMode(spec.ui?.designMode),
+    },
   };
 }
 

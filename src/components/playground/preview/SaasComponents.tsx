@@ -5,6 +5,7 @@ import {
   ArrowRight, Check, Star, Menu,
 } from 'lucide-react';
 import type { PaletteKey } from '../../../lib/playgroundSchema';
+import type { DesignMode } from '../../../lib/design-matrix';
 
 // ---------------------------------------------------------------------------
 // Palette utilities
@@ -52,6 +53,7 @@ export interface PreviewProps {
   onUpdateProp: (path: string, value: string) => void;
   palette: PaletteKey;
   isDark: boolean;
+  designMode: DesignMode;
 }
 
 // ---------------------------------------------------------------------------

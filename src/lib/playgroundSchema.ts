@@ -20,6 +20,8 @@ export type ComponentType =
 export type PaletteKey = 'indigo' | 'violet' | 'emerald' | 'rose' | 'amber';
 export type ThemeKey = 'light' | 'dark';
 
+import type { DesignMode } from './design-matrix';
+
 export interface SchemaComponent {
   id: string;
   type: ComponentType;
@@ -38,6 +40,7 @@ export interface UISchema {
   activePageIndex: number;
   theme: ThemeKey;
   palette: PaletteKey;
+  designMode: DesignMode;
 }
 
 let _counter = 0;
@@ -286,6 +289,7 @@ export const SAAS_SCHEMA: UISchema = {
   activePageIndex: 0,
   theme: 'light',
   palette: 'indigo',
+  designMode: 'stripe',
 };
 
 // ---------------------------------------------------------------------------
@@ -394,6 +398,7 @@ export const DASHBOARD_SCHEMA: UISchema = {
   activePageIndex: 0,
   theme: 'light',
   palette: 'indigo',
+  designMode: 'stripe',
 };
 
 // ---------------------------------------------------------------------------

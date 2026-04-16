@@ -137,5 +137,6 @@ export function deriveUISchemaFromSpec(spec: BuildSpec): _UISchema {
     activePageIndex: 0,
     theme: spec.visualDirection.tone.toLowerCase().includes('dark') ? 'dark' : 'light',
     palette: 'indigo',
+    designMode: 'stripe',
   };
 }
