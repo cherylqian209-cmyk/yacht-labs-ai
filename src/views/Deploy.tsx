@@ -34,7 +34,7 @@ import {
 } from '../firebase';
 import { useAppState } from '../context/AppStateContext';
 import type { DeploymentRecord } from '../lib/appSpec';
-import { DEPLOYMENTS_COLLECTION } from '../lib/appSpec';
+import { ACTIVE_BUILD_STATUSES, DEPLOYMENTS_COLLECTION, type BuildStageStatus } from '../lib/appSpec';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -211,7 +211,7 @@ export default function Deploy({ profile }: { profile: any }) {
             <p className="text-[#555] text-xs mb-4">
               {latestBuild?.status === 'failed'
                 ? 'The last build failed. Fix the issues and rebuild before deploying.'
-                : latestBuild?.status === 'building' || latestBuild?.status === 'queued'
+                : isActiveBuildStatus(latestBuild?.status)
                 ? 'Build is in progress. Wait for it to complete.'
                 : 'Build the app first, then deploy.'}
             </p>
@@ -402,3 +402,5 @@ export default function Deploy({ profile }: { profile: any }) {
     </div>
   );
 }
+  const isActiveBuildStatus = (status: string | undefined): boolean =>
+    Boolean(status && ACTIVE_BUILD_STATUSES.includes(status as BuildStageStatus));

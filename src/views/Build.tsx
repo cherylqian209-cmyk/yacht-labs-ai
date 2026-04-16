@@ -34,7 +34,7 @@ import { useAppState } from '../context/AppStateContext';
 import { runBuildPipeline } from '../lib/buildEngine';
 import { createPreviewSrcDoc } from '../lib/previewRuntime';
 import type { BuildRecord, BuildStep, BuildLogEntry } from '../lib/appSpec';
-import { BUILDS_COLLECTION, validateSpec } from '../lib/appSpec';
+import { ACTIVE_BUILD_STATUSES, BUILDS_COLLECTION, validateSpec } from '../lib/appSpec';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -66,6 +66,31 @@ const BUILD_STEPS: { id: string; name: string }[] = [
   { id: 'package', name: 'Package artifacts' },
 ];
 
+const STAGE_TIMEOUT_MS = {
+  specLoad: 10_000,
+  validation: 15_000,
+  planning: 15_000,
+  generation: 210_000,
+  packaging: 30_000,
+  persistence: 10_000,
+} as const;
+
+const BUILD_STALE_AFTER_MS = 3 * 60_000;
+
+function isBuildActive(status: BuildRecord['status'] | null | undefined): boolean {
+  return Boolean(status && ACTIVE_BUILD_STATUSES.includes(status as any));
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timeoutRef: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutRef = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s`)), timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timeoutRef) clearTimeout(timeoutRef);
+  });
+}
+
 function buildId(): string {
   return `build_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -73,7 +98,7 @@ function buildId(): string {
 // ---------------------------------------------------------------------------
 // Log viewer
 // ---------------------------------------------------------------------------
-function LogPane({ logs }: { logs: BuildLogEntry[] }) {
+function LogPane({ logs, isActive }: { logs: BuildLogEntry[]; isActive: boolean }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -82,7 +107,9 @@ function LogPane({ logs }: { logs: BuildLogEntry[] }) {
   if (!logs.length) return (
     <div className="flex items-center gap-2 text-[#333] p-4">
       <Terminal size={14} />
-      <span className="text-[10px] font-mono uppercase tracking-widest">No logs yet</span>
+      <span className="text-[10px] font-mono uppercase tracking-widest">
+        {isActive ? 'Build is active, but no log events were persisted yet' : 'No logs yet'}
+      </span>
     </div>
   );
 
@@ -144,7 +171,6 @@ export default function Build({ profile }: { profile: any }) {
   const [builds, setBuilds] = useState<BuildRecord[]>([]);
   const [activeBuildId, setActiveBuildId] = useState<string | null>(urlBuildId ?? null);
   const [activeBuild, setActiveBuild] = useState<BuildRecord | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
   const [logs, setLogs] = useState<BuildLogEntry[]>([]);
   const [steps, setSteps] = useState<BuildStep[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
@@ -165,18 +191,28 @@ export default function Build({ profile }: { profile: any }) {
       if (activeBuildId) {
         const found = docs.find(b => b.id === activeBuildId);
         if (found) setActiveBuild(found);
-      } else if (docs.length > 0 && !isRunning) {
+      } else if (docs.length > 0 && !isBuildActive(activeBuild?.status)) {
         // Show latest build on first load
         setActiveBuild(docs[0]);
         setActiveBuildId(docs[0].id);
       }
     });
     return () => unsub();
-  }, [projectId, activeBuildId, isRunning]);
+  }, [projectId, activeBuildId, activeBuild?.status]);
 
-  const addLog = useCallback((message: string, level: BuildLogEntry['level'] = 'info', step?: string) => {
+  useEffect(() => {
+    if (!activeBuild) return;
+    setLogs(activeBuild.logs ?? []);
+    setSteps(activeBuild.steps ?? []);
+  }, [activeBuild]);
+
+  const addLog = useCallback((message: string, level: BuildLogEntry['level'] = 'info', step?: string, details?: string) => {
     const entry: BuildLogEntry = { timestamp: new Date().toISOString(), level, message, step };
     setLogs(prev => [...prev, entry]);
+    if (details) {
+      console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info']('[build]', details);
+    }
+    return entry;
   }, []);
 
   const updateStep = useCallback((id: string, status: BuildStep['status'], error?: string) => {
@@ -184,7 +220,7 @@ export default function Build({ profile }: { profile: any }) {
   }, []);
 
   const handleStartBuild = async () => {
-    if (!canBuild || !spec || !projectId || !auth.currentUser || isRunning) return;
+    if (!canBuild || !spec || !projectId || !auth.currentUser || isBuildActive(activeBuild?.status)) return;
 
     // Readiness gate — never start if blockers exist
     const validation = validateSpec(spec);
@@ -205,7 +241,6 @@ export default function Build({ profile }: { profile: any }) {
 
     const id = buildId();
     setActiveBuildId(id);
-    setIsRunning(true);
     setLogs([]);
     setPreviewHtml(null);
     setShowPreview(false);
@@ -225,33 +260,74 @@ export default function Build({ profile }: { profile: any }) {
       logs: [],
       artifacts: [],
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     setActiveBuild(record);
-    await saveBuild(record);
+    await withTimeout(saveBuild(record), STAGE_TIMEOUT_MS.persistence, 'build record creation');
     trackEvent('build_started', { projectId, buildId: id });
 
-    addLog('Build started');
-    addLog(`Spec: ${spec.meta.name} v${spec.version}`);
+    let currentBuild = record;
+    let currentSteps = initialSteps;
+    let currentLogs: BuildLogEntry[] = [];
+    const buildRequestedAt = Date.now();
+
+    const persist = async (patch: Partial<BuildRecord>) => {
+      currentBuild = {
+        ...currentBuild,
+        ...patch,
+        updatedAt: new Date().toISOString(),
+        steps: patch.steps ?? currentSteps,
+        logs: patch.logs ?? currentLogs,
+      };
+      currentSteps = currentBuild.steps;
+      currentLogs = currentBuild.logs;
+      setActiveBuild(currentBuild);
+      setSteps(currentSteps);
+      setLogs(currentLogs);
+      await withTimeout(saveBuild(currentBuild), STAGE_TIMEOUT_MS.persistence, 'build persistence');
+    };
+
+    const logAndPersist = async (message: string, level: BuildLogEntry['level'] = 'info', step?: string) => {
+      const entry = addLog(message, level, step, `project=${projectId} build=${id} stage=${step ?? currentBuild.status}`);
+      await persist({ logs: [...currentLogs, entry] });
+    };
+
+    const transition = async (status: BuildRecord['status'], message: string) => {
+      await persist({ status });
+      await logAndPersist(message, 'info', status);
+    };
+
+    await logAndPersist('Build requested', 'info', 'queued');
+    await logAndPersist(`Spec loaded: ${spec.meta.name} v${spec.version}`, 'info', 'queued');
 
     try {
+      const specLoadStart = Date.now();
+      await withTimeout(Promise.resolve(), STAGE_TIMEOUT_MS.specLoad, 'spec load');
+      await logAndPersist(`Spec load completed in ${Date.now() - specLoadStart}ms`, 'info', 'queued');
+
       // Step 1: Validate
-      updateStep('validate', 'running');
-      addLog('Validating AppSpec…', 'info', 'validate');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'validate' ? 'running' : s.status }));
+      await transition('validating', 'Validation started');
+      await persist({ steps: currentSteps });
+      const validationStart = Date.now();
       const readiness = spec.readiness;
-      const validation = validateSpec(spec);
+      const validation = await withTimeout(Promise.resolve(validateSpec(spec)), STAGE_TIMEOUT_MS.validation, 'validation');
       if (!validation.valid) {
         throw new Error(`Spec validation failed: ${validation.errors.map(error => error.message).join('; ')}`);
       }
       if (readiness.blockers.length > 0) {
         throw new Error(`Spec validation failed: ${readiness.blockers.join('; ')}`);
       }
-      updateStep('validate', 'done');
-      addLog('Spec valid ✓', 'info', 'validate');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'validate' ? 'done' : s.status }));
+      await persist({ steps: currentSteps });
+      await logAndPersist(`Validation completed in ${Date.now() - validationStart}ms`, 'info', 'validating');
 
       // Step 2: Plan
-      updateStep('plan', 'running');
-      addLog('Deriving build plan from AppSpec…', 'info', 'plan');
-      const buildPrompt = [
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'plan' ? 'running' : s.status }));
+      await transition('planning', 'Plan generation started');
+      await persist({ steps: currentSteps });
+      const planningStart = Date.now();
+      const buildPrompt = await withTimeout(Promise.resolve([
         `App: ${spec.meta.name}`,
         `Summary: ${spec.meta.summary}`,
         `Pages: ${spec.pages.map(p => p.name).join(', ')}`,
@@ -261,38 +337,54 @@ export default function Build({ profile }: { profile: any }) {
         `Theme: ${spec.ui.theme}, palette: ${spec.ui.brand.primaryColor}`,
         `Auth required: ${spec.product.constraints.requiresAuthentication}`,
         `Database required: ${spec.product.constraints.requiresDatabase}`,
-      ].join('\n');
-      updateStep('plan', 'done');
-      addLog('Build plan ready ✓', 'info', 'plan');
+      ].join('\n')), STAGE_TIMEOUT_MS.planning, 'plan generation');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'plan' ? 'done' : s.status }));
+      await persist({ steps: currentSteps });
+      await logAndPersist(`Plan generation completed in ${Date.now() - planningStart}ms`, 'info', 'planning');
 
       // Step 3: Generate
-      updateStep('generate', 'running');
-      addLog('Generating app code…', 'info', 'generate');
-      await saveBuild({ ...record, status: 'building', steps: BUILD_STEPS.map(s => ({
-        ...s,
-        status: s.id === 'generate' ? 'running' : s.id === 'validate' || s.id === 'plan' ? 'done' : 'pending',
-      })) });
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'generate' ? 'running' : s.status }));
+      await transition('generating', 'Code generation started');
+      await persist({ steps: currentSteps });
 
       let generatedFiles: { name: string; content: string }[] = [];
       try {
-        const pipeline = await runBuildPipeline(buildPrompt);
+        const generationStart = Date.now();
+        const pipeline = await withTimeout(runBuildPipeline(buildPrompt, {
+          onStageEvent: (event) => {
+            const suffix = event.durationMs ? ` (${event.durationMs}ms)` : '';
+            const errorSuffix = event.error ? ` :: ${event.error}` : '';
+            const level: BuildLogEntry['level'] = event.stage === 'failure' || event.stage === 'timeout' ? 'error' : 'info';
+            setLogs(prev => [...prev, {
+              timestamp: new Date().toISOString(),
+              level,
+              step: 'generate',
+              message: `${event.stage}: ${event.message}${suffix}${errorSuffix}`,
+            }]);
+          },
+        }), STAGE_TIMEOUT_MS.generation, 'code generation');
         generatedFiles = pipeline.files;
-        addLog(`Generated ${generatedFiles.length} file(s) ✓`, 'info', 'generate');
+        await logAndPersist(`Code generation completed in ${Date.now() - generationStart}ms with ${generatedFiles.length} file(s)`, 'info', 'generating');
       } catch (genErr: any) {
-        addLog(`Code generation error: ${genErr.message}`, 'error', 'generate');
+        await logAndPersist(`Code generation error: ${genErr.message}`, 'error', 'generating');
         throw genErr;
       }
-      updateStep('generate', 'done');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'generate' ? 'done' : s.status }));
+      await persist({ steps: currentSteps });
 
       // Step 4: Polish
-      updateStep('polish', 'running');
-      addLog('Applying UI polish pass…', 'info', 'polish');
-      updateStep('polish', 'done');
-      addLog('Polish complete ✓', 'info', 'polish');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'polish' ? 'running' : s.status }));
+      await transition('polishing', 'UI polish started');
+      await persist({ steps: currentSteps });
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'polish' ? 'done' : s.status }));
+      await persist({ steps: currentSteps });
+      await logAndPersist('UI polish completed', 'info', 'polishing');
 
       // Step 5: Package
-      updateStep('package', 'running');
-      addLog('Packaging artifacts…', 'info', 'package');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'package' ? 'running' : s.status }));
+      await transition('packaging', 'Packaging started');
+      await persist({ steps: currentSteps });
+      const packageStart = Date.now();
 
       // Generate preview HTML
       const htmlFile = generatedFiles.find(f => f.name.endsWith('.html') || f.name === 'index.html');
@@ -309,23 +401,25 @@ export default function Build({ profile }: { profile: any }) {
         url: '', // populated by hosting
       } as any));
 
-      updateStep('package', 'done');
-      addLog('Package ready ✓', 'info', 'package');
-      addLog('Build succeeded.', 'info');
+      currentSteps = currentSteps.map(s => ({ ...s, status: s.id === 'package' ? 'done' : s.status }));
+      await persist({ steps: currentSteps });
+      await logAndPersist(`Packaging completed in ${Date.now() - packageStart}ms`, 'info', 'packaging');
+      await logAndPersist(`Build succeeded in ${Date.now() - buildRequestedAt}ms`, 'info', 'succeeded');
 
       // Build succeeded
       const previewUrl = `/preview/${id}`;
       const finalSteps = BUILD_STEPS.map(s => ({ ...s, status: 'done' as const, completedAt: new Date().toISOString() }));
       const finalRecord: BuildRecord = {
-        ...record,
+        ...currentBuild,
         status: 'succeeded',
         steps: finalSteps,
-        logs: logs,
+        logs: currentLogs,
         artifacts,
         previewUrl,
         completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
-      await saveBuild(finalRecord);
+      await withTimeout(saveBuild(finalRecord), STAGE_TIMEOUT_MS.persistence, 'final success persistence');
       setActiveBuild(finalRecord);
       setSteps(finalSteps);
       trackEvent('build_succeeded', { projectId, buildId: id });
@@ -335,9 +429,17 @@ export default function Build({ profile }: { profile: any }) {
 
     } catch (err: any) {
       const errorMsg = err?.message ?? 'Unknown error';
-      addLog(`Build failed: ${errorMsg}`, 'error');
+      const failedAt = new Date().toISOString();
+      const failedLog: BuildLogEntry = {
+        timestamp: failedAt,
+        level: 'error',
+        message: `Build failed: ${errorMsg}`,
+        step: activeBuild?.status ?? 'failed',
+      };
+      const failedLogs = [...currentLogs, failedLog];
+      setLogs(failedLogs);
 
-      const failedSteps = steps.map(s => ({
+      const failedSteps = currentSteps.map(s => ({
         ...s,
         status: s.status === 'running' ? 'failed' as const : s.status === 'pending' ? 'pending' as const : s.status,
         ...(s.status === 'running' ? { error: errorMsg } : {}),
@@ -345,26 +447,60 @@ export default function Build({ profile }: { profile: any }) {
       setSteps(failedSteps);
 
       const failedRecord: BuildRecord = {
-        ...record,
+        ...currentBuild,
         status: 'failed',
         steps: failedSteps,
-        logs,
+        logs: failedLogs,
         errorSummary: errorMsg,
-        completedAt: new Date().toISOString(),
+        completedAt: failedAt,
+        updatedAt: failedAt,
       };
-      await saveBuild(failedRecord);
+      await withTimeout(saveBuild(failedRecord), STAGE_TIMEOUT_MS.persistence, 'final failure persistence');
       setActiveBuild(failedRecord);
       trackEvent('build_failed', { projectId, buildId: id, error: errorMsg });
       toast.error('Build failed', { description: errorMsg });
-    } finally {
-      setIsRunning(false);
     }
   };
+
+  useEffect(() => {
+    if (!activeBuild || !projectId || !isBuildActive(activeBuild.status)) return;
+    const timer = setInterval(async () => {
+      const lastUpdated = activeBuild.updatedAt ?? activeBuild.createdAt;
+      if (Date.now() - new Date(lastUpdated).getTime() <= BUILD_STALE_AFTER_MS) return;
+      const staleMessage = `Build stalled while ${activeBuild.status}. No heartbeat for ${Math.round(BUILD_STALE_AFTER_MS / 60000)} minute(s).`;
+      const staleLog: BuildLogEntry = {
+        timestamp: new Date().toISOString(),
+        level: 'error',
+        message: staleMessage,
+        step: activeBuild.status,
+      };
+      const staleSteps = (activeBuild.steps ?? []).map((step) => (
+        step.status === 'running' ? { ...step, status: 'failed' as const, error: staleMessage } : step
+      ));
+      const failed: BuildRecord = {
+        ...activeBuild,
+        status: 'failed',
+        steps: staleSteps,
+        logs: [...(activeBuild.logs ?? []), staleLog],
+        errorSummary: staleMessage,
+        completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      await saveBuild(failed);
+      setActiveBuild(failed);
+      toast.error('Build stalled', { description: staleMessage });
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [activeBuild, projectId, saveBuild]);
 
   const readiness = spec?.readiness;
   const readinessScore = project.readiness;
   const isReady = readiness && readiness.blockers.length === 0;
   const buildStatus = activeBuild?.status ?? null;
+  const isRunning = isBuildActive(buildStatus);
+  const activeStageLabel = isRunning ? buildStatus : null;
+  const elapsedMs = activeBuild ? Date.now() - new Date(activeBuild.createdAt).getTime() : 0;
+  const lastCompletedStep = [...(activeBuild?.steps ?? [])].reverse().find((step) => step.status === 'done');
 
   return (
     <div className="h-full bg-[#050505] p-6">
@@ -465,6 +601,17 @@ export default function Build({ profile }: { profile: any }) {
                 </button>
               </div>
             </div>
+            {(activeBuild || isRunning) && (
+              <div className="mb-4 rounded-lg border border-[#141414] bg-[#070707] px-3 py-2 flex flex-wrap items-center gap-4 text-[10px] font-mono text-[#666]">
+                <span>Status: <span className="text-[#aaa]">{buildStatus ?? 'idle'}</span></span>
+                <span>Active stage: <span className="text-white">{activeStageLabel ?? 'none'}</span></span>
+                <span>Elapsed: <span className="text-[#aaa]">{Math.max(0, Math.round(elapsedMs / 1000))}s</span></span>
+                <span>Last successful stage: <span className="text-[#aaa]">{lastCompletedStep?.name ?? 'none'}</span></span>
+                {activeBuild?.updatedAt && (
+                  <span>Last update: <span className="text-[#aaa]">{new Date(activeBuild.updatedAt).toLocaleTimeString()}</span></span>
+                )}
+              </div>
+            )}
 
             {/* Steps */}
             {(isRunning || buildStatus === 'succeeded' || buildStatus === 'failed') && (
@@ -501,7 +648,7 @@ export default function Build({ profile }: { profile: any }) {
               <span className="text-[10px] font-mono uppercase tracking-widest text-[#444]">Build Log</span>
               {isRunning && <Loader2 size={10} className="animate-spin text-[#444] ml-auto" />}
             </div>
-            <LogPane logs={logs} />
+            <LogPane logs={logs} isActive={isRunning} />
           </div>
         )}
 
@@ -542,7 +689,7 @@ export default function Build({ profile }: { profile: any }) {
                     <div className="flex items-center gap-3">
                       {b.status === 'succeeded' && <CheckCircle2 size={12} className="text-emerald-400" />}
                       {b.status === 'failed' && <XCircle size={12} className="text-red-400" />}
-                      {(b.status === 'building' || b.status === 'queued') && <Loader2 size={12} className="animate-spin text-cyan-400" />}
+                      {isBuildActive(b.status) && <Loader2 size={12} className="animate-spin text-cyan-400" />}
                       <span className="text-xs font-mono text-[#888]">
                         {new Date(b.createdAt).toLocaleString()}
                       </span>

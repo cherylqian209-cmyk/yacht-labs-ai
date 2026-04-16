@@ -371,9 +371,10 @@ export default function Builder() {
         <h2 className="font-mono text-xs uppercase tracking-widest">System State</h2>
 
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
-          <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Spec</p>
-          <p className="text-sm text-[#ddd]">{spec ? spec.metadata.name : 'No spec'}</p>
-          <p className="text-xs text-[#888] mt-1">Version: {spec?.version ?? 0}</p>
+          <p className="text-[10px] uppercase tracking-widest text-[#888] mb-1">Spec Status</p>
+          <p className="text-sm text-[#ddd]">{specStatusLabel}</p>
+          <p className="text-xs text-[#888] mt-1">Version: v{activeSpec?.version ?? 1}</p>
+          <p className="text-xs text-[#888] mt-1">Last change: {lastChangeSummary}</p>
         </div>
 
         <div className="bg-[#0c0c0c] border border-[#1f1f1f] rounded-lg p-3">
@@ -415,6 +416,63 @@ export default function Builder() {
           </button>
         </div>
       </section>
+
+      {historyOpen && (
+        <div className="fixed inset-0 bg-black/70 flex justify-end z-30">
+          <div className="w-[420px] h-full bg-[#090909] border-l border-[#1f1f1f] p-4 overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-mono text-xs uppercase tracking-widest">Version history</h3>
+              <button onClick={() => setHistoryOpen(false)} className="text-xs text-[#8f8f8f]">Close</button>
+            </div>
+            <div className="space-y-3">
+              {versions.length === 0 ? (
+                <p className="text-xs text-[#888]">Initializing spec</p>
+              ) : (
+                versions.map((version) => (
+                  <div key={version.id} className="border border-[#1f1f1f] rounded-lg p-3">
+                    <p className="text-xs text-[#d9d9d9] font-mono">v{version.versionNumber}</p>
+                    <p className="text-[11px] text-[#8f8f8f] mt-1">{version.source?.planSummary ?? 'Snapshot saved'}</p>
+                    <button
+                      onClick={() => restoreVersion(version.id).then(() => {
+                        toast.success(`Restored v${version.versionNumber}`);
+                        setHistoryOpen(false);
+                      }).catch((error: any) => toast.error('Restore failed', { description: error?.message ?? 'Unknown restore error' }))}
+                      className="mt-2 w-full bg-[#101010] border border-[#313131] rounded-lg py-2 text-xs"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {checkpointModalOpen && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-30">
+          <div className="w-[360px] bg-[#090909] border border-[#1f1f1f] rounded-xl p-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest">Save checkpoint</h3>
+            <p className="text-xs text-[#888] mt-2">Store a named restore point for the current version.</p>
+            <input
+              value={checkpointName}
+              onChange={(event) => setCheckpointName(event.target.value)}
+              placeholder="Checkpoint name"
+              className="w-full mt-3 bg-[#101010] border border-[#2a2a2a] rounded-lg px-3 py-2 text-sm"
+            />
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button onClick={() => setCheckpointModalOpen(false)} className="text-xs text-[#9a9a9a]">Cancel</button>
+              <button
+                onClick={handleSaveCheckpoint}
+                disabled={savingCheckpoint || !checkpointName.trim()}
+                className="bg-[#0074D9] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-widest"
+              >
+                {savingCheckpoint ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
