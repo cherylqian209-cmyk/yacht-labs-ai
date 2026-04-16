@@ -389,11 +389,28 @@ export type ProjectStatus =
   | 'deploying'
   | 'live';
 
+export type BuildStageStatus =
+  | 'queued'
+  | 'validating'
+  | 'planning'
+  | 'generating'
+  | 'polishing'
+  | 'packaging';
+
+export const ACTIVE_BUILD_STATUSES: BuildStageStatus[] = [
+  'queued',
+  'validating',
+  'planning',
+  'generating',
+  'polishing',
+  'packaging',
+];
+
 export interface BuildRecord {
   id: string;
   projectId: string;
   specVersionId: string;       // AppSpec.id at time of build
-  status: 'queued' | 'building' | 'succeeded' | 'failed' | 'cancelled';
+  status: BuildStageStatus | 'succeeded' | 'failed' | 'cancelled';
   target: BuildTargetSpec;
   steps: BuildStep[];
   logs: BuildLogEntry[];
@@ -401,6 +418,7 @@ export interface BuildRecord {
   errorSummary?: string;
   previewUrl?: string;
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string;
 }
 
@@ -1011,7 +1029,7 @@ export function deriveProjectStatus(
   if (latestDeployment?.status === 'live') return 'live';
   if (latestDeployment?.status === 'deploying') return 'deploying';
   if (latestBuild?.status === 'succeeded') return 'built';
-  if (latestBuild?.status === 'building' || latestBuild?.status === 'queued') return 'building';
+  if (latestBuild && ACTIVE_BUILD_STATUSES.includes(latestBuild.status as BuildStageStatus)) return 'building';
   if (latestBuild?.status === 'failed') return 'build_failed';
   const r = spec.readiness;
   const isReady = r.hasPages && r.hasPrimaryFlow && r.blockers.length === 0;
