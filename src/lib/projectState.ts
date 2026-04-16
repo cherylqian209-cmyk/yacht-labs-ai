@@ -72,3 +72,15 @@ export function canBuild(project: ProjectModel): boolean {
 export function canDeploy(project: ProjectModel): boolean {
   return project.build?.status === 'succeeded';
 }
+
+/**
+ * Default persisted project pipeline state used when creating a project document.
+ * Keep this shape stable for existing callers in Home/Studio/Marketplace.
+ */
+export function getDefaultPipelineProjectState() {
+  return {
+    spec: { status: 'empty' as const },
+    build: { status: 'idle' as const, lastSuccessfulBuildId: null as string | null },
+    deploy: { status: 'idle' as const },
+  };
+}

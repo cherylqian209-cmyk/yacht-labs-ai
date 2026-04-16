@@ -365,11 +365,7 @@ export interface AppSpec {
   auth: AuthSpec | null;
 
   /** Legacy aliases retained for compatibility with older modules. */
-  metadata?: AppMetadata;
-  structure?: AppStructure;
-  design?: DesignSystemSpec;
-  data?: DataSpec;
-  behavior?: BehaviorSpec;
+  metadata: AppMetadata;
   build: BuildTargetSpec;
   deployment: DeploymentTargetSpec;
   readiness: ReadinessSpec;
@@ -553,11 +549,8 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
         requiresRealtime: false,
       },
     },
-    navigation: { primary: [] },
-    pages: [],
-    dataModels: [],
-    workflows: [],
-    ui: {
+    structure: { routes: [], pages: [], navigation: { primary: [] } },
+    design: {
       theme: 'light',
       brand: {
         primaryColor: '#4F46E5',
@@ -591,21 +584,6 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
     },
     readiness: blankReadiness(),
     metadata: { name, slug, summary: '', category: 'saas_dashboard', tags: [] },
-    structure: { routes: [], pages: [], navigation: { primary: [] } },
-    design: {
-      theme: 'light',
-      brand: {
-        primaryColor: '#4F46E5',
-        accentColor: '#7C3AED',
-        neutralColor: '#6B7280',
-        fontFamily: 'Inter',
-        borderRadius: 'md',
-        density: 'balanced',
-      },
-      tokens: { colors: {}, fontSizes: {}, spacing: {} },
-    },
-    data: { models: [], auth: null, storage: null, seedData: [] },
-    behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
   };
 }
 
@@ -613,21 +591,10 @@ function withLegacyAliases(spec: AppSpec): AppSpec {
   return {
     ...spec,
     metadata: spec.meta,
-    structure: {
-      routes: spec.pages.map((page) => ({
-        id: `route_${page.id}`,
-        path: `/${page.slug || page.id}`,
-        name: page.name,
-        pageId: page.id,
-        isPublic: !(spec.auth && spec.product.constraints.requiresAuthentication),
-        requiresAuth: Boolean(spec.auth && spec.product.constraints.requiresAuthentication),
-      })),
-      pages: spec.pages,
-      navigation: spec.navigation,
-    },
-    design: spec.ui,
-    data: { models: spec.dataModels, auth: spec.auth, storage: null, seedData: [] },
-    behavior: { userFlows: spec.workflows, actions: [], validations: [], uiStates: [] },
+    structure: spec.structure,
+    design: spec.design,
+    data: spec.data,
+    behavior: spec.behavior,
   };
 }
 
@@ -918,7 +885,7 @@ export function validateSpec(spec: AppSpec): SpecValidationResult {
   });
 
   const hasMeaningfulContent =
-    Boolean(spec.metadata.summary.trim()) ||
+    Boolean((spec.metadata?.summary ?? spec.meta.summary).trim()) ||
     Boolean(spec.product.primaryWorkflow.trim()) ||
     spec.structure.pages.some((page) =>
       page.sections.some((section) =>
@@ -929,7 +896,7 @@ export function validateSpec(spec: AppSpec): SpecValidationResult {
     errors.push({
       code: 'no_meaningful_content',
       message: 'App spec has no meaningful content (summary, primary workflow, or functional components).',
-      path: 'metadata.summary',
+      path: 'meta.summary',
     });
   }
 
@@ -956,13 +923,13 @@ export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
   }
   const blockers: string[] = [];
 
-  const hasPages = spec.pages.length > 0;
-  const hasNavigation = spec.navigation.primary.length > 0;
+  const hasPages = spec.structure.pages.length > 0;
+  const hasNavigation = spec.structure.navigation.primary.length > 0;
   const hasPrimaryFlow = Boolean(spec.product.primaryWorkflow?.trim());
-  const hasCoreContent = spec.pages.some(p => p.sections.length > 0);
+  const hasCoreContent = spec.structure.pages.some(p => p.sections.length > 0);
   const hasRequiredDataModel =
     !spec.product.constraints.requiresDatabase ||
-    spec.dataModels.length > 0;
+    spec.data.models.length > 0;
   const hasAuthConfigured =
     !spec.product.constraints.requiresAuthentication ||
     spec.auth !== null;
@@ -1017,7 +984,7 @@ export function deriveProjectStatus(
   const isReady = r.hasPages && r.hasPrimaryFlow && r.blockers.length === 0;
   if (isReady) return 'ready_to_build';
   const hasAnyContent =
-    spec.pages.length > 0 ||
+    spec.structure.pages.length > 0 ||
     spec.product.primaryWorkflow ||
     spec.meta.summary;
   if (hasAnyContent) return 'editing';

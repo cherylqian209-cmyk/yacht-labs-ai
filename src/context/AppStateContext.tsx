@@ -15,10 +15,13 @@ import React, {
 } from 'react';
 import {
   db,
+  auth,
   doc,
   onSnapshot,
   setDoc,
   getDoc,
+  updateDoc,
+  serverTimestamp,
   collection,
   query,
   orderBy,
@@ -28,21 +31,30 @@ import {
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
   blankAppSpec,
-  normalizeAppSpec,
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
+  SPEC_VERSIONS_COLLECTION,
   SPEC_VERSION_DOC_PATH,
   deriveProjectStatus,
   normalizeSpec,
   validateSpec,
   computeReadiness,
   type ProjectStatus,
+  type ProjectVersion,
+  type ProjectVersionSource,
+  type ProjectVersionDiffSummary,
   type ProjectSpecVersion,
 } from '../lib/appSpec';
 import type { SpecPatch } from '../lib/specPatch';
 import { applyPatch } from '../lib/specPatch';
-import { computeReadiness } from '../lib/appSpec';
+import {
+  assertProjectInvariants,
+  canBuild,
+  canDeploy,
+  createProjectModel,
+  type ProjectModel,
+} from '../lib/projectState';
 
 export interface AppStateContextValue {
   /** Single canonical project model that all modules read. */
@@ -101,6 +113,14 @@ const EMPTY_PROJECT: ProjectModel = {
   deployment: null,
 };
 
+function toProjectBuildStatus(status: BuildRecord['status']) {
+  return status;
+}
+
+function toProjectDeployStatus(status: DeploymentRecord['status']) {
+  return status;
+}
+
 const AppStateContext = createContext<AppStateContextValue>({
   project: EMPTY_PROJECT,
   spec: null,
@@ -129,7 +149,7 @@ interface AppStateProviderProps {
   children: React.ReactNode;
 }
 
-export function AppStateProvider({ projectId, children }: AppStateProviderProps) {
+export function AppStateProvider({ projectId, projectName, children }: AppStateProviderProps) {
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
@@ -165,7 +185,6 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
   useEffect(() => {
     if (!projectId) {
       setSpec(null);
-      setProject(getDefaultPipelineProjectState());
       setLoading(false);
       return;
     }
@@ -173,17 +192,17 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     setLoading(true);
     setError(null);
 
-    const projectRef = doc(db, 'projects', projectId);
+    const specRef = doc(db, SPEC_DOC_PATH(projectId));
 
     const unsub = onSnapshot(
       specRef,
       (snap) => {
         if (snap.exists()) {
-          setSpec(normalizeAppSpec(snap.data() as AppSpec));
+          setSpec(normalizeSpec(snap.data() as AppSpec));
         } else {
           // First time seeing this project — seed a blank spec
           const uid = auth.currentUser?.uid ?? '';
-          const seed = normalizeAppSpec({
+          const seed = normalizeSpec({
             id: `spec_${projectId}`,
             ...blankAppSpec(projectId, projectName ?? 'Untitled'),
             ownerId: uid,
@@ -253,7 +272,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
   useEffect(() => {
     if (!projectId) return;
     const q = query(
-      collection(db, VERSIONS_COLLECTION(projectId)),
+      collection(db, SPEC_VERSIONS_COLLECTION(projectId)),
       orderBy('versionNumber', 'desc'),
     );
     const unsub = onSnapshot(
@@ -377,10 +396,15 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         },
         diffSummary: summarizeDiff(prior, nextSpec),
       };
-      await setDoc(doc(db, VERSION_DOC_PATH(projectId, record.id)), record);
+      await setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, record.id)), record);
       return record;
     },
     [projectId, spec, versions, latestBuild, summarizeDiff],
+  );
+
+  const project = useMemo(
+    () => createProjectModel(spec, latestBuild, latestDeployment),
+    [spec, latestBuild, latestDeployment],
   );
 
   const patchSpec = useCallback(
@@ -468,8 +492,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
       await updateDoc(doc(db, 'projects', projectId), {
         build: {
           status: toProjectBuildStatus(build.status),
-          lastSuccessfulBuildId:
-            build.status === 'succeeded' ? build.id : project.build.lastSuccessfulBuildId,
+          lastSuccessfulBuildId: build.status === 'succeeded' ? build.id : null,
         },
         updatedAt: serverTimestamp(),
       });
@@ -562,6 +585,22 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
       spec,
     );
   }, [projectId, spec, versions, createVersion]);
+
+  const updateProjectSpecFromPlanTurn = useCallback(
+    async (planTurnInput: { patches: SpecPatch[] }) => {
+      if (!spec || !projectId || planTurnInput.patches.length === 0) {
+        return { updatedSpec: spec, appliedPatchCount: 0 };
+      }
+
+      const updatedSpec = planTurnInput.patches.reduce(
+        (currentSpec, patch) => applyPatch(currentSpec, patch, 'agent'),
+        spec,
+      );
+      await patchSpecBatch(planTurnInput.patches, 'agent');
+      return { updatedSpec, appliedPatchCount: planTurnInput.patches.length };
+    },
+    [spec, projectId, patchSpecBatch],
+  );
 
   return (
     <AppStateContext.Provider
