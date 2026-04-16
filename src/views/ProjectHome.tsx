@@ -29,7 +29,7 @@ import {
   CreditCard,
   ExternalLink,
 } from 'lucide-react';
-import type { ProjectStatus } from '../lib/appSpec';
+import { ACTIVE_BUILD_STATUSES, type BuildStageStatus, type ProjectStatus } from '../lib/appSpec';
 
 const STATUS_LABEL: Record<ProjectStatus, string> = {
   draft: 'Draft',
@@ -254,11 +254,11 @@ export default function ProjectHome({ profile }: { profile: any }) {
                   <div className="flex items-center gap-2">
                     {latestBuild.status === 'succeeded' && <CheckCircle2 size={12} className="text-emerald-400" />}
                     {latestBuild.status === 'failed' && <XCircle size={12} className="text-red-400" />}
-                    {(latestBuild.status === 'building' || latestBuild.status === 'queued') && (
+                    {isActiveBuildStatus(latestBuild.status) && (
                       <Loader2 size={12} className="animate-spin text-cyan-400" />
                     )}
                     <span className="text-xs text-[#888] font-mono">
-                      {latestBuild.status === 'succeeded' ? 'Build succeeded' : latestBuild.status === 'failed' ? 'Build failed' : 'Building…'}
+                      {latestBuild.status === 'succeeded' ? 'Build succeeded' : latestBuild.status === 'failed' ? 'Build failed' : `Building (${latestBuild.status})…`}
                     </span>
                   </div>
                   {latestBuild.previewUrl && (
@@ -329,3 +329,5 @@ export default function ProjectHome({ profile }: { profile: any }) {
     </div>
   );
 }
+const isActiveBuildStatus = (status: string): boolean =>
+  ACTIVE_BUILD_STATUSES.includes(status as BuildStageStatus);

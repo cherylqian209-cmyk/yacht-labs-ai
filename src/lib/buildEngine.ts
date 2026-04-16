@@ -274,6 +274,38 @@ export interface BuildPipelineResult {
   };
 }
 
+export interface BuildPipelineStageEvent {
+  stage:
+    | 'spec_loaded'
+    | 'validation_started'
+    | 'validation_completed'
+    | 'plan_generation_started'
+    | 'plan_generation_completed'
+    | 'code_generation_started'
+    | 'code_generation_completed'
+    | 'ui_polish_started'
+    | 'ui_polish_completed'
+    | 'packaging_started'
+    | 'packaging_completed'
+    | 'success'
+    | 'failure'
+    | 'timeout';
+  message: string;
+  durationMs?: number;
+  error?: string;
+}
+
+export interface RunBuildPipelineOptions {
+  timeoutsMs?: Partial<{
+    validation: number;
+    planning: number;
+    generating: number;
+    polishing: number;
+    packaging: number;
+  }>;
+  onStageEvent?: (event: BuildPipelineStageEvent) => void;
+}
+
 export interface BuildQualityScores {
   uiQuality: number;
   usability: number;
@@ -2051,7 +2083,30 @@ const summarizeBuildQuality = (files: ParsedFile[], plan: ImplementationPlan, is
   };
 };
 
-export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineResult> => {
+const DEFAULT_STAGE_TIMEOUTS_MS: Required<NonNullable<RunBuildPipelineOptions['timeoutsMs']>> = {
+  validation: 12_000,
+  planning: 90_000,
+  generating: 180_000,
+  polishing: 90_000,
+  packaging: 30_000,
+};
+
+const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, stage: string): Promise<T> => {
+  let timeoutRef: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutRef = setTimeout(() => reject(new Error(`Stage timeout: ${stage} exceeded ${timeoutMs}ms`)), timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutRef) clearTimeout(timeoutRef);
+  }
+};
+
+export const runBuildPipeline = async (prompt: string, options?: RunBuildPipelineOptions): Promise<BuildPipelineResult> => {
+  const stageTimeouts = { ...DEFAULT_STAGE_TIMEOUTS_MS, ...(options?.timeoutsMs ?? {}) };
+  const emit = (event: BuildPipelineStageEvent) => options?.onStageEvent?.(event);
+  emit({ stage: 'spec_loaded', message: 'Build prompt received and scaffold selected.' });
   const category = inferAppCategory(prompt);
   const draftBuildSpec = inferMissingSpecFields({
     summary: prompt,
@@ -2133,9 +2188,15 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     };
   }
 
+  emit({ stage: 'validation_started', message: 'Structured validation started.' });
+  const validationStartedAt = Date.now();
   try {
     const productSpecPrompt = await getPrompt('product-spec');
-    const specRaw = await chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category, productSpecPrompt) }], 'You are a product spec compiler. Output strict JSON only.');
+    const specRaw = await withTimeout(
+      chatWithLlm([{ role: 'user', content: buildSpecPrompt(prompt, category, productSpecPrompt) }], 'You are a product spec compiler. Output strict JSON only.'),
+      stageTimeouts.validation,
+      'product-spec generation',
+    );
     const specJson = extractJsonBlock(specRaw || '');
     if (specJson) {
       const parsedSpec = JSON.parse(specJson) as ProductSpec;
@@ -2162,10 +2223,17 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     console.warn('Spec generation fallback triggered:', error);
     stageErrors.push({ stage: 'product-spec', errors: ['Product Spec stage threw an exception before producing valid JSON.'] });
   }
+  emit({ stage: 'validation_completed', message: 'Structured validation completed.', durationMs: Date.now() - validationStartedAt });
 
+  emit({ stage: 'plan_generation_started', message: 'Architect planning started.' });
+  const planningStartedAt = Date.now();
   try {
     const [architectPrompt, qualityBar] = await Promise.all([getPrompt('architect'), getPrompt('shared-quality-bar')]);
-    const planRaw = await chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category, architectPrompt, qualityBar) }], 'You are an engineering planning assistant. Output strict JSON only.');
+    const planRaw = await withTimeout(
+      chatWithLlm([{ role: 'user', content: buildPlanPrompt(spec, category, architectPrompt, qualityBar) }], 'You are an engineering planning assistant. Output strict JSON only.'),
+      stageTimeouts.planning,
+      'architect planning',
+    );
     const planJson = extractJsonBlock(planRaw || '');
     if (planJson) {
       const parsedPlan = JSON.parse(planJson) as StructuredImplementationPlan;
@@ -2192,6 +2260,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     console.warn('Plan generation fallback triggered:', error);
     stageErrors.push({ stage: 'architect', errors: ['Architect stage threw an exception before producing valid JSON.'] });
   }
+  emit({ stage: 'plan_generation_completed', message: 'Architect planning completed.', durationMs: Date.now() - planningStartedAt });
 
   const finalSpecValidation = validateProductSpec(projectLegacySpecToSchema(spec));
   const finalPlanValidation = validateImplementationPlan(projectLegacyPlanToSchema(plan));
@@ -2239,25 +2308,48 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   ]);
 
   let rawOutput = '';
+  emit({ stage: 'code_generation_started', message: 'Builder code generation started.' });
+  const generationStartedAt = Date.now();
   try {
-    rawOutput = await chatWithLlm([
-      { role: 'user', content: buildCodePrompt(spec, plan, builderPrompt, qualityBar) }
-    ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.');
+    rawOutput = await withTimeout(
+      chatWithLlm([
+        { role: 'user', content: buildCodePrompt(spec, plan, builderPrompt, qualityBar) }
+      ], 'You are a senior full-stack web engineer. Build functional, honest, polished apps with real interactions.'),
+      stageTimeouts.generating,
+      'builder code generation',
+    );
+    emit({ stage: 'code_generation_completed', message: 'Builder code generation completed.', durationMs: Date.now() - generationStartedAt });
 
-    const polishedOutput = await chatWithLlm([
-      { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan, criticPrompt, qualityBar) }
-    ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.');
+    emit({ stage: 'ui_polish_started', message: 'Critic polish started.' });
+    const polishStartedAt = Date.now();
+    const polishedOutput = await withTimeout(
+      chatWithLlm([
+        { role: 'user', content: buildPolishPrompt(rawOutput || '', spec, plan, criticPrompt, qualityBar) }
+      ], 'You are the frontend quality gate. Return launch-ready polished UI while preserving behavior.'),
+      stageTimeouts.polishing,
+      'critic polish',
+    );
     if (polishedOutput) {
       rawOutput = polishedOutput;
     }
 
-    const visualSystemOutput = await chatWithLlm([
-      { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
-    ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.');
+    const visualSystemOutput = await withTimeout(
+      chatWithLlm([
+        { role: 'user', content: buildVisualSystemPrompt(rawOutput || '') }
+      ], 'You are the Yacht Labs UI/UX design agent. Preserve functionality and significantly improve visual quality.'),
+      stageTimeouts.polishing,
+      'visual polish',
+    );
     if (visualSystemOutput) {
       rawOutput = visualSystemOutput;
     }
+    emit({ stage: 'ui_polish_completed', message: 'Critic polish completed.', durationMs: Date.now() - polishStartedAt });
   } catch (error) {
+    emit({
+      stage: error instanceof Error && error.message.includes('Stage timeout') ? 'timeout' : 'failure',
+      message: 'Builder stage failed, falling back to guaranteed workspace template.',
+      error: error instanceof Error ? error.message : String(error),
+    });
     console.warn('Code generation fallback triggered:', error);
     const fallbackFiles = enforcePremiumBuildBaseline(
       buildGuaranteedWorkspaceTemplate(plan.templateFamily || 'Yacht Labs Workspace', prompt),
@@ -2285,6 +2377,8 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   const requireFullStack = shouldRequireFullStack(prompt);
+  emit({ stage: 'packaging_started', message: 'Artifact packaging and validation started.' });
+  const packagingStartedAt = Date.now();
   let contractIssues = validateArtifactContract(rawOutput || '');
   let strictParsed = parseGeneratedArtifactsStrict(rawOutput || '');
   let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
@@ -2391,6 +2485,8 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
 
   const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
   const buildChecks = summarizeBuildQuality(files, plan, issues);
+  emit({ stage: 'packaging_completed', message: 'Artifact packaging and validation completed.', durationMs: Date.now() - packagingStartedAt });
+  emit({ stage: 'success', message: 'Build pipeline completed successfully.' });
   if (!buildChecks.valid) {
     stageErrors.push({ stage: 'builder', errors: buildChecks.errors });
   }
