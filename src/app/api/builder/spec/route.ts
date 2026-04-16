@@ -41,6 +41,9 @@ const errorStatus: Record<BuilderPermissionErrorCode | 'SPEC_GENERATION_FAILED',
   DB_INVALID_PAYLOAD: 400,
   DB_TRANSACTION_FAILED: 500,
   DB_UNKNOWN_WRITE_ERROR: 500,
+  ADMIN_CREDENTIALS_MISSING: 500,
+  ADMIN_CREDENTIALS_INVALID: 500,
+  SPEC_PAYLOAD_INVALID: 400,
   FEATURE_NOT_ENABLED: 403,
   UNKNOWN_PERMISSION_ERROR: 500,
   SPEC_GENERATION_FAILED: 500,
@@ -163,7 +166,7 @@ export async function POST(req: Request) {
       logStage,
     );
 
-    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Spec persistence executes in AppStateContext createInitialSpec/patchSpecBatch.' });
+    logStage({ stage: 'persist_spec', status: 'ok', detail: 'Initial spec persistence executes on POST /api/builder/spec/create (server admin path).' });
     logStage({ stage: 'compute_readiness', status: 'ok', detail: `${response.spec.readiness.score}` });
     logStage({ stage: 'create_version', status: 'ok', detail: `v${response.spec.version}` });
 
