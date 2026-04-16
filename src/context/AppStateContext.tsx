@@ -15,24 +15,31 @@ import React, {
 } from 'react';
 import {
   db,
+  auth,
   doc,
   onSnapshot,
   setDoc,
   getDoc,
+  updateDoc,
+  serverTimestamp,
   collection,
   query,
   orderBy,
   limit,
-  serverTimestamp,
+  writeBatch,
 } from '../firebase';
 import type { AppSpec, BuildRecord, DeploymentRecord } from '../lib/appSpec';
 import {
   blankAppSpec,
-  normalizeAppSpec,
   SPEC_DOC_PATH,
   BUILDS_COLLECTION,
   DEPLOYMENTS_COLLECTION,
+  SPEC_VERSIONS_COLLECTION,
+  SPEC_VERSION_DOC_PATH,
   deriveProjectStatus,
+  normalizeSpec,
+  validateSpec,
+  computeReadiness,
   type ProjectStatus,
   normalizeAppSpec,
 } from '../lib/appSpec';
@@ -55,7 +62,9 @@ export interface AppStateContextValue {
   latestBuild: BuildRecord | null;
   /** Most recent deployment record (full payload). */
   latestDeployment: DeploymentRecord | null;
-  /** Derived project status from real state. */
+  /** Append-only version history. */
+  versions: ProjectVersion[];
+  /** Derived project status from real state. Never invented. */
   projectStatus: ProjectStatus;
   /** Capability flags derived from canonical state. */
   canBuild: boolean;
@@ -82,6 +91,16 @@ export interface AppStateContextValue {
   saveBuild: (build: BuildRecord) => Promise<void>;
 
   saveDeployment: (deployment: DeploymentRecord) => Promise<void>;
+  /** Create a new append-only ProjectVersion snapshot. */
+  createVersion: (
+    nextSpec: AppSpec,
+    source: ProjectVersionSource,
+    previousSpec?: AppSpec | null,
+  ) => Promise<ProjectVersion | null>;
+  /** Restore a specific prior version into a new head version. */
+  restoreVersion: (versionId: string) => Promise<void>;
+  /** Undo the latest successful change by restoring the previous snapshot. */
+  undoLastChange: () => Promise<void>;
 }
 
 const EMPTY_PROJECT: ProjectModel = {
@@ -91,11 +110,20 @@ const EMPTY_PROJECT: ProjectModel = {
   deployment: null,
 };
 
+function toProjectBuildStatus(status: BuildRecord['status']) {
+  return status;
+}
+
+function toProjectDeployStatus(status: DeploymentRecord['status']) {
+  return status;
+}
+
 const AppStateContext = createContext<AppStateContextValue>({
   project: EMPTY_PROJECT,
   spec: null,
   latestBuild: null,
   latestDeployment: null,
+  versions: [],
   projectStatus: 'draft',
   canBuild: false,
   canDeploy: false,
@@ -107,6 +135,9 @@ const AppStateContext = createContext<AppStateContextValue>({
   updateProjectSpecFromPlanTurn: async () => ({ updatedSpec: null, appliedPatchCount: 0 }),
   saveBuild: async () => {},
   saveDeployment: async () => {},
+  createVersion: async () => null,
+  restoreVersion: async () => {},
+  undoLastChange: async () => {},
 });
 
 interface AppStateProviderProps {
@@ -115,20 +146,42 @@ interface AppStateProviderProps {
   children: React.ReactNode;
 }
 
-export function AppStateProvider({ projectId, children }: AppStateProviderProps) {
+export function AppStateProvider({ projectId, projectName, children }: AppStateProviderProps) {
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [latestBuild, setLatestBuild] = useState<BuildRecord | null>(null);
   const [latestDeployment, setLatestDeployment] = useState<DeploymentRecord | null>(null);
-  const [project, setProject] = useState<PipelineProjectState>(getDefaultPipelineProjectState());
-  const [projectName, setProjectName] = useState(projectNameProp ?? 'Untitled');
+  const [versions, setVersions] = useState<ProjectVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const persistSpecVersion = useCallback(
+    async (nextSpec: AppSpec, createdBy: ProjectSpecVersion['createdBy']) => {
+      if (!projectId) return;
+      const versionId = `v${nextSpec.version}`;
+      const versionRef = doc(db, SPEC_VERSION_DOC_PATH(projectId, versionId));
+      const existing = await getDoc(versionRef);
+      if (existing.exists()) return;
+
+      const versionRecord: ProjectSpecVersion = {
+        id: versionId,
+        projectId,
+        versionNumber: nextSpec.version,
+        spec: nextSpec,
+        createdAt: nextSpec.updatedAt,
+        createdBy,
+      };
+      await setDoc(versionRef, versionRecord, { merge: false });
+    },
+    [projectId],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Subscribe to spec
+  // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!projectId) {
       setSpec(null);
-      setProject(getDefaultPipelineProjectState());
       setLoading(false);
       return;
     }
@@ -136,13 +189,13 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     setLoading(true);
     setError(null);
 
-    const projectRef = doc(db, 'projects', projectId);
+    const specRef = doc(db, SPEC_DOC_PATH(projectId));
 
     const unsub = onSnapshot(
       specRef,
       (snap) => {
         if (snap.exists()) {
-          setSpec(normalizeAppSpec(snap.data() as AppSpec));
+          setSpec(normalizeSpec(snap.data() as AppSpec));
         } else {
           // First time seeing this project — seed a blank spec
           const uid = auth.currentUser?.uid ?? '';
@@ -158,6 +211,9 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
             // Write failed (permissions). Set locally so UI is not stuck.
             setSpec(seed);
           });
+          persistSpecVersion(seed, 'system').catch((err) =>
+            console.error('[AppStateContext] seed version snapshot failed:', err),
+          );
         }
         setLoading(false);
       },
@@ -169,7 +225,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     );
 
     return () => unsub();
-  }, [projectId]);
+  }, [projectId, projectName, persistSpecVersion]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -210,23 +266,144 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     return () => unsub();
   }, [projectId]);
 
-  const project = useMemo(
-    () => createProjectModel(spec, latestBuild, latestDeployment),
+  // ---------------------------------------------------------------------------
+  // Subscribe to version history (append-only)
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(
+      collection(db, SPEC_VERSIONS_COLLECTION(projectId)),
+      orderBy('versionNumber', 'desc'),
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setVersions(snap.docs.map((entry) => entry.data() as ProjectVersion));
+      },
+      (err) => console.error('[AppStateContext] versions snapshot error:', err),
+    );
+    return () => unsub();
+  }, [projectId]);
+
+  // ---------------------------------------------------------------------------
+  // Derived status — never invented
+  // ---------------------------------------------------------------------------
+  const projectStatus = useMemo(
+    () => deriveProjectStatus(spec, latestBuild, latestDeployment),
     [spec, latestBuild, latestDeployment],
   );
 
-  useEffect(() => {
-    try {
-      assertProjectInvariants(project);
-      setError((prev) => (prev?.startsWith('Invariant failed') ? null : prev));
-    } catch (err: any) {
-      console.error('[AppStateContext] invariant violation:', err);
-      setError(err.message ?? 'Invariant failed');
+  // ---------------------------------------------------------------------------
+  // Mutation helpers
+  // ---------------------------------------------------------------------------
+  const summarizeDiff = useCallback((previousSpec: AppSpec | null | undefined, nextSpec: AppSpec): ProjectVersionDiffSummary => {
+    if (!previousSpec) {
+      return {
+        changedSpecPaths: ['*'],
+        changedFiles: nextSpec.structure.pages.map((page) => `pages/${page.slug}.json`),
+        addedRoutes: nextSpec.structure.routes.map((route) => route.path),
+        removedRoutes: [],
+      };
     }
-  }, [project]);
 
-  const projectStatus = useMemo(
-    () => deriveProjectStatus(spec, latestBuild, latestDeployment),
+    const changedSpecPaths: string[] = [];
+    if (JSON.stringify(previousSpec.metadata) !== JSON.stringify(nextSpec.metadata)) changedSpecPaths.push('metadata');
+    if (JSON.stringify(previousSpec.product) !== JSON.stringify(nextSpec.product)) changedSpecPaths.push('product');
+    if (JSON.stringify(previousSpec.structure) !== JSON.stringify(nextSpec.structure)) changedSpecPaths.push('structure');
+    if (JSON.stringify(previousSpec.design) !== JSON.stringify(nextSpec.design)) changedSpecPaths.push('design');
+    if (JSON.stringify(previousSpec.data) !== JSON.stringify(nextSpec.data)) changedSpecPaths.push('data');
+    if (JSON.stringify(previousSpec.behavior) !== JSON.stringify(nextSpec.behavior)) changedSpecPaths.push('behavior');
+    if (JSON.stringify(previousSpec.integrations) !== JSON.stringify(nextSpec.integrations)) changedSpecPaths.push('integrations');
+    if (JSON.stringify(previousSpec.build) !== JSON.stringify(nextSpec.build)) changedSpecPaths.push('build');
+    if (JSON.stringify(previousSpec.deployment) !== JSON.stringify(nextSpec.deployment)) changedSpecPaths.push('deployment');
+    if (JSON.stringify(previousSpec.readiness) !== JSON.stringify(nextSpec.readiness)) changedSpecPaths.push('readiness');
+
+    const previousFiles = previousSpec.structure.pages.map((page) => `pages/${page.slug}.json`);
+    const nextFiles = nextSpec.structure.pages.map((page) => `pages/${page.slug}.json`);
+    const changedFiles = Array.from(new Set([...previousFiles, ...nextFiles].filter((path) => {
+      const prevPage = previousSpec.structure.pages.find((page) => `pages/${page.slug}.json` === path);
+      const nextPage = nextSpec.structure.pages.find((page) => `pages/${page.slug}.json` === path);
+      return JSON.stringify(prevPage) !== JSON.stringify(nextPage);
+    })));
+
+    const previousRoutes = new Set(previousSpec.structure.routes.map((route) => route.path));
+    const nextRoutes = new Set(nextSpec.structure.routes.map((route) => route.path));
+    const addedRoutes = Array.from(nextRoutes).filter((routePath) => !previousRoutes.has(routePath));
+    const removedRoutes = Array.from(previousRoutes).filter((routePath) => !nextRoutes.has(routePath));
+
+    return {
+      changedSpecPaths,
+      changedFiles,
+      addedRoutes,
+      removedRoutes,
+    };
+  }, []);
+
+  const createVersion = useCallback(
+    async (
+      nextSpec: AppSpec,
+      source: ProjectVersionSource,
+      previousSpec?: AppSpec | null,
+    ): Promise<ProjectVersion | null> => {
+      if (!projectId) return null;
+      const prior = previousSpec ?? spec ?? null;
+
+      const isMaterialChange = !prior || JSON.stringify({
+        metadata: prior.metadata,
+        product: prior.product,
+        structure: prior.structure,
+        design: prior.design,
+        data: prior.data,
+        behavior: prior.behavior,
+        integrations: prior.integrations,
+        build: prior.build,
+        deployment: prior.deployment,
+      }) !== JSON.stringify({
+        metadata: nextSpec.metadata,
+        product: nextSpec.product,
+        structure: nextSpec.structure,
+        design: nextSpec.design,
+        data: nextSpec.data,
+        behavior: nextSpec.behavior,
+        integrations: nextSpec.integrations,
+        build: nextSpec.build,
+        deployment: nextSpec.deployment,
+      });
+      if (!isMaterialChange) return null;
+
+      const nowIso = new Date().toISOString();
+      const versionNumber = (versions[0]?.versionNumber ?? 0) + 1;
+      const id = `ver_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const record: ProjectVersion = {
+        id,
+        projectId,
+        versionNumber,
+        createdAt: nowIso,
+        source,
+        snapshot: {
+          spec: { ...nextSpec, readiness: computeReadiness(nextSpec) },
+          files: nextSpec.structure.pages.map((page) => ({
+            path: `pages/${page.slug}.json`,
+            contentHash: `${page.id}-${page.sections.length}`,
+          })),
+          routeMap: nextSpec.structure.routes.map((route) => ({
+            path: route.path,
+            pageId: route.pageId,
+            name: route.name,
+          })),
+          readiness: computeReadiness(nextSpec),
+          build: latestBuild ?? null,
+        },
+        diffSummary: summarizeDiff(prior, nextSpec),
+      };
+      await setDoc(doc(db, SPEC_VERSION_DOC_PATH(projectId, record.id)), record);
+      return record;
+    },
+    [projectId, spec, versions, latestBuild, summarizeDiff],
+  );
+
+  const project = useMemo(
+    () => createProjectModel(spec, latestBuild, latestDeployment),
     [spec, latestBuild, latestDeployment],
   );
 
@@ -245,12 +422,23 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
 
       setSaving(true);
       try {
-        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
+        const next = applyPatch(spec, patch, source);
+        const batch = writeBatch(db);
+        batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
+        batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
+          id: `v${next.version}`,
+          projectId,
+          versionNumber: next.version,
+          spec: next,
+          createdAt: next.updatedAt,
+          createdBy: source,
+        } as ProjectSpecVersion);
+        await batch.commit();
       } finally {
         setSaving(false);
       }
     },
-    [spec, projectId, latestBuild, latestDeployment],
+    [spec, projectId, createVersion],
   );
 
   const patchSpecBatch = useCallback(
@@ -272,12 +460,27 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
 
       setSaving(true);
       try {
-        await setDoc(doc(db, SPEC_DOC_PATH(projectId)), next, { merge: false });
+        // Pipeline: merge → normalize → validate → computeReadiness → persist
+        const merged = patches.reduce(
+          (s, p) => applyPatch(s, p, source),
+          spec,
+        );
+        const batch = writeBatch(db);
+        batch.set(doc(db, SPEC_DOC_PATH(projectId)), next);
+        batch.set(doc(db, SPEC_VERSION_DOC_PATH(projectId, `v${next.version}`)), {
+          id: `v${next.version}`,
+          projectId,
+          versionNumber: next.version,
+          spec: next,
+          createdAt: next.updatedAt,
+          createdBy: source,
+        } as ProjectSpecVersion);
+        await batch.commit();
       } finally {
         setSaving(false);
       }
     },
-    [spec, projectId, latestBuild, latestDeployment],
+    [spec, projectId, createVersion],
   );
 
   const saveBuild = useCallback(
@@ -289,8 +492,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
       await updateDoc(doc(db, 'projects', projectId), {
         build: {
           status: toProjectBuildStatus(build.status),
-          lastSuccessfulBuildId:
-            build.status === 'succeeded' ? build.id : project.build.lastSuccessfulBuildId,
+          lastSuccessfulBuildId: build.status === 'succeeded' ? build.id : null,
         },
         updatedAt: serverTimestamp(),
       });
@@ -317,6 +519,89 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
     [projectId, spec, latestBuild],
   );
 
+  const restoreVersion = useCallback(
+    async (versionId: string) => {
+      if (!projectId || !spec) return;
+      const target = versions.find((entry) => entry.id === versionId);
+      if (!target) throw new Error('Version not found');
+      const snapshotSpec = target.snapshot?.spec;
+      if (!snapshotSpec || !snapshotSpec.structure || !Array.isArray(snapshotSpec.structure.pages)) {
+        throw new Error('Invalid version snapshot');
+      }
+
+      if (versions.length > 0 && versions[0].snapshot.spec.version !== spec.version) {
+        await createVersion(
+          spec,
+          {
+            userRequest: 'Preserve current state before restore',
+            planSummary: `Preserved spec v${spec.version} before restoring version #${target.versionNumber}`,
+            patchType: 'preserve_before_restore',
+          },
+          null,
+        );
+      }
+
+      const restoredSpec: AppSpec = {
+        ...snapshotSpec,
+        version: (spec.version ?? 0) + 1,
+        updatedAt: new Date().toISOString(),
+        source: { ...snapshotSpec.source, lastModifiedBy: 'agent' },
+        readiness: computeReadiness(snapshotSpec),
+      };
+
+      await setDoc(doc(db, SPEC_DOC_PATH(projectId)), restoredSpec, { merge: false });
+      await createVersion(
+        restoredSpec,
+        {
+          userRequest: `Restore version #${target.versionNumber}`,
+          planSummary: `Restored snapshot from version #${target.versionNumber}`,
+          patchType: 'restore',
+        },
+        spec,
+      );
+    },
+    [projectId, spec, versions, createVersion],
+  );
+
+  const undoLastChange = useCallback(async () => {
+    if (!projectId || !spec || versions.length < 2) return;
+    const previousVersion = versions[1];
+    const undoSpec: AppSpec = {
+      ...previousVersion.snapshot.spec,
+      version: (spec.version ?? 0) + 1,
+      updatedAt: new Date().toISOString(),
+      source: { ...previousVersion.snapshot.spec.source, lastModifiedBy: 'agent' },
+      readiness: computeReadiness(previousVersion.snapshot.spec),
+    };
+
+    await setDoc(doc(db, SPEC_DOC_PATH(projectId)), undoSpec, { merge: false });
+    await createVersion(
+      undoSpec,
+      {
+        userRequest: 'Undo last change',
+        planSummary: `Restored previous snapshot from version #${previousVersion.versionNumber}`,
+        patchType: 'undo',
+      },
+      spec,
+    );
+  }, [projectId, spec, versions, createVersion]);
+
+  const updateProjectSpecFromPlanTurn = useCallback(
+    async (planTurnInput: { patches: SpecPatch[] }) => {
+      if (!spec || !projectId || planTurnInput.patches.length === 0) {
+        return { updatedSpec: spec, appliedPatchCount: 0 };
+      }
+
+      const updatedSpec = planTurnInput.patches.reduce(
+        (currentSpec, patch) => applyPatch(currentSpec, patch, 'agent'),
+        spec,
+      );
+      await patchSpecBatch(planTurnInput.patches, 'agent');
+      return { updatedSpec, appliedPatchCount: planTurnInput.patches.length };
+    },
+    [spec, projectId, patchSpecBatch],
+  );
+
   return (
     <AppStateContext.Provider
       value={{
@@ -324,6 +609,7 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         spec,
         latestBuild,
         latestDeployment,
+        versions,
         projectStatus,
         canBuild: canBuild(project),
         canDeploy: canDeploy(project),
@@ -335,6 +621,9 @@ export function AppStateProvider({ projectId, children }: AppStateProviderProps)
         updateProjectSpecFromPlanTurn,
         saveBuild,
         saveDeployment,
+        createVersion,
+        restoreVersion,
+        undoLastChange,
       }}
     >
       {children}

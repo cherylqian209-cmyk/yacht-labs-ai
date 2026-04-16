@@ -265,7 +265,29 @@ export interface BuildPipelineResult {
     stageErrors?: Array<{ stage: 'product-spec' | 'architect' | 'builder'; errors: string[] }>;
     stageRetries?: Record<'product-spec' | 'architect' | 'builder', number>;
     buildChecks?: BuildValidationEnvelope;
+    qualityLoop?: {
+      iterations: number;
+      maxIterations: number;
+      history: BuildQualityIteration[];
+      finalAverage: number;
+    };
   };
+}
+
+export interface BuildQualityScores {
+  uiQuality: number;
+  usability: number;
+  completeness: number;
+  visualHierarchy: number;
+  productionReadiness: number;
+}
+
+export interface BuildQualityIteration {
+  iteration: number;
+  average: number;
+  scores: BuildQualityScores;
+  issues: string[];
+  improvements: string[];
 }
 
 interface ArtifactContractParseResult {
@@ -312,6 +334,95 @@ const UI_QUALITY_CODES: BuildValidationIssue['code'][] = [
   'missing_text_input_surface',
   'missing_output_feedback_surface'
 ];
+
+const SCORE_PENALTIES: Record<BuildValidationIssue['code'], Partial<Record<keyof BuildQualityScores, number>>> = {
+  missing_index_html: { productionReadiness: 6, completeness: 6, usability: 4 },
+  missing_runtime_logic: { usability: 4, completeness: 2, productionReadiness: 3 },
+  dead_button: { usability: 2, completeness: 1, productionReadiness: 1.5 },
+  dead_form: { usability: 2, completeness: 1.5, productionReadiness: 1.5 },
+  unstyled_ui: { uiQuality: 3, visualHierarchy: 2.5, productionReadiness: 1.5 },
+  missing_app_shell: { uiQuality: 2, visualHierarchy: 2.5, usability: 1 },
+  missing_interaction_states: { uiQuality: 1.5, usability: 1.5, productionReadiness: 1 },
+  placeholder_content: { completeness: 2, productionReadiness: 1.5 },
+  unresolved_loading_state: { usability: 1.5, completeness: 1.5, productionReadiness: 2 },
+  missing_route_destination: { usability: 2, completeness: 1.5, productionReadiness: 1.5 },
+  unbound_navigation: { usability: 2.5, completeness: 1.5, productionReadiness: 1.5 },
+  missing_data_backing: { completeness: 2, productionReadiness: 1.5 },
+  missing_seed_data: { completeness: 1.5, productionReadiness: 1 },
+  missing_routes: { usability: 2, visualHierarchy: 1, completeness: 1 },
+  dead_cta: { visualHierarchy: 1.5, usability: 1.5, completeness: 1 },
+  broken_primary_workflow: { usability: 2.5, completeness: 2.5, productionReadiness: 2 },
+  missing_text_input_surface: { completeness: 1.5, usability: 1.5 },
+  missing_output_feedback_surface: { completeness: 1.5, usability: 1.5 },
+  artifact_contract_violation: { productionReadiness: 5, completeness: 4 },
+  low_content_density: { completeness: 2.5, uiQuality: 1.5, visualHierarchy: 1.5 },
+  leaked_builder_notes: { uiQuality: 1.5, productionReadiness: 2 },
+  shallow_fullstack: { completeness: 2.5, productionReadiness: 2.5 },
+  deploy_blocker: { productionReadiness: 7, completeness: 4 },
+  direct_storage_access: { productionReadiness: 4, usability: 1 },
+  unsafe_location_navigation: { productionReadiness: 4, usability: 1 },
+  unsafe_anchor_navigation: { productionReadiness: 3, usability: 1.5 },
+  unguarded_runtime_boot: { productionReadiness: 2.5, usability: 1 },
+  stage_validation_failed: { productionReadiness: 5, completeness: 4 }
+};
+
+const clampScore = (score: number) => Math.max(0, Math.min(10, Number(score.toFixed(1))));
+
+const mapIssuesToImprovements = (issues: BuildValidationIssue[]): string[] => {
+  const improvements = new Set<string>();
+  const codes = new Set(issues.map((issue) => issue.code));
+
+  if (codes.has('low_content_density') || codes.has('placeholder_content') || codes.has('missing_seed_data')) {
+    improvements.add('Fix empty or low-content pages with realistic modules and mock datasets.');
+  }
+  if (codes.has('unstyled_ui') || codes.has('missing_app_shell') || codes.has('missing_interaction_states')) {
+    improvements.add('Enforce spacing, layout rhythm, and component-state consistency across all pages.');
+  }
+  if (codes.has('dead_cta') || codes.has('missing_output_feedback_surface')) {
+    improvements.add('Strengthen CTA hierarchy and ensure each primary action has visible feedback states.');
+  }
+  if (codes.has('missing_routes') || codes.has('missing_route_destination') || codes.has('unbound_navigation')) {
+    improvements.add('Clarify navigation structure so each route resolves to a clear destination.');
+  }
+  if (codes.has('dead_button') || codes.has('dead_form') || codes.has('broken_primary_workflow')) {
+    improvements.add('Ensure all core flows are fully usable with success/error handling.');
+  }
+
+  if (improvements.size === 0) {
+    improvements.add('Increase visual hierarchy clarity and production polish without changing app scope.');
+  }
+
+  return [...improvements];
+};
+
+const buildQualityIteration = (iteration: number, issues: BuildValidationIssue[]): BuildQualityIteration => {
+  const scores: BuildQualityScores = {
+    uiQuality: 10,
+    usability: 10,
+    completeness: 10,
+    visualHierarchy: 10,
+    productionReadiness: 10
+  };
+
+  for (const issue of issues) {
+    const penalties = SCORE_PENALTIES[issue.code] || {};
+    const multiplier = issue.severity === 'error' ? 1.35 : 1;
+    for (const key of Object.keys(scores) as Array<keyof BuildQualityScores>) {
+      const penalty = penalties[key] ?? 0;
+      scores[key] = clampScore(scores[key] - penalty * multiplier);
+    }
+  }
+
+  const average = clampScore((scores.uiQuality + scores.usability + scores.completeness + scores.visualHierarchy + scores.productionReadiness) / 5);
+
+  return {
+    iteration,
+    average,
+    scores,
+    issues: issues.map((issue) => `[${issue.severity}] ${issue.code}: ${issue.message}`),
+    improvements: mapIssuesToImprovements(issues)
+  };
+};
 
 const PREMIUM_BASELINE_STYLES = `
 <style id="yacht-premium-baseline">
@@ -1779,6 +1890,47 @@ Return only [FILE: ...] output.
 Wrap your final output in BUILD_ARTIFACT_START / BUILD_ARTIFACT_END and include no other text. If you cannot comply, return BUILD_ARTIFACT_ERROR.
 `;
 
+const buildIterativeImprovementPrompt = (
+  output: string,
+  spec: AppSpec,
+  iteration: BuildQualityIteration,
+  maxIterations: number
+) => `
+You are running Yacht Labs iterative production-quality loop.
+This is iteration ${iteration.iteration} of max ${maxIterations}.
+
+Current output:
+${output}
+
+AppSpec source of truth:
+${JSON.stringify(spec, null, 2)}
+
+Structured critique:
+- scores (0-10): ${JSON.stringify(iteration.scores)}
+- average: ${iteration.average}
+- issues:
+${iteration.issues.map((issue) => `  - ${issue}`).join('\n')}
+- required improvements:
+${iteration.improvements.map((item) => `  - ${item}`).join('\n')}
+
+Improve according to these rules:
+- Fix empty or low-content pages.
+- Add realistic mock data.
+- Enforce spacing and layout consistency.
+- Improve CTA hierarchy.
+- Ensure navigation clarity.
+- Ensure all flows are usable.
+
+Hard constraints:
+- Do not introduce build errors.
+- Do not remove working features.
+- Maintain AppSpec consistency.
+- Preserve architecture and routes unless they are currently broken.
+
+Return only BUILD_ARTIFACT_START ... BUILD_ARTIFACT_END with [FILE: ...] sections.
+No markdown, no explanations, no changelog prose. If blocked, return BUILD_ARTIFACT_ERROR.
+`;
+
 const buildSchemaRetryPrompt = (stage: 'product-spec' | 'architect', raw: string, errors: string[]): string => `
 Your previous ${stage} output failed schema validation.
 
@@ -1958,6 +2110,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     const files = enforcePremiumBuildBaseline(buildBudgetTrackerTemplate('Personal Budget Tracker'), 'Personal Budget Tracker');
     const issues = validateGeneratedApp(files);
     const buildChecks = summarizeBuildQuality(files, plan, issues);
+    const qualityIteration = buildQualityIteration(1, issues);
     return {
       spec,
       plan,
@@ -1969,7 +2122,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
         attemptedRepair: false,
         stageErrors,
         stageRetries,
-        buildChecks
+        buildChecks,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -2044,6 +2203,14 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   }
 
   if (stageErrors.length > 0) {
+    const failedIssues: BuildValidationIssue[] = [
+      {
+        code: 'stage_validation_failed',
+        severity: 'error',
+        message: 'Structured stage handoff validation failed. Builder was not executed.'
+      }
+    ];
+    const qualityIteration = buildQualityIteration(1, failedIssues);
     return {
       spec,
       plan,
@@ -2051,16 +2218,16 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       rawOutput: '',
       validation: {
         passed: false,
-        issues: [
-          {
-            code: 'stage_validation_failed',
-            severity: 'error',
-            message: 'Structured stage handoff validation failed. Builder was not executed.'
-          }
-        ],
+        issues: failedIssues,
         attemptedRepair: false,
         stageErrors,
-        stageRetries
+        stageRetries,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -2097,6 +2264,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       plan.templateFamily || 'Yacht Labs Workspace'
     );
     const issues = validateGeneratedApp(fallbackFiles, { requireFullStack: shouldRequireFullStack(prompt) });
+    const qualityIteration = buildQualityIteration(1, issues);
     return {
       spec,
       plan,
@@ -2105,7 +2273,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       validation: {
         passed: issues.every((i) => i.severity !== 'error'),
         issues,
-        attemptedRepair: true
+        attemptedRepair: true,
+        qualityLoop: {
+          iterations: 1,
+          maxIterations: 3,
+          history: [qualityIteration],
+          finalAverage: qualityIteration.average
+        }
       }
     };
   }
@@ -2116,6 +2290,7 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
   let files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
   let issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
   let attemptedRepair = false;
+  const qualityIterations: BuildQualityIteration[] = [];
 
   const hasExtractionOrDeployValidationFailure = (): boolean =>
     Boolean(strictParsed.error) || issues.some((issue) => issue.code === 'artifact_contract_violation' || issue.code === 'deploy_blocker');
@@ -2183,6 +2358,25 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     }
   }
 
+  const MAX_QUALITY_ITERATIONS = 3;
+  for (let iteration = 1; iteration <= MAX_QUALITY_ITERATIONS; iteration += 1) {
+    const critique = buildQualityIteration(iteration, issues);
+    qualityIterations.push(critique);
+    if (critique.average >= 8) break;
+    attemptedRepair = true;
+    stageRetries.builder += 1;
+    const improvedOutput = await chatWithLlm(
+      [{ role: 'user', content: buildIterativeImprovementPrompt(rawOutput || '', spec, critique, MAX_QUALITY_ITERATIONS) }],
+      'You are a production-quality improvement engine. Preserve behavior and return corrected artifacts only.'
+    );
+    if (!improvedOutput) break;
+    rawOutput = improvedOutput;
+    contractIssues = validateArtifactContract(rawOutput);
+    strictParsed = parseGeneratedArtifactsStrict(rawOutput);
+    files = enforcePremiumBuildBaseline(strictParsed.files, plan.templateFamily || 'Yacht Labs App');
+    issues = [...contractIssues, ...validateGeneratedApp(files, { requireFullStack })];
+  }
+
   if (!files.length || issues.some((i) => i.severity === 'error')) {
     files = enforcePremiumBuildBaseline(
       buildGuaranteedWorkspaceTemplate(plan.templateFamily || 'Yacht Labs Workspace', prompt),
@@ -2190,6 +2384,9 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
     );
     issues = validateGeneratedApp(files, { requireFullStack: false });
     attemptedRepair = true;
+    if (qualityIterations.length === 0) {
+      qualityIterations.push(buildQualityIteration(1, issues));
+    }
   }
 
   const safeRawOutput = files.map((file) => `[FILE: ${file.name}]\n${file.content}`).join('\n\n');
@@ -2209,7 +2406,13 @@ export const runBuildPipeline = async (prompt: string): Promise<BuildPipelineRes
       attemptedRepair,
       stageErrors,
       stageRetries,
-      buildChecks
+      buildChecks,
+      qualityLoop: {
+        iterations: qualityIterations.length,
+        maxIterations: 3,
+        history: qualityIterations,
+        finalAverage: qualityIterations.length ? qualityIterations[qualityIterations.length - 1].average : 0
+      }
     }
   };
 };

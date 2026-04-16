@@ -20,6 +20,7 @@ import { auth } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DEFAULT_SETTINGS_SECTION, resolveSettingsSection, SETTINGS_SECTIONS, type SettingsSection } from '../lib/settingsSections';
+import { ActionButton, InfoTile, PageHeader, SectionCard, SubnavTabs } from '../components/primitives/app-page';
 import {
   cancelSubscription,
   createAccountDeletionRequest,
@@ -127,7 +128,7 @@ export default function Settings({ profile }: { profile: any }) {
     if (!userId) return;
     setBillingState('loading');
     try {
-      const result = await createBillingPortalSession(userId);
+      const result = await createBillingPortalSession();
       setBillingState('success');
       window.location.href = result.url;
     } catch (error: any) {
@@ -226,107 +227,66 @@ export default function Settings({ profile }: { profile: any }) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white font-sans px-4 md:px-6 py-6 md:py-8">
+    <div className="h-full bg-[#050505] text-white font-sans px-4 md:px-6 py-6 md:py-8">
       <Toaster position="top-right" theme="dark" />
-      <div className="max-w-7xl mx-auto space-y-8">
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+      <div className="max-w-5xl mx-auto space-y-8">
+        <PageHeader
+          title="Settings"
+          description="Manage profile, billing, API keys, usage, and account security."
+          actions={(
             <Link
               to="/studio"
               className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
             >
               <ArrowLeft size={18} />
             </Link>
-            <div>
-              <h1 className="tech-label text-white text-2xl">Settings</h1>
-              <p className="text-xs text-[#555555] font-mono uppercase tracking-widest">Yacht Labs workspace controls</p>
-            </div>
-          </div>
-        </header>
+          )}
+        />
 
         <div className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
           <aside className="xl:sticky xl:top-6">
-            <nav className="tech-panel p-3 space-y-1" aria-label="Settings sections">
-              {navItems.map(item => {
-                const isActive = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSectionChange(item.id)}
-                    className={`w-full text-left p-3 rounded-lg border transition-all ${
-                      isActive
-                        ? 'bg-[#111111] border-[#2c2c2c] text-white'
-                        : 'border-transparent hover:bg-[#0D0D0D] text-[#AAAAAA] hover:text-white'
-                    }`}
-                    aria-current={isActive ? 'page' : undefined}
-                  >
-                    <div className="flex items-center gap-3 text-xs font-mono uppercase tracking-widest">
-                      {item.icon}
-                      {item.label}
-                    </div>
-                    <p className="text-[11px] text-[#666666] mt-2 leading-relaxed">{item.description}</p>
-                  </button>
-                );
-              })}
-            </nav>
+            <SubnavTabs items={navItems} active={activeSection} onChange={handleSectionChange} />
           </aside>
 
           <section className="space-y-6">
             {activeSection === 'profile' && (
-              <div className="tech-panel p-6 md:p-8 space-y-6" role="region" aria-label="Profile settings">
+              <SectionCard className="space-y-6" role="region" aria-label="Profile settings">
                 <h3 className="text-[10px] font-mono uppercase tracking-[0.3em] text-[#555555]">Profile</h3>
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555] font-mono">Email</p>
-                    <p className="mt-2 text-sm text-white break-all">{userEmail}</p>
-                  </div>
-                  <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555] font-mono">User ID</p>
-                    <p className="mt-2 text-sm text-white break-all">{userId || 'Unavailable'}</p>
-                  </div>
-                  <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555] font-mono">Plan</p>
-                    <p className="mt-2 text-sm text-white">{planLabel}</p>
-                  </div>
-                  <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555] font-mono">Account Status</p>
-                    <p className="mt-2 text-sm text-[#2ECC40]">Active</p>
-                  </div>
+                  <InfoTile label="Email" value={userEmail} />
+                  <InfoTile label="User ID" value={userId || 'Unavailable'} />
+                  <InfoTile label="Plan" value={planLabel} />
+                  <InfoTile label="Account Status" value="Active" valueClassName="text-[#2ECC40]" />
                 </div>
-              </div>
+              </SectionCard>
             )}
 
             {activeSection === 'billing' && (
-              <div className="tech-panel p-6 md:p-8 space-y-6" role="region" aria-label="Billing settings">
+              <SectionCard className="space-y-6" role="region" aria-label="Billing settings">
                 <h3 className="text-[10px] font-mono uppercase tracking-[0.3em] text-[#555555]">Billing</h3>
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg">
-                    <p className="text-[10px] uppercase tracking-widest text-[#555555] font-mono">Current Plan</p>
-                    <p className="mt-2 text-sm text-white">{planLabel}</p>
-                    <p className="text-xs text-[#777777] mt-2">Manage billing details, payment methods, and invoices via Stripe portal.</p>
-                  </div>
+                  <InfoTile label="Current Plan" value={planLabel} />
                   <div className="p-5 bg-[#080808] border border-[#222222] rounded-lg space-y-3">
-                    <button
+                    <p className="text-xs text-[#777777]">Manage billing details, payment methods, and invoices via Stripe portal.</p>
+                    <ActionButton
                       onClick={handleManageBilling}
                       disabled={!userId || billingState === 'loading'}
-                      className="w-full px-4 py-2 bg-[#111111] border border-[#2a2a2a] rounded text-xs font-mono uppercase tracking-widest hover:bg-[#1B1B1B] disabled:opacity-50"
                     >
                       {billingState === 'loading' ? 'Loading portal…' : 'Manage Billing'}
-                    </button>
-                    <button
+                    </ActionButton>
+                    <ActionButton
+                      variant="danger"
                       onClick={handleCancelSubscription}
                       disabled={!profile?.isPro || cancelState === 'loading'}
-                      className="w-full px-4 py-2 bg-[#1a0b0b] border border-[#3d1616] text-[#ff7777] rounded text-xs font-mono uppercase tracking-widest hover:bg-[#2a1111] disabled:opacity-50"
                     >
                       {cancelState === 'loading' ? 'Cancelling…' : 'Cancel at Period End'}
-                    </button>
+                    </ActionButton>
                     {!profile?.isPro && <p className="text-xs text-[#666666]">Cancellation is available after upgrading to a paid plan.</p>}
                     {cancelState === 'success' && <p className="text-xs text-[#2ECC40]">Cancellation scheduled successfully.</p>}
                     {cancelState === 'error' && <p className="text-xs text-[#FF5555]">Cancellation failed. Please retry.</p>}
                   </div>
                 </div>
-              </div>
+              </SectionCard>
             )}
 
             {activeSection === 'api-keys' && (

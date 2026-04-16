@@ -330,6 +330,22 @@ export interface ReadinessSpec {
   blockers: string[];           // human-readable list of what's missing
 }
 
+export interface SpecValidationError {
+  code:
+    | 'duplicate_page_id'
+    | 'duplicate_route'
+    | 'nav_missing_page'
+    | 'component_missing_model'
+    | 'no_meaningful_content';
+  message: string;
+  path: string;
+}
+
+export interface SpecValidationResult {
+  valid: boolean;
+  errors: SpecValidationError[];
+}
+
 // ---------------------------------------------------------------------------
 // Root AppSpec type
 // ---------------------------------------------------------------------------
@@ -428,6 +444,75 @@ export interface DeploymentRecord {
   error?: string;
 }
 
+export interface ProjectSpecVersion {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  spec: AppSpec;
+  createdAt: string;
+  createdBy: AppSpec['source']['lastModifiedBy'] | 'system';
+  sourceVersionId?: string;
+}
+
+export interface ProjectCheckpoint {
+  id: string;
+  projectId: string;
+  versionId: string;
+  versionNumber: number;
+  name: string;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+  pinned: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Version history — append-only snapshots for undo/restore safety
+// ---------------------------------------------------------------------------
+export type VersionPatchType = 'patch' | 'restore' | 'undo' | 'preserve_before_restore';
+
+export interface ProjectVersionSource {
+  userRequest: string;
+  planSummary: string;
+  patchType: VersionPatchType;
+}
+
+export interface ProjectSnapshotFile {
+  path: string;
+  contentHash: string;
+}
+
+export interface ProjectSnapshotRoute {
+  path: string;
+  pageId: string;
+  name: string;
+}
+
+export interface ProjectVersionSnapshot {
+  spec: AppSpec;
+  files: ProjectSnapshotFile[];
+  routeMap: ProjectSnapshotRoute[];
+  readiness: ReadinessSpec;
+  build: BuildRecord | null;
+}
+
+export interface ProjectVersionDiffSummary {
+  changedSpecPaths: string[];
+  changedFiles: string[];
+  addedRoutes: string[];
+  removedRoutes: string[];
+}
+
+export interface ProjectVersion {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  createdAt: string;
+  source: ProjectVersionSource;
+  snapshot: ProjectVersionSnapshot;
+  diffSummary: ProjectVersionDiffSummary;
+}
+
 // ---------------------------------------------------------------------------
 // Factories
 // ---------------------------------------------------------------------------
@@ -471,11 +556,8 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
         requiresRealtime: false,
       },
     },
-    navigation: { primary: [] },
-    pages: [],
-    dataModels: [],
-    workflows: [],
-    ui: {
+    structure: { routes: [], pages: [], navigation: { primary: [] } },
+    design: {
       theme: 'light',
       brand: {
         primaryColor: '#4F46E5',
@@ -509,21 +591,6 @@ export function blankAppSpec(projectId: string, name: string): Omit<AppSpec, 'id
     },
     readiness: blankReadiness(),
     metadata: { name, slug, summary: '', category: 'saas_dashboard', tags: [] },
-    structure: { routes: [], pages: [], navigation: { primary: [] } },
-    design: {
-      theme: 'light',
-      brand: {
-        primaryColor: '#4F46E5',
-        accentColor: '#7C3AED',
-        neutralColor: '#6B7280',
-        fontFamily: 'Inter',
-        borderRadius: 'md',
-        density: 'balanced',
-      },
-      tokens: { colors: {}, fontSizes: {}, spacing: {} },
-    },
-    data: { models: [], auth: null, storage: null, seedData: [] },
-    behavior: { userFlows: [], actions: [], validations: [], uiStates: [] },
   };
 }
 
@@ -531,21 +598,10 @@ function withLegacyAliases(spec: AppSpec): AppSpec {
   return {
     ...spec,
     metadata: spec.meta,
-    structure: {
-      routes: spec.pages.map((page) => ({
-        id: `route_${page.id}`,
-        path: `/${page.slug || page.id}`,
-        name: page.name,
-        pageId: page.id,
-        isPublic: !(spec.auth && spec.product.constraints.requiresAuthentication),
-        requiresAuth: Boolean(spec.auth && spec.product.constraints.requiresAuthentication),
-      })),
-      pages: spec.pages,
-      navigation: spec.navigation,
-    },
-    design: spec.ui,
-    data: { models: spec.dataModels, auth: spec.auth, storage: null, seedData: [] },
-    behavior: { userFlows: spec.workflows, actions: [], validations: [], uiStates: [] },
+    structure: spec.structure,
+    design: spec.design,
+    data: spec.data,
+    behavior: spec.behavior,
   };
 }
 
@@ -576,13 +632,13 @@ export function computeReadiness(spec: AppSpec | null): ReadinessSpec {
   }
   const blockers: string[] = [];
 
-  const hasPages = spec.pages.length > 0;
-  const hasNavigation = spec.navigation.primary.length > 0;
+  const hasPages = spec.structure.pages.length > 0;
+  const hasNavigation = spec.structure.navigation.primary.length > 0;
   const hasPrimaryFlow = Boolean(spec.product.primaryWorkflow?.trim());
-  const hasCoreContent = spec.pages.some(p => p.sections.length > 0);
+  const hasCoreContent = spec.structure.pages.some(p => p.sections.length > 0);
   const hasRequiredDataModel =
     !spec.product.constraints.requiresDatabase ||
-    spec.dataModels.length > 0;
+    spec.data.models.length > 0;
   const hasAuthConfigured =
     !spec.product.constraints.requiresAuthentication ||
     spec.auth !== null;
@@ -637,7 +693,7 @@ export function deriveProjectStatus(
   const isReady = r.hasPages && r.hasPrimaryFlow && r.blockers.length === 0;
   if (isReady) return 'ready_to_build';
   const hasAnyContent =
-    spec.pages.length > 0 ||
+    spec.structure.pages.length > 0 ||
     spec.product.primaryWorkflow ||
     spec.meta.summary;
   if (hasAnyContent) return 'editing';
@@ -655,3 +711,11 @@ export const DEPLOYMENT_DOC_PATH = (projectId: string, deploymentId: string) =>
   `projects/${projectId}/deployments/${deploymentId}`;
 export const DEPLOYMENTS_COLLECTION = (projectId: string) =>
   `projects/${projectId}/deployments`;
+export const SPEC_VERSIONS_COLLECTION = (projectId: string) =>
+  `projects/${projectId}/specVersions`;
+export const SPEC_VERSION_DOC_PATH = (projectId: string, versionId: string) =>
+  `${SPEC_VERSIONS_COLLECTION(projectId)}/${versionId}`;
+export const CHECKPOINTS_COLLECTION = (projectId: string) =>
+  `projects/${projectId}/checkpoints`;
+export const CHECKPOINT_DOC_PATH = (projectId: string, checkpointId: string) =>
+  `${CHECKPOINTS_COLLECTION(projectId)}/${checkpointId}`;
