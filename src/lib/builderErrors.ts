@@ -25,6 +25,9 @@ export interface BuilderPermissionErrorShape {
     userId: string | null;
     workspaceId: string | null;
     targetWriteDestination: string;
+    operation: 'insert' | 'update' | 'upsert' | 'transaction';
+    runtime: 'client' | 'server';
+    databaseClient: string;
     payloadKeys: string[];
     dbErrorCode: string;
     dbErrorMessage: string;

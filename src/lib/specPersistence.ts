@@ -17,6 +17,9 @@ export interface SpecPersistenceDiagnostics {
   userId: string | null;
   workspaceId: string | null;
   targetWriteDestination: string;
+  operation: 'insert' | 'update' | 'upsert' | 'transaction';
+  runtime: 'client' | 'server';
+  databaseClient: string;
   payloadKeys: string[];
   dbErrorCode: string;
   dbErrorMessage: string;
@@ -136,4 +139,3 @@ export function mapDatabaseWriteError(
   if (operation === 'update') return 'DB_UPDATE_DENIED';
   return 'DB_UNKNOWN_WRITE_ERROR';
 }
-
