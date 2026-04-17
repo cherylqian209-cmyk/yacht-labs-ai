@@ -86,10 +86,16 @@
       "description": "User feedback or bug reports.",
       "type": "object",
       "properties": {
+        "projectId": { "type": "string" },
         "content": { "type": "string" },
+        "sentiment": { "type": "string" },
+        "source": { "type": "string" },
+        "author": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
-        "status": { "type": "string" },
+        "isPinned": { "type": "boolean" },
         "type": { "type": "string" },
+        "action": { "type": "string" },
+        "status": { "type": "string" },
         "uid": { "type": "string" },
         "userEmail": { "type": "string" }
       },
@@ -174,14 +180,14 @@
       },
       "required": ["projectId", "target", "platform", "status", "createdAt"]
     },
-    "acoustics_echo": {
-      "title": "Acoustics Echo",
+    "acousticsLog": {
+      "title": "Acoustics Log",
       "description": "A real-time tracking event from a shipped project.",
       "type": "object",
       "properties": {
         "projectId": { "type": "string" },
         "event": { "type": "string" },
-        "data": { "type": "object" },
+        "details": { "type": "string" },
         "timestamp": { "type": "string", "format": "date-time" },
         "location": { "type": "string", "description": "Derived from IP or metadata" }
       },
@@ -199,6 +205,34 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "projectId", "ownerId"]
+    },
+    "userEvent": {
+      "title": "User Event",
+      "description": "A log of a user action for distributed telemetry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "type": { "type": "string" },
+        "description": { "type": "string" },
+        "platform": { "type": "string" },
+        "projectId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "type", "description", "platform", "timestamp"]
+    },
+    "supportTicket": {
+      "title": "Support Ticket",
+      "description": "A support request from a user.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "message", "createdAt"]
     },
     "mission": {
       "title": "Mission",
@@ -313,6 +347,18 @@
     "/folders/{folderId}": {
       "schema": "folder",
       "description": "Folders for organization."
+    },
+    "/user_events/{eventId}": {
+      "schema": "userEvent",
+      "description": "Historical log of user actions."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": "supportTicket",
+      "description": "In-app support requests."
+    },
+    "/acoustics_logs/{logId}": {
+      "schema": "acousticsLog",
+      "description": "Real-time telemetry and project heartbeats."
     }
   }
 }

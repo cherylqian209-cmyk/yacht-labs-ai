@@ -186,9 +186,9 @@ export const generateDesignPrompt = async (
 
   const parts: any[] = [
     { text: `You are a world-class creative director and design engineer. 
-    Your task is to synthesize the provided research and notes into a single, comprehensive "Master Design Prompt" or "Strategic Brief" for a ${targetLabel}.
+    Your task is to synthesize the provided research and notes into a FULLY FUNCTIONAL, production-ready ${targetLabel}.
     
-    The output should be so detailed that it could be handed to a senior professional or a high-end AI to produce a production-ready result.
+    The output MUST be a complete, self-contained project architecture consisting of functional HTML, CSS, and JS.
     
     ${specificInstructions}
     

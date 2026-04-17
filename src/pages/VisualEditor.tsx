@@ -164,7 +164,7 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
           subtitle: section.querySelector('p')?.innerText || '',
           buttonText: (section.querySelector('button, a.btn, a.button') as HTMLElement)?.innerText || ''
         },
-        styles: blockStyles + (idx === 0 ? styles : ''),
+        styles: blockStyles + (idx === 0 && styles ? `<style>${styles}</style>` : ''),
         className: blockClass
       });
     });
@@ -187,14 +187,22 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
     const primaryColor = designSystem?.palette?.primary || '#0074D9';
     const headingFont = designSystem?.typography?.heading || 'Inter';
     const inlineStylesString = (block.styles || '').replace(/<style>[\s\S]*?<\/style>/gi, '').trim();
-    const inlineStyles = inlineStylesString.split(';').reduce((acc: any, curr: string) => {
-      const [key, val] = curr.split(':');
-      if (key && val) {
-        const camelKey = key.trim().replace(/-([a-z])/g, (g) => g[1].toUpperCase());
-        acc[camelKey] = val.trim();
-      }
-      return acc;
-    }, {});
+    const inlineStyles = inlineStylesString
+      .replace(/\/\*[\s\S]*?\*\//g, '') // Remove CSS comments
+      .split(';')
+      .reduce((acc: any, curr: string) => {
+        const colonIndex = curr.indexOf(':');
+        if (colonIndex === -1) return acc;
+        
+        const rawKey = curr.slice(0, colonIndex).trim();
+        const rawVal = curr.slice(colonIndex + 1).trim();
+        
+        if (rawKey && rawVal && !rawKey.includes('{') && !rawKey.includes('}')) {
+          const camelKey = rawKey.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+          acc[camelKey] = rawVal;
+        }
+        return acc;
+      }, {});
 
     const containerProps = {
       className: block.className || (block.type === 'hero' ? "bg-zinc-950 p-12 text-center rounded-xl border border-zinc-800" : "bg-zinc-950 p-12 rounded-xl border border-zinc-800"),

@@ -107,7 +107,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     if (!projectId) return;
     const spec = searchParams.get('spec');
     if (spec) {
-      setPrompt(decodeURIComponent(spec));
+      setPrompt(spec);
       setTargetOutput('landing'); // Default to landing when coming from Accelerator
     }
 
@@ -187,6 +187,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
       await setDoc(doc(db, 'deployments', deploymentId), {
         projectId,
+        ownerId: auth.currentUser?.uid,
         documentId: lastGeneratedDocId || deploymentId, // Link to the source document if available
         title: lastBuild?.title || generatedFiles[0].name, // Use the generated title if available
         content: indexFile.content, // Main preview content
@@ -228,6 +229,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     // Remove [Project Architecture Initialized] (case-insensitive)
     cleaned = cleaned.replace(/\[Project Architecture Initialized\]/gi, '');
     
+    // Remove specific preamble markers
+    cleaned = cleaned.replace(/Yacht Labs Synthesis Engine:?/gi, '');
+    cleaned = cleaned.replace(/Synthesizing architecture.../gi, '');
+
     // Remove markdown code blocks if they wrap the entire content
     cleaned = cleaned.trim();
     
@@ -254,44 +259,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
     
     if (parts.length === 1) {
-      // No delimiters found, treat as single file
-      let content = cleaned;
-      // Strip markdown code blocks if present
-      if (content.startsWith('```')) {
-        const lines = content.split('\n');
-        if (lines[0].startsWith('```')) lines.shift();
-        if (lines[lines.length - 1].startsWith('```')) lines.pop();
-        content = lines.join('\n').trim();
-      }
-      files.push({ name: 'index.html', content });
+      // No delimiters found, try to find a single markdown code block
+      const codeBlockMatch = cleaned.match(/```(?:html|css|javascript|js|typescript|ts|md)?\s*([\s\S]*?)```/i);
+      let content = codeBlockMatch ? codeBlockMatch[1].trim() : cleaned;
+      
+      // Determine filename
+      const guessName = isHtml('index.html', content) ? 'index.html' : 'README.md';
+      files.push({ name: guessName, content });
     } else {
       // The first part is usually the preamble/file tree - discard if it doesn't match a file tag
       for (let i = 1; i < parts.length; i += 2) {
         const name = parts[i].trim();
         let content = parts[i + 1]?.trim() || '';
-        
-        // Skip architecture/documentation files
-        const lowerName = name.toLowerCase();
-        if (
-          lowerName.includes('architecture') || 
-          lowerName.includes('brief') || 
-          lowerName.includes('roadmap') ||
-          lowerName.endsWith('.md')
-        ) {
-          continue;
-        }
-
-        // Only allow web-friendly files
-        const isAllowedExtension = ['.html', '.css', '.js', '.jsx', '.tsx'].some(ext => lowerName.endsWith(ext));
-        const isIndex = lowerName === 'index';
-        
-        if (!isAllowedExtension && !isIndex) {
-          // If no extension but looks like a functional file, we might keep it, 
-          // but user wants essential files only.
-          if (!content.includes('<') && !content.includes('{') && !content.includes('function')) {
-            continue;
-          }
-        }
         
         // Strip markdown code blocks from individual file content if present
         if (content.startsWith('```')) {
@@ -300,28 +279,44 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           if (lines[lines.length - 1].startsWith('```')) lines.pop();
           content = lines.join('\n').trim();
         }
+
+        // Second pass: if there was text after the code block, it might still have closing ticks
+        if (content.endsWith('```')) {
+          content = content.slice(0, -3).trim();
+        }
         
         files.push({ name, content });
       }
     }
     
-    // Fallback: If no files were parsed (e.g. they were all filtered or AI failed tags), 
-    // but we have cleaned content, treat the whole thing as index.html
+    // Fallback: If no files were parsed, treat as index.html
     if (files.length === 0 && cleaned.length > 0) {
-      files.push({ name: 'index.html', content: cleaned });
+      const guessName = isHtml('index.html', cleaned) ? 'index.html' : 'README.md';
+      files.push({ name: guessName, content: cleaned });
     }
 
     // Sort index.html to the top
     return files.sort((a, b) => {
-      if (a.name.toLowerCase() === 'index.html') return -1;
-      if (b.name.toLowerCase() === 'index.html') return 1;
-      return 0;
+      const aName = a.name.toLowerCase();
+      const bName = b.name.toLowerCase();
+      if (aName === 'index.html') return -1;
+      if (bName === 'index.html') return 1;
+      return aName.localeCompare(bName);
     });
   };
 
   const isHtml = (filename: string, content: string = '') => {
-    if (filename.toLowerCase().endsWith('.html')) return true;
-    if (content.trim().toLowerCase().startsWith('<!doctype html>') || content.trim().toLowerCase().startsWith('<html')) return true;
+    if (filename.toLowerCase().endsWith('.html')) {
+      // If extension says it's HTML, but it's just raw text (maybe a brief), 
+      // check if it actually looks like HTML.
+      if (content && !content.trim().startsWith('<') && !content.toLowerCase().includes('<!doctype') && !content.toLowerCase().includes('<html')) {
+        // It might be a fake index.html fallback
+        return false;
+      }
+      return true;
+    }
+    const trimmed = content.trim().toLowerCase();
+    if (trimmed.startsWith('<!doctype html>') || trimmed.startsWith('<html') || trimmed.startsWith('<div') || trimmed.startsWith('<section')) return true;
     return false;
   };
   const isMarkdown = (filename: string) => filename.toLowerCase().endsWith('.md') || filename.toLowerCase().endsWith('.markdown');
@@ -405,7 +400,14 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do not include quotes or special characters. Prompt: ${prompt.slice(0, 500)}` }
             ]);
             if (titleResponseText) {
-              generatedTitle = titleResponseText.trim();
+              generatedTitle = titleResponseText.trim()
+                .replace(/^["']|["']$/g, '') // Remove quotes
+                .replace(/\[PROJECT ARCHITECTURE INITIALIZED\]/gi, '')
+                .trim();
+              
+              if (!generatedTitle) {
+                generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
+              }
             }
           } catch (e) {
             console.error("Title generation failed:", e);
@@ -580,7 +582,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     <X size={16} />
                   </button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar sticky top-0">
+                <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-2 no-scrollbar sticky top-0">
                   {previousBuilds.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
                       <GitBranch size={32} className="text-[#333333]" />
@@ -606,8 +608,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                             : 'bg-[#0A0A0A] border-[#222222] text-[#888888] hover:border-[#333333] hover:bg-[#111111]'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="group/item flex-1">
+                        <div className="flex items-start justify-between gap-4 min-w-0">
+                          <div className="group/item flex-1 min-w-0">
                             {editingBuildId === build.id ? (
                               <div className="space-y-3 p-2 bg-zinc-900/50 rounded-lg border border-zinc-800">
                                 <input 
@@ -645,8 +647,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                               </div>
                             ) : (
                               <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-2 group/title">
-                                  <h4 className="text-[11px] font-mono uppercase tracking-widest font-bold truncate pr-6">{build.title}</h4>
+                                <div className="flex items-center gap-2 group/title min-w-0">
+                                  <h4 className="text-[11px] font-mono uppercase tracking-widest font-bold truncate pr-6 flex-1">{build.title}</h4>
                                   <button 
                                     onClick={(e) => {
                                       e.stopPropagation();
