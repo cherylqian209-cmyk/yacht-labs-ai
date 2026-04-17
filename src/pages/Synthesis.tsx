@@ -70,7 +70,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTime, setGenerationTime] = useState(0);
-  const [targetOutput, setTargetOutput] = useState<'deck' | 'landing' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder'>('brand');
+  const [targetOutput, setTargetOutput] = useState<'app' | 'landing'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
@@ -90,7 +90,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     const spec = searchParams.get('spec');
     if (spec) {
       setPrompt(decodeURIComponent(spec));
-      setTargetOutput('landing_gen'); // Default to landing generator when coming from Accelerator
+      setTargetOutput('landing'); // Default to landing when coming from Accelerator
     }
 
     const unsubscribe = onSnapshot(doc(db, 'projects', projectId), (doc) => {
@@ -537,7 +537,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel: Inputs */}
-        <div className="w-full md:w-[400px] border-r border-zinc-900 flex flex-col bg-zinc-950 overflow-y-auto no-scrollbar shrink-0 relative">
+        <div className="w-full md:w-[400px] border-r border-zinc-900 flex flex-col bg-zinc-950 no-scrollbar shrink-0 relative">
           <AnimatePresence>
             {showHistory && (
               <motion.div 
@@ -552,7 +552,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     <X size={16} />
                   </button>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar">
+                <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar sticky top-0">
                   {previousBuilds.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
                       <GitBranch size={32} className="text-[#333333]" />
@@ -616,7 +616,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           <button 
                             onClick={async (e) => {
                               e.stopPropagation();
-                              if (!window.confirm("Delete this build and its associated deployments?")) return;
                               const toastId = toast.loading("Deleting build...");
                               try {
                                 // 1. Delete the source document
@@ -655,7 +654,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </motion.div>
             )}
           </AnimatePresence>
-          <div className="p-6 space-y-8">
+          <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
             <div className="space-y-2">
               <h2 className="tech-label text-white">New Synthesis</h2>
               <p className="text-[10px] text-[#888888] font-sans leading-relaxed">Your synthesized briefs are automatically saved to the project editor.</p>
@@ -666,39 +665,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: 'deck', label: 'Investor Deck', icon: FileText },
+                    { id: 'app', label: 'Application', icon: Box },
                     { id: 'landing', label: 'Landing Page', icon: Layout },
-                    { id: 'brand', label: 'Brand Identity', icon: Palette },
-                    { id: 'bait', label: 'Outreach Bait', icon: Zap },
-                    { id: 'landing_gen', label: 'SaaS Landing', icon: Sparkles, pro: true },
-                    { id: 'scaffolder', label: 'Scaffolder', icon: Box, pro: true },
-                  ].map((opt) => (
+                  ].map((opt: any) => (
                     <button 
                       key={opt.id}
-                      onClick={() => {
-                        if (opt.pro && !profile?.isPro) {
-                          toast.error("Advanced Synthesis Required", {
-                            description: "SaaS generators and scaffolders are reserved for Pro Lab members.",
-                            action: {
-                              label: "Upgrade",
-                              onClick: handleUpgrade
-                            }
-                          });
-                          return;
-                        }
-                        setTargetOutput(opt.id as any);
-                      }}
+                      onClick={() => setTargetOutput(opt.id as any)}
                       className={`flex flex-col items-center justify-center gap-3 p-4 rounded-lg border transition-all relative ${
                         targetOutput === opt.id 
                           ? 'bg-[#111111] border-[#0074D9] text-white' 
                           : 'bg-[#050505] border-[#222222] text-[#555555] hover:text-[#888888] hover:border-[#333333]'
                       }`}
                     >
-                      {opt.pro && !profile?.isPro && (
-                        <div className="absolute top-2 right-2">
-                          <Zap size={10} className="text-[#0074D9] fill-[#0074D9]" />
-                        </div>
-                      )}
                       <opt.icon size={20} />
                       <span className="text-[9px] font-mono uppercase tracking-widest text-center">{opt.label}</span>
                     </button>

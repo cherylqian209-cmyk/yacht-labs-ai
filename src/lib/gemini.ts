@@ -152,7 +152,7 @@ export const chatWithGemini = async (
 };
 
 export const generateDesignPrompt = async (
-  target: 'deck' | 'landing' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder' | 'custom',
+  target: 'app' | 'landing' | 'custom' | 'deck' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder',
   context: string,
   files?: { data: string, type: string }[]
 ) => {
@@ -161,46 +161,27 @@ export const generateDesignPrompt = async (
   const ai = new GoogleGenAI({ apiKey });
   
   const targetLabel = 
-    target === 'deck' ? 'investor deck' : 
+    target === 'app' ? 'full-stack application' : 
     target === 'landing' ? 'landing page' : 
-    target === 'brand' ? 'brand identity' : 
-    target === 'bait' ? 'personalized outreach invite (The Bait)' :
-    target === 'landing_gen' ? 'SaaS Landing Page Structure & Copy' :
-    target === 'scaffolder' ? 'Project Roadmap & Scaffolding' :
-    'Custom Project Brief';
+    'Project Brief';
 
   const specificInstructions = 
-    target === 'landing_gen' ? `
+    target === 'app' ? `
+      Focus on:
+      1. Functional Logic & State Management
+      2. Comprehensive Data Flow
+      3. User Authentication flows
+      4. Database Schema representation
+      5. Complex interactive components
+    ` : 
+    target === 'landing' ? `
       Focus on:
       1. Hero Section (Headline, Subheadline, CTA)
       2. Problem/Solution Framework
-      3. Feature Breakdown (Benefit-driven)
-      4. Social Proof/Trust Signals
-      5. Pricing Tiers & FAQ
-      6. Conversion-focused Copywriting
-    ` : 
-    target === 'scaffolder' ? `
-      Focus on:
-      1. Project Roadmap (Phases 1-4)
-      2. Recommended Tech Stack (Frontend, Backend, DB, Auth)
-      3. Initial Task List (Backlog)
-      4. Potential Technical Blockers & Solutions
-      5. MVP Scope Definition
-    ` : target === 'custom' ? `
-      Focus on:
-      1. Core Value Proposition
-      2. User Experience Flow
-      3. Technical Architecture
-      4. Visual Language & Branding
-      5. Implementation Roadmap
+      3. Feature Breakdown
+      4. Conversion-focused Copy
     ` : `
-      Include specific instructions for:
-      1. Visual Style & Aesthetic (e.g., Minimalist, Brutalist, Swiss Modern)
-      2. Color Palette (with hex codes if applicable)
-      3. Typography (font pairings and hierarchy)
-      4. Layout & Composition (grid systems, spacing, focal points)
-      5. Key Content Sections & Messaging
-      6. Specific Imagery or Asset requirements
+      Focus on overall project vision and architecture.
     `;
 
   const parts: any[] = [
@@ -230,7 +211,7 @@ export const generateDesignPrompt = async (
 
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3.1-pro-preview",
+      model: "gemini-2.0-flash",
       contents: [{ parts }],
       config: {
         systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST Project Architecture.

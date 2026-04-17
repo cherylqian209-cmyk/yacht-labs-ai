@@ -69,6 +69,8 @@ interface ComponentBlock {
   id: string;
   type: 'hero' | 'features' | 'pricing' | 'stats' | 'content' | 'cta' | 'footer';
   content: any;
+  styles?: string;
+  className?: string;
 }
 
 const BLOCK_TEMPLATES: Record<string, any> = {
@@ -113,17 +115,19 @@ const parseFiles = (text: string) => {
       files[parts[i].trim()] = parts[i + 1]?.trim() || '';
     }
   } else {
-    files['index.html'] = text;
+    // Check for markdown blocks if no custom [FILE:] markers
+    const mdMatch = text.match(/```(?:html|css|javascript|js)?\n([\s\S]*?)```/gi);
+    if (mdMatch) {
+      files['index.html'] = mdMatch[0].replace(/```(?:html|css|javascript|js)?\n/i, '').replace(/```$/i, '');
+    } else {
+      files['index.html'] = text;
+    }
   }
   return files;
 };
 
 const cleanHtml = (html: string) => {
-  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-  let content = bodyMatch ? bodyMatch[1] : html;
-  return content
-    .replace(/```html/gi, '')
-    .replace(/```/g, '')
+  return html
     .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
     .trim();
 };
@@ -133,6 +137,10 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
   const blocks: ComponentBlock[] = [];
   const parser = new DOMParser();
   const doc = parser.parseFromString(cleaned, 'text/html');
+  
+  // Extract global styles
+  const styles = Array.from(doc.querySelectorAll('style')).map(s => s.innerHTML).join('\n');
+  
   const sections = doc.querySelectorAll('section, header, footer, div.section, div.container');
   
   if (sections.length > 0) {
@@ -145,6 +153,9 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
       const h3s = section.querySelectorAll('h3');
       const buttons = section.querySelectorAll('button, a.btn, a.button');
       
+      const blockStyles = section.getAttribute('style') || '';
+      const blockClass = section.className || '';
+
       if (h1 || (h2 && buttons.length === 1 && textContent.length < 500)) {
         blocks.push({
           id,
@@ -153,7 +164,9 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
             title: h1?.innerText || h2?.innerText || 'Hero Title',
             subtitle: section.querySelector('p')?.innerText || 'Subheading content',
             buttonText: (buttons[0] as HTMLElement)?.innerText || 'Get Started'
-          }
+          },
+          styles: blockStyles + (idx === 0 ? styles : ''), // Attach global styles to the first block
+          className: blockClass
         });
       } else if (h2 && h3s.length > 1) {
         const items: any[] = [];
@@ -166,20 +179,30 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
         blocks.push({
           id,
           type: 'features',
-          content: { title: h2.innerText, items: items.slice(0, 6) }
+          content: { title: h2.innerText, items: items.slice(0, 6) },
+          styles: blockStyles,
+          className: blockClass
         });
       } else {
         blocks.push({
           id,
           type: 'content',
-          content: { title: h2?.innerText || 'Section Content', html: innerHtml }
+          content: { title: h2?.innerText || 'Section Content', html: innerHtml },
+          styles: blockStyles,
+          className: blockClass
         });
       }
     });
   } else {
-    blocks.push({ id: `monolith-${Date.now()}`, type: 'content', content: { title: 'Imported Build', html: cleaned } });
+    // If no sections found, treat the whole body (or content) as one content block
+    blocks.push({ 
+      id: `monolith-${Date.now()}`, 
+      type: 'content', 
+      content: { title: 'Imported Build', html: doc.body?.innerHTML || cleaned },
+      styles: styles
+    });
   }
-  return blocks.filter(b => b.content.html !== '' || b.content.title !== '');
+  return blocks.filter(b => b.content.title !== '' || b.type === 'content');
 };
 
 // --- Sortable Item Component ---
@@ -192,24 +215,47 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
     const primaryColor = designSystem?.palette?.primary || '#0074D9';
     const headingFont = designSystem?.typography?.heading || 'Inter';
 
+    // Extract inline styles for React style prop
+    const inlineStylesString = (block.styles || '').replace(/<style>[\s\S]*?<\/style>/gi, '').trim();
+    const inlineStyles = inlineStylesString.split(';').reduce((acc: any, curr: string) => {
+      const [key, val] = curr.split(':');
+      if (key && val) {
+        // Simple kebap to camelCase
+        const camelKey = key.trim().replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+        acc[camelKey] = val.trim();
+      }
+      return acc;
+    }, {});
+
+    const containerProps = {
+      className: block.className || (block.type === 'hero' ? "bg-zinc-950 p-12 text-center rounded-xl border border-zinc-800" : "bg-zinc-950 p-12 rounded-xl border border-zinc-800"),
+      style: { ...inlineStyles }
+    };
+
+    const isImported = block.id.includes('synthesized') || block.id.startsWith('build-');
+
+    const styleTags = block.styles?.match(/<style>[\s\S]*?<\/style>/gi) || [];
+
     switch (block.type) {
       case 'hero':
         return (
-          <div className="bg-zinc-950 p-12 text-center rounded-xl border border-zinc-800">
-            <h1 className="text-3xl font-mono uppercase tracking-tighter text-white mb-4" style={{ fontFamily: headingFont }}>{block.content.title}</h1>
-            <p className="text-sm text-zinc-500 max-w-md mx-auto mb-8 font-sans">{block.content.subtitle}</p>
-            <button className="px-8 py-3 bg-zinc-100 text-zinc-950 font-mono text-xs uppercase tracking-widest rounded-lg" style={{ backgroundColor: primaryColor, color: '#fff' }}>{block.content.buttonText}</button>
+          <div {...containerProps}>
+            {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
+            <h1 className={isImported ? "" : "text-3xl font-mono uppercase tracking-tighter text-white mb-4"} style={isImported ? {} : { fontFamily: headingFont }}>{block.content.title}</h1>
+            <p className={isImported ? "" : "text-sm text-zinc-500 max-w-md mx-auto mb-8 font-sans"}>{block.content.subtitle}</p>
+            <button className={isImported ? "" : "px-8 py-3 bg-zinc-100 text-zinc-950 font-mono text-xs uppercase tracking-widest rounded-lg"} style={isImported ? {} : { backgroundColor: primaryColor, color: '#fff' }}>{block.content.buttonText}</button>
           </div>
         );
       case 'features':
         return (
-          <div className="bg-zinc-950 p-12 rounded-xl border border-zinc-800">
-            <h2 className="tech-label text-zinc-500 mb-8 text-center" style={{ color: primaryColor }}>{block.content.title}</h2>
-            <div className="grid grid-cols-3 gap-6">
+          <div {...containerProps} className={block.className || "bg-zinc-950 p-12 rounded-xl border border-zinc-800"}>
+            {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
+            <h2 className={isImported ? "" : "tech-label text-zinc-500 mb-8 text-center"} style={isImported ? {} : { color: primaryColor }}>{block.content.title}</h2>
+            <div className={isImported ? "" : "grid grid-cols-3 gap-6"}>
               {block.content.items.map((it: any, i: number) => (
-                <div key={i} className="text-center p-6 border border-zinc-900 rounded-lg">
-                  <h4 className="text-sm font-mono uppercase text-white mb-2" style={{ fontFamily: headingFont }}>{it.title}</h4>
-                  <p className="text-[10px] text-zinc-600 font-sans leading-relaxed">{it.desc}</p>
+                <div key={i} className={isImported ? "" : "text-center p-6 border border-zinc-900 rounded-lg"}>
+                  <h4 className={isImported ? "" : "text-sm font-mono uppercase text-white mb-2"} style={isImported ? {} : { fontFamily: headingFont }}>{it.title}</h4>
+                  <p className={isImported ? "" : "text-[10px] text-zinc-600 font-sans leading-relaxed"}>{it.desc}</p>
                 </div>
               ))}
             </div>
@@ -217,7 +263,8 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
         );
       case 'pricing':
         return (
-          <div className="bg-zinc-950 p-12 rounded-xl border border-zinc-800">
+          <div {...containerProps} className={block.className || "bg-zinc-950 p-12 rounded-xl border border-zinc-800"}>
+            {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
             <h2 className="tech-label text-zinc-500 mb-12 text-center">{block.content.title}</h2>
             <div className="flex justify-center gap-8">
               {block.content.plans.map((p: any, i: number) => (
@@ -233,17 +280,19 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
         );
       case 'content':
         return (
-          <div className="bg-zinc-100 p-12 rounded-xl border border-zinc-200 text-zinc-950 min-h-[200px] overflow-hidden">
+          <div {...containerProps} className={block.className || "bg-zinc-100 p-12 rounded-xl border border-zinc-200 text-zinc-950 min-h-[200px] overflow-hidden"}>
+            {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
             <h2 className="text-sm font-mono uppercase tracking-widest mb-6 border-b border-zinc-200 pb-2" style={{ color: primaryColor, fontFamily: headingFont }}>{block.content.title}</h2>
             <div className="prose prose-sm font-sans max-w-none prose-zinc" dangerouslySetInnerHTML={{ __html: block.content.html }} />
           </div>
         );
        case 'cta':
         return (
-          <div className="p-12 rounded-xl text-center" style={{ backgroundColor: primaryColor }}>
+          <div {...containerProps} className={block.className || "p-12 rounded-xl text-center"} style={{ ...inlineStyles, backgroundColor: inlineStyles.backgroundColor || primaryColor }}>
+            {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
             <h2 className="text-3xl font-mono uppercase tracking-tighter text-white mb-2" style={{ fontFamily: headingFont }}>{block.content.title}</h2>
             <p className="text-sm text-white/80 mb-8 font-sans">{block.content.subtitle}</p>
-            <button className="px-8 py-4 bg-white font-mono text-xs uppercase tracking-widest rounded-lg font-bold" style={{ color: primaryColor }}>{block.content.buttonText}</button>
+            <button className="px-8 py-4 bg-white font-mono text-xs uppercase tracking-widest rounded-lg font-bold" style={{ color: inlineStyles.backgroundColor || primaryColor }}>{block.content.buttonText}</button>
           </div>
         );
       default: return <div>Generic Component</div>;
@@ -386,15 +435,81 @@ export default function VisualEditor({ profile }: { profile: any }) {
       const primaryColor = ds?.palette?.primary || '#0074D9';
       const headingFont = ds?.typography?.heading || 'Inter';
 
+      // Collect all global styles attached to blocks
+      const globalStyles = blocks
+        .map(b => b.styles?.match(/<style>([\s\S]*?)<\/style>/gi)?.map(s => s.replace(/<\/?style>/g, '')).join('\n') || '')
+        .filter(s => s !== '')
+        .join('\n');
+
       const renderedBlocks = blocks.map(b => {
+        const styleAttr = b.styles ? `style="${b.styles.replace(/<style>[\s\S]*?<\/style>/gi, '').trim()}"` : '';
+        const classAttr = b.className ? `class="${b.className}"` : '';
+        const isImported = b.id.includes('synthesized') || b.id.startsWith('build-');
+        
         switch (b.type) {
-          case 'hero': return `<section style="background: #000; padding: 100px 20px; text-align: center;"><h1 style="font-family: ${headingFont}; font-size: 3.5rem; color: #fff;">${b.content.title}</h1></section>`;
-          case 'content': return `<section style="padding: 100px 20px; max-width: 800px; margin: 0 auto;">${b.content.html}</section>`;
+          case 'hero': 
+            if (isImported) {
+              return `<section ${classAttr} ${styleAttr}>
+                <h1>${b.content.title}</h1>
+                <p>${b.content.subtitle}</p>
+                <button>${b.content.buttonText}</button>
+              </section>`;
+            }
+            return `<section ${classAttr} ${styleAttr} style="${!b.styles ? 'background: #000; padding: 100px 20px; text-align: center;' : ''}">
+              <h1 style="font-family: ${headingFont}; font-size: 3.5rem; color: #fff; margin: 0;">${b.content.title}</h1>
+              <p style="color: #888; margin-top: 20px;">${b.content.subtitle}</p>
+              <button style="background: ${primaryColor}; color: #fff; padding: 12px 30px; border: none; border-radius: 8px; margin-top: 40px; cursor: pointer;">${b.content.buttonText}</button>
+            </section>`;
+          case 'features':
+            if (isImported) {
+              return `<section ${classAttr} ${styleAttr}>
+                <h2>${b.content.title}</h2>
+                <div>
+                  ${b.content.items.map((it: any) => `
+                    <div>
+                      <h3>${it.title}</h3>
+                      <p>${it.desc}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>`;
+            }
+            return `<section ${classAttr} ${styleAttr} style="${!b.styles ? 'padding: 100px 20px; background: #050505;' : ''}">
+              <h2 style="text-align: center; color: ${primaryColor}; margin-bottom: 60px;">${b.content.title}</h2>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 30px; max-width: 1200px; margin: 0 auto;">
+                ${b.content.items.map((it: any) => `
+                  <div style="padding: 30px; border: 1px solid #1a1a1a; border-radius: 12px; text-align: center;">
+                    <h3 style="color: #fff; margin-bottom: 15px;">${it.title}</h3>
+                    <p style="color: #666; font-size: 0.9rem;">${it.desc}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </section>`;
+          case 'content': 
+            return `<section ${classAttr} ${styleAttr} style="${!b.styles ? 'padding: 100px 20px; max-width: 800px; margin: 0 auto;' : ''}">
+              <h2 style="font-family: ${headingFont}; color: ${primaryColor};">${b.content.title}</h2>
+              <div style="margin-top: 30px; line-height: 1.6;">${b.content.html}</div>
+            </section>`;
           default: return '';
         }
       }).join('\n');
 
-      const fullHtml = `<!DOCTYPE html><html><head><title>${project?.name}</title></head><body>${renderedBlocks}</body></html>`;
+      const fullHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${project?.name}</title>
+  <style>
+    body { margin: 0; padding: 0; font-family: sans-serif; background: #000; color: #fff; }
+    * { box-sizing: border-box; }
+    ${globalStyles}
+  </style>
+</head>
+<body>
+  ${renderedBlocks}
+</body>
+</html>`;
       const docRef = await addDoc(collection(db, 'deployments'), {
         projectId,
         ownerId: auth.currentUser?.uid,

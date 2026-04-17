@@ -13,6 +13,20 @@ export default function Gallery() {
   useEffect(() => {
     const fetchDeployments = async () => {
       try {
+        // Check local cache first
+        const cachedData = localStorage.getItem('yacht_gallery_cache');
+        const cacheTimestamp = localStorage.getItem('yacht_gallery_cache_time');
+        const oneDay = 24 * 60 * 60 * 1000;
+        
+        if (cachedData && cacheTimestamp) {
+          const isFresh = (Date.now() - parseInt(cacheTimestamp)) < oneDay;
+          if (isFresh) {
+            setDeployments(JSON.parse(cachedData));
+            setIsLoading(false);
+            return;
+          }
+        }
+
         const q = query(
           collection(db, 'deployments'),
           orderBy('deployedAt', 'desc'),
@@ -20,6 +34,11 @@ export default function Gallery() {
         );
         const snapshot = await getDocs(q);
         const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // Update cache
+        localStorage.setItem('yacht_gallery_cache', JSON.stringify(deps));
+        localStorage.setItem('yacht_gallery_cache_time', Date.now().toString());
+        
         setDeployments(deps);
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);

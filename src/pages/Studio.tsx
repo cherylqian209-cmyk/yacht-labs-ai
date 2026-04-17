@@ -106,14 +106,6 @@ export default function Studio({ profile }: { profile: any }) {
       if (projectId) {
         const found = p.find(proj => proj.id === projectId);
         setCurrentProject(found || null);
-      } else if (p.length > 0) {
-        // Auto-select most recent project
-        const sorted = [...p].sort((a: any, b: any) => {
-          const timeA = a.updatedAt?.seconds || a.createdAt?.seconds || 0;
-          const timeB = b.updatedAt?.seconds || b.createdAt?.seconds || 0;
-          return timeB - timeA;
-        });
-        setSearchParams({ project: sorted[0].id });
       } else {
         setCurrentProject(null);
       }
@@ -392,7 +384,7 @@ export default function Studio({ profile }: { profile: any }) {
                         {log.platform[0]}
                       </div>
                       <div>
-                        <p className="text-sm text-white font-sans">{log.description}</p>
+                        <p className="text-sm text-white font-sans line-clamp-2 max-w-md">{log.description}</p>
                         <p className="text-[10px] font-mono text-[#555555] uppercase">{log.platform}</p>
                       </div>
                     </div>
@@ -665,7 +657,6 @@ export default function Studio({ profile }: { profile: any }) {
   const handleDeleteProject = async (e: React.MouseEvent, id: string, name: string) => {
     e.stopPropagation();
     if (!auth.currentUser) return;
-    if (!window.confirm(`Are you sure you want to purge project "${name}"? This will delete all its associated documents, builds, and deployments.`)) return;
 
     const toastId = toast.loading(`Deleting project ${name}...`);
     try {

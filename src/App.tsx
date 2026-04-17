@@ -67,7 +67,7 @@ const Sidebar = ({ user }: { user: any }) => {
   return (
     <div 
       id="sidebar-nav"
-      className={`h-screen bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 overflow-y-auto ${isOpen ? 'w-64' : 'w-20'}`}
+      className={`h-screen sticky top-0 bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 overflow-y-auto shrink-0 ${isOpen ? 'w-64' : 'w-20'}`}
     >
       <div className="p-6 flex items-center justify-between border-b border-[#222222]">
         {isOpen && (
