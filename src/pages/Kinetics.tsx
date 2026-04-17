@@ -241,15 +241,14 @@ export default function Kinetics({ profile }: { profile: any }) {
 
   const handleDeleteDeployment = async (e: React.MouseEvent, deploymentId: string) => {
     e.stopPropagation();
-    if (!window.confirm("Are you sure you want to delete this deployment? This will remove the live URL.")) return;
-
+    
     const toastId = toast.loading("Deleting deployment...");
     try {
       await deleteDoc(doc(db, 'deployments', deploymentId));
       if (selectedDeployment?.id === deploymentId) {
         setSelectedDeployment(null);
       }
-      toast.success("Deployment deleted", { id: toastId });
+      toast.success("Deployment purged from mission control", { id: toastId });
     } catch (error) {
       console.error("Delete deployment failed:", error);
       toast.error("Failed to delete deployment", { id: toastId });

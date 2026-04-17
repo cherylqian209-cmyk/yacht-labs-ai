@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { db, doc, getDoc, collection, query, where, orderBy, limit, getDocs, addDoc, serverTimestamp, onSnapshot, auth } from '../firebase';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -653,9 +654,24 @@ export default function PublicView() {
                   </button>
                 </form>
               ) : (
-                <div className="p-8 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl text-center space-y-4">
+                <div className="p-8 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-2xl text-center space-y-6">
                   <User size={24} className="text-zinc-700 mx-auto" />
-                  <p className="text-sm text-zinc-500">Sign in to join the conversation and share your feedback.</p>
+                  <div className="space-y-2">
+                    <p className="text-sm text-zinc-300 font-bold uppercase tracking-widest">Authentication Required</p>
+                    <p className="text-xs text-zinc-500">Sign in to join the conversation and share your feedback with the builder.</p>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      const provider = new GoogleAuthProvider();
+                      signInWithPopup(auth, provider).catch(err => toast.error("Sign in failed"));
+                    }}
+                    className="flex items-center gap-3 px-8 py-3 bg-white text-black rounded-xl text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-all mx-auto shadow-xl"
+                  >
+                    <div className="w-4 h-4 rounded-full bg-zinc-100 flex items-center justify-center">
+                      <Zap size={10} className="text-black" fill="currentColor" />
+                    </div>
+                    Sign In with Google
+                  </button>
                 </div>
               )}
 

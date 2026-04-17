@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
-import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft } from 'lucide-react';
+import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2 } from 'lucide-react';
 import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
@@ -72,7 +72,25 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [generationTime, setGenerationTime] = useState(0);
   const [targetOutput, setTargetOutput] = useState<'app' | 'landing'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
+  const [editingBuildId, setEditingBuildId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [editingDescription, setEditingDescription] = useState("");
   const [activeFileIndex, setActiveFileIndex] = useState(0);
+
+  const handleUpdateBuildMetadata = async (buildId: string) => {
+    const toastId = toast.loading("Updating build metadata...");
+    try {
+      await updateDoc(doc(db, `projects/${projectId}/documents`, buildId), {
+        title: editingTitle,
+        description: editingDescription,
+        updatedAt: serverTimestamp()
+      });
+      setEditingBuildId(null);
+      toast.success("Build metadata updated", { id: toastId });
+    } catch (err) {
+      toast.error("Update failed", { id: toastId });
+    }
+  };
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
   const [isValidating, setIsValidating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -589,39 +607,94 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                         }`}
                       >
                         <div className="flex items-start justify-between gap-4">
-                          <div className="space-y-1 min-w-0">
-                            <h4 className="text-[11px] font-mono uppercase tracking-widest font-bold truncate pr-6">{build.title}</h4>
-                          <div className="flex items-center gap-2 mt-2">
-                            {projectData?.activeBuildId === build.id ? (
-                              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-zinc-100 text-zinc-950 rounded-full text-[8px] font-mono uppercase tracking-widest font-bold">
-                                <Zap size={10} fill="currentColor" />
-                                Primary Build
+                          <div className="group/item flex-1">
+                            {editingBuildId === build.id ? (
+                              <div className="space-y-3 p-2 bg-zinc-900/50 rounded-lg border border-zinc-800">
+                                <input 
+                                  value={editingTitle}
+                                  onChange={(e) => setEditingTitle(e.target.value)}
+                                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono uppercase text-white focus:outline-none focus:border-[#0074D9]"
+                                  autoFocus
+                                />
+                                <textarea 
+                                  value={editingDescription}
+                                  onChange={(e) => setEditingDescription(e.target.value)}
+                                  placeholder="Build description..."
+                                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[9px] font-sans text-zinc-400 focus:outline-none focus:border-[#0074D9] min-h-[60px]"
+                                />
+                                <div className="flex gap-2">
+                                  <button 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleUpdateBuildMetadata(build.id);
+                                    }}
+                                    className="px-3 py-1 bg-zinc-100 text-zinc-950 rounded text-[9px] font-mono uppercase font-bold"
+                                  >
+                                    Save
+                                  </button>
+                                  <button 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingBuildId(null);
+                                    }}
+                                    className="px-3 py-1 bg-zinc-800 text-zinc-400 rounded text-[9px] font-mono uppercase"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
                               </div>
                             ) : (
-                              <button
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  const toastId = toast.loading("Setting as primary build...");
-                                  try {
-                                    await updateDoc(doc(db, 'projects', projectId), {
-                                      activeBuildId: build.id,
-                                      updatedAt: serverTimestamp()
-                                    });
-                                    if (auth.currentUser) {
-                                      trackUserAction(auth.currentUser.uid, 'primary_build_updated', `Set primary build to: ${build.title}`, 'Synthesis', projectId || undefined);
-                                    }
-                                    toast.success("Primary build updated", { id: toastId });
-                                    trackEvent('set_active_build', { projectId, buildId: build.id });
-                                  } catch (err) {
-                                    toast.error("Update failed", { id: toastId });
-                                  }
-                                }}
-                                className="px-2 py-0.5 border border-[#333333] hover:border-[#555555] hover:text-white rounded-full text-[8px] font-mono uppercase tracking-widest transition-all"
-                              >
-                                Set as Primary
-                              </button>
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2 group/title">
+                                  <h4 className="text-[11px] font-mono uppercase tracking-widest font-bold truncate pr-6">{build.title}</h4>
+                                  <button 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingBuildId(build.id);
+                                      setEditingTitle(build.title);
+                                      setEditingDescription(build.description || "");
+                                    }}
+                                    className="opacity-0 group-hover/title:opacity-100 p-1 hover:text-white transition-all"
+                                  >
+                                    <Settings2 size={10} />
+                                  </button>
+                                </div>
+                                {build.description && (
+                                  <p className="text-[9px] text-zinc-500 font-sans line-clamp-2 italic">{build.description}</p>
+                                )}
+                                <div className="flex items-center gap-2 mt-2">
+                                  {projectData?.activeBuildId === build.id ? (
+                                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-zinc-100 text-zinc-950 rounded-full text-[8px] font-mono uppercase tracking-widest font-bold">
+                                      <Zap size={10} fill="currentColor" />
+                                      Primary Build
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        const toastId = toast.loading("Setting as primary build...");
+                                        try {
+                                          await updateDoc(doc(db, 'projects', projectId), {
+                                            activeBuildId: build.id,
+                                            updatedAt: serverTimestamp()
+                                          });
+                                          if (auth.currentUser) {
+                                            trackUserAction(auth.currentUser.uid, 'primary_build_updated', `Set primary build to: ${build.title}`, 'Synthesis', projectId || undefined);
+                                          }
+                                          toast.success("Primary build updated", { id: toastId });
+                                          trackEvent('set_active_build', { projectId, buildId: build.id });
+                                        } catch (err) {
+                                          toast.error("Update failed", { id: toastId });
+                                        }
+                                      }}
+                                      className="px-2 py-0.5 border border-[#333333] hover:border-[#555555] hover:text-white rounded-full text-[8px] font-mono uppercase tracking-widest transition-all"
+                                    >
+                                      Set as Primary
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
                             )}
-                          </div>
                           </div>
                           <button 
                             onClick={async (e) => {

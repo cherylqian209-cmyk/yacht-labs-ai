@@ -73,6 +73,50 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [showPatternModal, setShowPatternModal] = useState(false);
   const [newPattern, setNewPattern] = useState({ name: '', description: '', type: 'component' });
+  const [openFontDropdown, setOpenFontDropdown] = useState<'heading' | 'body' | null>(null);
+
+  const FontSelector = ({ label, value, onSelect, type }: { label: string, value: string, onSelect: (val: string) => void, type: 'heading' | 'body' }) => {
+    const fonts = type === 'heading' ? ['Inter', 'Space Grotesk', 'JetBrains Mono', 'Outfit'] : ['Inter', 'Outfit', 'Roboto', 'Geist'];
+    const isOpen = openFontDropdown === type;
+
+    return (
+      <div className="space-y-2 relative">
+        <label className="text-[9px] font-mono text-zinc-500 uppercase">{label}</label>
+        <button 
+          onClick={() => setOpenFontDropdown(isOpen ? null : type)}
+          className={`w-full flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase transition-all ${isOpen ? 'border-zinc-600 ring-1 ring-zinc-600 ring-offset-2 ring-offset-black' : 'hover:border-zinc-700'}`}
+        >
+          <span className="text-white">{value}</span>
+          <ChevronRight size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-90' : ''}`} />
+        </button>
+        
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="absolute z-[100] top-[75px] left-0 right-0 bg-[#0A0A0A] border border-zinc-800 rounded-xl shadow-2xl overflow-hidden backdrop-blur-xl"
+            >
+              {fonts.map((font) => (
+                <button
+                  key={font}
+                  onClick={() => {
+                    onSelect(font);
+                    setOpenFontDropdown(null);
+                  }}
+                  className={`w-full flex items-center justify-between px-4 py-3 text-left hover:bg-zinc-900 transition-all group ${value === font ? 'bg-zinc-900/50' : ''}`}
+                >
+                  <span className={`text-xs font-mono uppercase ${value === font ? 'text-[#0074D9]' : 'text-zinc-500 group-hover:text-white'}`}>{font}</span>
+                  {value === font && <Check size={12} className="text-[#0074D9]" />}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
 
   useEffect(() => {
     if (!projectId) return;
@@ -210,42 +254,18 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
             {activeTab === 'typography' && (
               <div className="space-y-6">
                 <h3 className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest mb-4">Typography Engine</h3>
-                <div className="space-y-2">
-                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Heading Font</label>
-                  <div className="relative group">
-                    <select 
-                      value={design.typography.headingFont}
-                      onChange={(e) => updateTypo('headingFont', e.target.value)}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase appearance-none focus:border-zinc-600 transition-all cursor-pointer"
-                    >
-                      <option value="Inter">Inter (Default)</option>
-                      <option value="Space Grotesk">Space Grotesk</option>
-                      <option value="JetBrains Mono">JetBrains Mono</option>
-                      <option value="Outfit">Outfit</option>
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-600 group-hover:text-zinc-400">
-                      <ChevronRight size={14} className="rotate-90" />
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Body Font</label>
-                  <div className="relative group">
-                    <select 
-                      value={design.typography.bodyFont}
-                      onChange={(e) => updateTypo('bodyFont', e.target.value)}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase appearance-none focus:border-zinc-600 transition-all cursor-pointer"
-                    >
-                      <option value="Inter">Inter (Default)</option>
-                      <option value="Outfit">Outfit</option>
-                      <option value="Roboto">Roboto</option>
-                      <option value="Geist">Geist</option>
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-600 group-hover:text-zinc-400">
-                      <ChevronRight size={14} className="rotate-90" />
-                    </div>
-                  </div>
-                </div>
+                <FontSelector 
+                  label="Heading Font"
+                  value={design.typography.headingFont}
+                  onSelect={(val) => updateTypo('headingFont', val)}
+                  type="heading"
+                />
+                <FontSelector 
+                  label="Body Font"
+                  value={design.typography.bodyFont}
+                  onSelect={(val) => updateTypo('bodyFont', val)}
+                  type="body"
+                />
               </div>
             )}
 

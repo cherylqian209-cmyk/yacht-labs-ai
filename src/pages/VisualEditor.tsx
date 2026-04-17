@@ -28,7 +28,8 @@ import {
   Undo2,
   Redo2,
   Download,
-  Share2
+  Share2,
+  Activity
 } from 'lucide-react';
 import { 
   DndContext, 
@@ -67,7 +68,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 interface ComponentBlock {
   id: string;
-  type: 'hero' | 'features' | 'pricing' | 'stats' | 'content' | 'cta' | 'footer';
+  type: 'hero' | 'features' | 'pricing' | 'stats' | 'content' | 'cta' | 'footer' | 'image';
   content: any;
   styles?: string;
   className?: string;
@@ -82,10 +83,15 @@ const BLOCK_TEMPLATES: Record<string, any> = {
   features: {
     title: 'CORE MODULES',
     items: [
-      { title: 'Synthesis', desc: 'AI-driven rapid build generation.' },
-      { title: 'Architect', desc: 'Granular visual layout refinement.' },
-      { title: 'Ship', desc: 'Edge-optimized global deployment.' }
+      { id: 'item-1', title: 'Synthesis', desc: 'AI-driven rapid build generation.' },
+      { id: 'item-2', title: 'Architect', desc: 'Granular visual layout refinement.' },
+      { id: 'item-3', title: 'Ship', desc: 'Edge-optimized global deployment.' }
     ]
+  },
+  image: {
+    url: 'https://picsum.photos/seed/tech/1200/600',
+    caption: 'Experimental Interface v1.0',
+    style: 'rounded-2xl'
   },
   pricing: {
     title: 'ACCESS TIERS',
@@ -115,7 +121,6 @@ const parseFiles = (text: string) => {
       files[parts[i].trim()] = parts[i + 1]?.trim() || '';
     }
   } else {
-    // Check for markdown blocks if no custom [FILE:] markers
     const mdMatch = text.match(/```(?:html|css|javascript|js)?\n([\s\S]*?)```/gi);
     if (mdMatch) {
       files['index.html'] = mdMatch[0].replace(/```(?:html|css|javascript|js)?\n/i, '').replace(/```$/i, '');
@@ -138,30 +143,24 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
   const parser = new DOMParser();
   const doc = parser.parseFromString(cleaned, 'text/html');
   
-  // Extract global styles
   const styles = Array.from(doc.querySelectorAll('style')).map(s => s.innerHTML).join('\n');
-  
   const sections = doc.querySelectorAll('section, header, footer, div.section, div.container');
   
   if (sections.length > 0) {
     sections.forEach((section, idx) => {
       const id = `synthesized-${idx}-${Date.now()}`;
       const innerHtml = section.innerHTML.trim();
-      
       const h1 = section.querySelector('h1');
       const h2 = section.querySelector('h2');
-      
       const blockStyles = section.getAttribute('style') || '';
       const blockClass = section.className || '';
 
-      // For imported sections, we store the full innerHTML to keep it "intact"
-      // while still mapping to a recognizable type for the sidebar
       blocks.push({
         id,
         type: h1 ? 'hero' : (section.querySelectorAll('h3').length > 1 ? 'features' : 'content'),
         content: {
           title: h1?.innerText || h2?.innerText || 'Section Content',
-          html: innerHtml, // Store the full HTML to preserve structure and classes
+          html: innerHtml,
           subtitle: section.querySelector('p')?.innerText || '',
           buttonText: (section.querySelector('button, a.btn, a.button') as HTMLElement)?.innerText || ''
         },
@@ -170,7 +169,6 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
       });
     });
   } else {
-    // If no sections found, treat the whole body (or content) as one content block
     blocks.push({ 
       id: `monolith-${Date.now()}`, 
       type: 'content', 
@@ -181,8 +179,6 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
   return blocks.filter(b => b.content.title !== '' || b.type === 'content');
 };
 
-// --- Sortable Item Component ---
-
 const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { block: ComponentBlock, onEdit: (b: ComponentBlock) => void, onDelete: (id: string) => void, isSelected: boolean, designSystem: any }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 50 : 1, opacity: isDragging ? 0.5 : 1 };
@@ -190,13 +186,10 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
   const renderPreview = () => {
     const primaryColor = designSystem?.palette?.primary || '#0074D9';
     const headingFont = designSystem?.typography?.heading || 'Inter';
-
-    // Extract inline styles for React style prop
     const inlineStylesString = (block.styles || '').replace(/<style>[\s\S]*?<\/style>/gi, '').trim();
     const inlineStyles = inlineStylesString.split(';').reduce((acc: any, curr: string) => {
       const [key, val] = curr.split(':');
       if (key && val) {
-        // Simple kebap to camelCase
         const camelKey = key.trim().replace(/-([a-z])/g, (g) => g[1].toUpperCase());
         acc[camelKey] = val.trim();
       }
@@ -209,7 +202,6 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
     };
 
     const isImported = block.id.includes('synthesized') || block.id.startsWith('build-');
-
     const styleTags = block.styles?.match(/<style>[\s\S]*?<\/style>/gi) || [];
 
     switch (block.type) {
@@ -278,6 +270,20 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
             <div className={isImported ? "" : "prose prose-sm font-sans max-w-none prose-zinc"} dangerouslySetInnerHTML={{ __html: block.content.html }} />
           </div>
         );
+      case 'image':
+        return (
+          <div {...containerProps} className={block.className || "text-center"}>
+             <img 
+               src={block.content.url} 
+               alt={block.content.caption} 
+               className={`w-full h-auto ${block.content.style || 'rounded-xl'}`}
+               referrerPolicy="no-referrer"
+             />
+             {block.content.caption && (
+               <p className="mt-4 text-[10px] font-mono uppercase tracking-widest text-zinc-500">{block.content.caption}</p>
+             )}
+          </div>
+        );
        case 'cta':
         return (
           <div {...containerProps} className={block.className || "p-12 rounded-xl text-center"} style={{ ...inlineStyles, backgroundColor: inlineStyles.backgroundColor || primaryColor }}>
@@ -318,8 +324,6 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
   );
 };
 
-// --- Main Page Component ---
-
 export default function VisualEditor({ profile }: { profile: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
@@ -345,12 +349,9 @@ export default function VisualEditor({ profile }: { profile: any }) {
       if (snapshot.exists()) {
         const data = snapshot.data();
         setProject({ id: snapshot.id, ...data });
-        
-        // Load existing architect state if it exists and blocks are empty
         if (data.architectState?.blocks && blocks.length === 0) {
           setBlocks(data.architectState.blocks);
         }
-
         if (data.activeBuildId) {
            getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId)).then(docSnap => {
              if (docSnap.exists()) setActiveBuild({ id: docSnap.id, ...docSnap.data() });
@@ -426,8 +427,6 @@ export default function VisualEditor({ profile }: { profile: any }) {
       const ds = project?.designSystem;
       const primaryColor = ds?.palette?.primary || '#0074D9';
       const headingFont = ds?.typography?.heading || 'Inter';
-
-      // Collect all global styles attached to blocks
       const globalStyles = blocks
         .map(b => b.styles?.match(/<style>([\s\S]*?)<\/style>/gi)?.map(s => s.replace(/<\/?style>/g, '')).join('\n') || '')
         .filter(s => s !== '')
@@ -435,17 +434,13 @@ export default function VisualEditor({ profile }: { profile: any }) {
 
       const renderedBlocks = blocks.map(b => {
         const isImported = b.id.includes('synthesized') || b.id.startsWith('build-');
-        
-        // If it's imported and has raw HTML, prioritize that to keep it intact
         if (isImported && b.content.html) {
           const styleAttr = b.styles ? `style="${b.styles.replace(/<style>[\s\S]*?<\/style>/gi, '').trim()}"` : '';
           const classAttr = b.className ? `class="${b.className}"` : '';
           return `<section ${classAttr} ${styleAttr}>${b.content.html}</section>`;
         }
-
         const styleAttr = b.styles ? `style="${b.styles.replace(/<style>[\s\S]*?<\/style>/gi, '').trim()}"` : '';
         const classAttr = b.className ? `class="${b.className}"` : '';
-        
         switch (b.type) {
           case 'hero': 
             return `<section ${classAttr} ${styleAttr} style="${!b.styles ? 'background: #000; padding: 100px 20px; text-align: center;' : ''}">
@@ -470,28 +465,17 @@ export default function VisualEditor({ profile }: { profile: any }) {
               <h2 style="font-family: ${headingFont}; color: ${primaryColor};">${b.content.title}</h2>
               <div style="margin-top: 30px; line-height: 1.6;">${b.content.html}</div>
             </section>`;
+          case 'image':
+            return `<section ${classAttr} ${styleAttr} style="text-align: center; padding: 50px 0;">
+              <img src="${b.content.url}" alt="${b.content.caption}" style="max-width: 100%; height: auto; display: block; margin: 0 auto;" />
+              ${b.content.caption ? `<p style="margin-top: 20px; font-family: sans-serif; color: #666;">${b.content.caption}</p>` : ''}
+            </section>`;
           default: return '';
         }
       }).join('\n');
 
-      const fullHtml = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${project?.name}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { margin: 0; padding: 0; font-family: sans-serif; background: #000; color: #fff; }
-    * { box-sizing: border-box; }
-    ${globalStyles}
-  </style>
-</head>
-<body>
-  ${renderedBlocks}
-</body>
-</html>`;
-      const docRef = await addDoc(collection(db, 'deployments'), {
+      const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${project?.name}</title><script src="https://cdn.tailwindcss.com"></script><style>body { margin: 0; padding: 0; font-family: sans-serif; background: #000; color: #fff; } * { box-sizing: border-box; } ${globalStyles}</style></head><body>${renderedBlocks}</body></html>`;
+      await addDoc(collection(db, 'deployments'), {
         projectId,
         ownerId: auth.currentUser?.uid,
         title: `${project.name} - Release`,
@@ -510,7 +494,6 @@ export default function VisualEditor({ profile }: { profile: any }) {
 
   return (
     <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-[#0074D9] selection:text-white">
-      {/* Sidebar - Lab Controls */}
       <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col shrink-0">
         <div className="p-8 border-b border-zinc-900 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -523,56 +506,28 @@ export default function VisualEditor({ profile }: { profile: any }) {
             </div>
           </div>
         </div>
-
         <div className="p-4 flex gap-2">
-          <button 
-            onClick={() => setActiveTab('blocks')}
-            className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'blocks' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
-          >
-            Modules
-          </button>
-          <button 
-            onClick={() => setActiveTab('settings')}
-            className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'settings' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
-          >
-            Project
-          </button>
+          <button onClick={() => setActiveTab('blocks')} className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'blocks' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}>Modules</button>
+          <button onClick={() => setActiveTab('settings')} className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'settings' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}>Project</button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-6 no-scrollbar custom-scroll">
+        <div className="flex-1 overflow-y-auto p-6 custom-scroll">
           {activeTab === 'blocks' ? (
             <div className="space-y-8">
-               <div className="space-y-4">
-                <button 
-                  onClick={importActiveBuild}
-                  className="w-full flex items-center justify-between p-4 bg-[#001F3F]/20 border border-[#0074D9]/30 rounded-xl hover:bg-[#001F3F]/40 transition-all group"
-                >
+               <button onClick={importActiveBuild} className="w-full flex items-center justify-between p-4 bg-[#001F3F]/20 border border-[#0074D9]/30 rounded-xl hover:bg-[#001F3F]/40 transition-all group">
                   <div className="flex items-center gap-3">
                     <Zap size={14} className="text-[#0074D9]" fill="currentColor" />
-                    <div className="text-left">
-                      <p className="text-[10px] font-mono uppercase text-white font-bold">Import Synthesis</p>
-                      <p className="text-[8px] font-mono text-zinc-500 uppercase">Primary Build Deconstruction</p>
-                    </div>
+                    <div className="text-left"><p className="text-[10px] font-mono uppercase text-white font-bold">Import Synthesis</p><p className="text-[8px] font-mono text-zinc-500 uppercase">Primary Build Deconstruction</p></div>
                   </div>
                   <ChevronRight size={14} className="text-zinc-700 group-hover:text-[#0074D9]" />
                 </button>
-              </div>
-
               <div className="space-y-3">
                 <h3 className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-4 px-2">Core Blocks</h3>
                 {Object.keys(BLOCK_TEMPLATES).map((type) => (
-                  <button 
-                    key={type}
-                    onClick={() => addBlock(type)}
-                    className="w-full flex items-center gap-4 p-4 bg-zinc-900/50 border border-zinc-900 rounded-xl hover:bg-zinc-900 hover:border-zinc-800 transition-all group"
-                  >
+                  <button key={type} onClick={() => addBlock(type)} className="w-full flex items-center gap-4 p-4 bg-zinc-900/50 border border-zinc-900 rounded-xl hover:bg-zinc-900 hover:border-zinc-800 transition-all group">
                     <div className="w-10 h-10 rounded-lg bg-zinc-950 border border-zinc-900 flex items-center justify-center text-zinc-500 group-hover:text-white transition-colors">
-                      {type === 'hero' ? <Layout size={18} /> : type === 'features' ? <Layers size={18} /> : type === 'content' ? <Type size={18} /> : <Box size={18} />}
+                      {type === 'hero' ? <Layout size={18} /> : type === 'features' ? <Layers size={18} /> : type === 'content' ? <Type size={18} /> : type === 'image' ? <ImageIcon size={18} /> : <Box size={18} />}
                     </div>
-                    <div className="text-left">
-                      <p className="text-[10px] font-mono uppercase text-[#888888] group-hover:text-white transition-colors">{type}</p>
-                      <p className="text-[9px] font-mono text-zinc-600 uppercase">Modular Unit</p>
-                    </div>
+                    <div className="text-left"><p className="text-[10px] font-mono uppercase text-[#888888] group-hover:text-white transition-colors">{type}</p><p className="text-[9px] font-mono text-zinc-600 uppercase">Modular Unit</p></div>
                   </button>
                 ))}
               </div>
@@ -582,105 +537,45 @@ export default function VisualEditor({ profile }: { profile: any }) {
               <div className="p-6 bg-zinc-900/50 border border-zinc-900 rounded-2xl">
                 <h4 className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9] mb-4">Design System</h4>
                 <div className="space-y-4">
-                   <div className="flex items-center justify-between">
-                     <span className="text-xs text-zinc-400 font-mono uppercase">Primary</span>
-                     <div className="w-6 h-6 rounded-full border border-zinc-800" style={{ backgroundColor: project?.designSystem?.palette?.primary || '#0074D9' }} />
-                   </div>
-                   <div className="flex items-center justify-between">
-                     <span className="text-xs text-zinc-400 font-mono uppercase">Typeface</span>
-                     <span className="text-[10px] text-white font-mono">{project?.designSystem?.typography?.heading || 'Inter'}</span>
-                   </div>
+                   <div className="flex items-center justify-between"><span className="text-xs text-zinc-400 font-mono uppercase">Primary</span><div className="w-6 h-6 rounded-full border border-zinc-800" style={{ backgroundColor: project?.designSystem?.palette?.primary || '#0074D9' }} /></div>
+                   <div className="flex items-center justify-between"><span className="text-xs text-zinc-400 font-mono uppercase">Typeface</span><span className="text-[10px] text-white font-mono">{project?.designSystem?.typography?.heading || 'Inter'}</span></div>
                 </div>
               </div>
             </div>
           )}
         </div>
-
         <div className="p-6 border-t border-zinc-900 bg-zinc-950/50 flex flex-col gap-3">
-          <button 
-            onClick={handleSave}
-            disabled={isSaving}
-            className="w-full h-12 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white hover:border-zinc-700 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-          >
-            {isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}
-            Sync State
-          </button>
-          <button 
-            onClick={handlePublish}
-            disabled={isPublishing}
-            className="w-full h-12 bg-[#0074D9] rounded-lg text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-white hover:bg-[#0074D9]/80 shadow-[0_0_20px_rgba(0,116,217,0.3)] flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-          >
-            Deploy Matrix
-          </button>
+          <button onClick={handleSave} disabled={isSaving} className="w-full h-12 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white hover:border-zinc-700 flex items-center justify-center gap-2 transition-all disabled:opacity-50">{isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}Sync State</button>
+          <button onClick={handlePublish} disabled={isPublishing} className="w-full h-12 bg-[#0074D9] rounded-lg text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-white hover:bg-[#0074D9]/80 shadow-[0_0_20px_rgba(0,116,217,0.3)] flex items-center justify-center gap-2 transition-all disabled:opacity-50">Deploy Matrix</button>
         </div>
       </aside>
 
-      {/* Workspace */}
       <main className="flex-1 flex flex-col min-w-0 bg-black">
         <header className="h-16 border-b border-zinc-900 px-8 flex items-center justify-between bg-zinc-950/50 backdrop-blur-xl">
           <div className="flex items-center gap-6">
             <div className="flex items-center bg-zinc-900 rounded-lg p-1 border border-zinc-800">
-              <button 
-                onClick={() => setViewDevice('desktop')}
-                className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
-              >
-                <Monitor size={16} />
-              </button>
-              <button 
-                onClick={() => setViewDevice('tablet')}
-                className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
-              >
-                <Tablet size={16} />
-              </button>
-              <button 
-                onClick={() => setViewDevice('mobile')}
-                className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
-              >
-                <Smartphone size={16} />
-              </button>
+              <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={16} /></button>
+              <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={16} /></button>
+              <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={16} /></button>
             </div>
             <div className="h-6 w-px bg-zinc-900" />
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Selected Frame:</span>
-              <span className="text-[10px] font-mono text-white uppercase tracking-widest">{viewDevice}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-             <div className="hidden md:flex items-center h-8 bg-zinc-900/50 border border-zinc-900 rounded-full px-4 overflow-hidden">
-                <Search size={12} className="text-zinc-600 mr-2" />
-                <input type="text" placeholder="QUERY DOM..." className="bg-transparent border-none text-[8px] font-mono uppercase tracking-[3px] text-zinc-500 focus:outline-none w-32" />
-             </div>
+            <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Selected Frame:</span><span className="text-[10px] font-mono text-white uppercase tracking-widest">{viewDevice}</span></div>
           </div>
         </header>
 
-        {/* Canvas Area */}
-        <div className="grow overflow-y-auto p-12 no-scrollbar bg-grid-pattern flex justify-center" onClick={() => setSelectedBlock(null)}>
-          <div className={`transition-all duration-300 ${
-            viewDevice === 'desktop' ? 'w-full max-w-5xl' : 
-            viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'
-          }`}>
+        <div className="grow overflow-y-auto p-12 custom-scroll bg-grid-pattern flex justify-center" onClick={() => setSelectedBlock(null)}>
+          <div className={`transition-all duration-300 ${viewDevice === 'desktop' ? 'w-full max-w-5xl' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'}`}>
             <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={blocks} strategy={verticalListSortingStrategy}>
                 <div className="min-h-[800px]">
                   {blocks.map((block) => (
-                    <SortableBlock 
-                      key={block.id} 
-                      block={block} 
-                      onEdit={setSelectedBlock} 
-                      onDelete={deleteBlock}
-                      isSelected={selectedBlock?.id === block.id}
-                      designSystem={project?.designSystem}
-                    />
+                    <SortableBlock key={block.id} block={block} onEdit={setSelectedBlock} onDelete={deleteBlock} isSelected={selectedBlock?.id === block.id} designSystem={project?.designSystem} />
                   ))}
-                  
                   {blocks.length === 0 && (
                     <div className="h-96 border-4 border-dashed border-zinc-900 rounded-[32px] flex flex-col items-center justify-center p-12 text-center group hover:border-[#0074D9]/30 transition-all">
-                      <div className="w-16 h-16 bg-zinc-900/50 rounded-2xl flex items-center justify-center text-zinc-700 mb-6 group-hover:text-[#0074D9] transition-colors">
-                        <Plus size={32} />
-                      </div>
-                      <h3 className="text-xl font-mono uppercase tracking-tighter text-zinc-500 mb-4 tracking-[0.2em]">Canvas Void</h3>
-                      <p className="text-xs text-zinc-600 max-w-xs font-sans italic">Drop components from the sidebar to begin synthesizing your visual field.</p>
+                      <div className="w-16 h-16 bg-zinc-900/50 rounded-2xl flex items-center justify-center text-zinc-700 mb-6 group-hover:text-[#0074D9] transition-colors"><Plus size={32} /></div>
+                      <h3 className="text-xl font-mono uppercase tracking-[0.2em] text-zinc-500 mb-4">Canvas Void</h3>
+                      <p className="text-xs text-zinc-600 max-w-xs italic">Drop components from the sidebar to begin synthesizing your visual field.</p>
                     </div>
                   )}
                 </div>
@@ -690,126 +585,80 @@ export default function VisualEditor({ profile }: { profile: any }) {
         </div>
       </main>
 
-      {/* --- Properties Inspector: Right Drawer --- */}
       <AnimatePresence>
         {selectedBlock && (
-          <motion.aside 
-            initial={{ x: 320 }}
-            animate={{ x: 0 }}
-            exit={{ x: 320 }}
-            className="w-80 border-l border-zinc-900 bg-zinc-950 flex flex-col shrink-0 z-50 shadow-2xl"
-          >
+          <motion.aside initial={{ x: 320 }} animate={{ x: 0 }} exit={{ x: 320 }} className="w-80 border-l border-zinc-900 bg-zinc-950 flex flex-col shrink-0 z-50 shadow-2xl">
             <div className="p-8 border-b border-zinc-900 flex items-center justify-between bg-zinc-950/80 backdrop-blur-md">
-              <div className="flex items-center gap-3">
-                <Settings2 size={16} className="text-[#0074D9]" />
-                <h2 className="text-xs font-mono uppercase tracking-[0.2em] text-white">Properties</h2>
-              </div>
-              <button onClick={() => setSelectedBlock(null)} className="p-2 hover:bg-zinc-900 rounded-lg text-zinc-500 hover:text-white transition-all">
-                <Plus className="rotate-45" size={20} />
-              </button>
+              <div className="flex items-center gap-3"><Settings2 size={16} className="text-[#0074D9]" /><h2 className="text-xs font-mono uppercase tracking-[0.2em] text-white">Properties</h2></div>
+              <button onClick={() => setSelectedBlock(null)} className="p-2 hover:bg-zinc-900 rounded-lg text-zinc-500 hover:text-white transition-all"><Plus className="rotate-45" size={20} /></button>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-8 no-scrollbar custom-scroll">
+            <div className="flex-1 overflow-y-auto p-8 custom-scroll">
                 <div className="space-y-6">
                   {(selectedBlock.id.startsWith('build-') || selectedBlock.id.includes('synthesized')) && (
                     <div className="p-4 bg-[#001F3F]/20 border border-[#0074D9]/30 rounded-xl mb-4">
-                      <div className="flex items-center gap-2 text-[#0074D9] mb-1">
-                        <Zap size={10} fill="currentColor" />
-                        <span className="text-[8px] font-mono uppercase tracking-widest font-bold">Modular Intelligence</span>
-                      </div>
-                      <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">
-                        This component was deconstructed from your Synthesis build. You can now edit its properties granularly.
-                      </p>
+                      <div className="flex items-center gap-2 text-[#0074D9] mb-1"><Zap size={10} fill="currentColor" /><span className="text-[8px] font-mono uppercase tracking-widest font-bold">Modular Intelligence</span></div>
+                      <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Deconstructed component from Synthesis build. Properties editable granularly.</p>
                     </div>
                   )}
-
-                  <div className="space-y-6">
-                    {Object.keys(selectedBlock.content).map(key => {
-                      if (key === 'items' || key === 'plans') return null;
-                      const value = selectedBlock.content[key];
-                      const isMultiLine = key === 'html' || key === 'subtitle' || (typeof value === 'string' && value.length > 50);
-
-                      return (
-                        <div key={key} className="space-y-2">
-                          <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-[0.2em] block">{key}</label>
-                          {isMultiLine ? (
-                            <textarea
-                              value={value}
-                              onChange={(e) => updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [key]: e.target.value })}
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-300 font-mono focus:outline-none focus:border-[#0074D9] transition-all min-h-[120px]"
-                            />
-                          ) : (
-                            <input
-                              type="text"
-                              value={value}
-                              onChange={(e) => updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [key]: e.target.value })}
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 focus:outline-none focus:border-[#0074D9] transition-all"
-                            />
-                          )}
+                  {selectedBlock.type === 'image' && (
+                    <div className="space-y-4 pt-4 border-t border-zinc-900">
+                      <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest block">Upload Image</label>
+                      <div className="relative h-24 border-2 border-dashed border-zinc-800 rounded-xl flex flex-col items-center justify-center hover:border-[#0074D9]/50 transition-all cursor-pointer group">
+                        <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (event) => updateBlockContent(selectedBlock.id, { ...selectedBlock.content, url: event.target?.result });
+                            reader.readAsDataURL(file);
+                          }
+                        }} />
+                        <Plus size={20} className="text-zinc-700 group-hover:text-[#0074D9]" /><span className="text-[8px] font-mono text-zinc-700 uppercase mt-2">Local Sync</span>
+                      </div>
+                    </div>
+                  )}
+                  {Object.keys(selectedBlock.content).map(key => {
+                    if (key === 'items' || key === 'plans') return null;
+                    const value = selectedBlock.content[key];
+                    const isMultiLine = key === 'html' || key === 'subtitle' || (typeof value === 'string' && value.length > 50);
+                    return (
+                      <div key={key} className="space-y-2">
+                        <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-[0.2em] block">{key}</label>
+                        {isMultiLine ? (
+                          <textarea value={value} onChange={(e) => updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [key]: e.target.value })} className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-300 font-mono focus:outline-none focus:border-[#0074D9] transition-all min-h-[120px]" />
+                        ) : (
+                          <input type="text" value={value} onChange={(e) => updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [key]: e.target.value })} className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 focus:outline-none focus:border-[#0074D9] transition-all" />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {(selectedBlock.content.items || selectedBlock.content.plans)?.map((it: any, itIdx: number) => {
+                    const arrayKey = selectedBlock.content.items ? 'items' : 'plans';
+                    return (
+                      <div key={itIdx} className="p-4 bg-zinc-900/30 border border-zinc-800 rounded-xl space-y-4">
+                        <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-2">
+                          <span className="text-[9px] font-mono text-zinc-700 uppercase tracking-[0.2em]">{arrayKey.slice(0, -1)} #{itIdx + 1}</span>
+                          <div className="flex items-center gap-2">
+                            <button onClick={(e) => { e.stopPropagation(); if (itIdx === 0) return; const nextArr = [...selectedBlock.content[arrayKey]]; [nextArr[itIdx - 1], nextArr[itIdx]] = [nextArr[itIdx], nextArr[itIdx - 1]]; updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr }); }} className="text-zinc-700 hover:text-white transition-colors"><ChevronRight size={12} className="-rotate-90" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); if (itIdx === selectedBlock.content[arrayKey].length - 1) return; const nextArr = [...selectedBlock.content[arrayKey]]; [nextArr[itIdx + 1], nextArr[itIdx]] = [nextArr[itIdx], nextArr[itIdx + 1]]; updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr }); }} className="text-zinc-700 hover:text-white transition-colors"><ChevronRight size={12} className="rotate-90" /></button>
+                            <button onClick={() => { const nextArr = [...selectedBlock.content[arrayKey]]; nextArr.splice(itIdx, 1); updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr }); }} className="text-zinc-700 hover:text-red-500 transition-colors"><Trash2 size={12} /></button>
+                          </div>
                         </div>
-                      );
-                    })}
-
-                    {/* Array fields like Features or Pricing */}
-                    {(selectedBlock.content.items || selectedBlock.content.plans)?.map((it: any, itIdx: number) => {
-                       const arrayKey = selectedBlock.content.items ? 'items' : 'plans';
-                       return (
-                         <div key={itIdx} className="p-4 bg-zinc-900/30 border border-zinc-800 rounded-xl space-y-4">
-                           <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-2">
-                             <span className="text-[9px] font-mono text-zinc-700 uppercase tracking-[0.2em]">{arrayKey.slice(0, -1)} #{itIdx + 1}</span>
-                             <button 
-                               onClick={() => {
-                                 const nextArr = [...selectedBlock.content[arrayKey]];
-                                 nextArr.splice(itIdx, 1);
-                                 updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr });
-                               }}
-                               className="text-zinc-700 hover:text-red-500 transition-colors"
-                             >
-                               <Trash2 size={12} />
-                             </button>
-                           </div>
-                           {Object.keys(it).map(subKey => (
-                             <div key={subKey} className="space-y-1">
-                               <label className="text-[8px] font-mono text-zinc-600 uppercase tracking-widest block">{subKey}</label>
-                               <input 
-                                 type="text"
-                                 value={it[subKey]}
-                                 onChange={(e) => {
-                                   const nextArr = [...selectedBlock.content[arrayKey]];
-                                   nextArr[itIdx] = { ...it, [subKey]: e.target.value };
-                                   updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr });
-                                 }}
-                                 className="w-full bg-zinc-950 border border-zinc-900 rounded-lg p-2 text-xs text-zinc-300 focus:outline-none focus:border-[#0074D9]"
-                               />
-                             </div>
-                           ))}
-                         </div>
-                       );
-                    })}
-                    
-                    {(selectedBlock.type === 'features' || selectedBlock.type === 'pricing') && (
-                      <button 
-                        onClick={() => {
-                          const arrayKey = selectedBlock.type === 'features' ? 'items' : 'plans';
-                          const template = selectedBlock.type === 'features' ? { title: 'New Feature', desc: 'Description' } : { name: 'Tier', price: '$0', desc: 'Detail' };
-                          updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: [...(selectedBlock.content[arrayKey] || []), template] });
-                        }}
-                        className="w-full py-4 border border-dashed border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-600 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all flex items-center justify-center gap-2"
-                      >
-                        <Plus size={12} /> Add Component Entry
-                      </button>
-                    )}
-                  </div>
+                        {Object.keys(it).map(subKey => (
+                          <div key={subKey} className="space-y-1">
+                            <label className="text-[8px] font-mono text-zinc-600 uppercase block">{subKey}</label>
+                            <input type="text" value={it[subKey]} onChange={(e) => { const nextArr = [...selectedBlock.content[arrayKey]]; nextArr[itIdx] = { ...it, [subKey]: e.target.value }; updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: nextArr }); }} className="w-full bg-zinc-950 border border-zinc-900 rounded-lg p-2 text-xs text-zinc-300 focus:outline-none focus:border-[#0074D9]" />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                  {(selectedBlock.type === 'features' || selectedBlock.type === 'pricing') && (
+                    <button onClick={() => { const arrayKey = selectedBlock.type === 'features' ? 'items' : 'plans'; const template = selectedBlock.type === 'features' ? { title: 'New Feature', desc: 'Description' } : { name: 'Tier', price: '$0', desc: 'Detail' }; updateBlockContent(selectedBlock.id, { ...selectedBlock.content, [arrayKey]: [...(selectedBlock.content[arrayKey] || []), template] }); }} className="w-full py-4 border border-dashed border-zinc-800 rounded-xl text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-600 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all flex items-center justify-center gap-2"><Plus size={12} /> Add Entry</button>
+                  )}
                 </div>
             </div>
-
             <div className="p-8 border-t border-zinc-900 bg-zinc-950/80">
-              <button 
-                onClick={() => setSelectedBlock(null)}
-                className="w-full py-4 bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-xl font-mono uppercase text-[10px] tracking-[3px] hover:border-[#0074D9]/50 hover:bg-[#001F3F]/20 transition-all group"
-              >
-                Sync Component
-              </button>
+              <button onClick={() => setSelectedBlock(null)} className="w-full py-4 bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-xl font-mono uppercase text-[10px] tracking-[3px] hover:border-[#0074D9] transition-all">Sync Component</button>
             </div>
           </motion.aside>
         )}
