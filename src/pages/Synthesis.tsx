@@ -474,10 +474,20 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           }
         });
         handleSelectKey();
+      } else if (error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED') || error.message?.includes('Quota exceeded')) {
+        console.error('Generation failed (429):', error);
+        toast.error("API Limit Reached", {
+          description: "The AI labs are currently at peak capacity. Please wait a moment or upgrade to a Pro key for dedicated synthesis bandwidth.",
+          id: toastId,
+          action: {
+            label: "Upgrade",
+            onClick: handleUpgrade
+          }
+        });
       } else {
         console.error('Generation failed:', error);
         toast.error("Synthesis Failed", {
-          description: error.message || "An unexpected error occurred. Please try again.",
+          description: error.message?.startsWith('{') ? "The build engine encountered a capacity error. Please try again in 60 seconds." : (error.message || "An unexpected error occurred."),
           id: toastId
         });
       }
