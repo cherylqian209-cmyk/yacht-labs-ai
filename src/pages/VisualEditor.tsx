@@ -397,6 +397,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
       const fullHtml = `<!DOCTYPE html><html><head><title>${project?.name}</title></head><body>${renderedBlocks}</body></html>`;
       const docRef = await addDoc(collection(db, 'deployments'), {
         projectId,
+        ownerId: auth.currentUser?.uid,
         title: `${project.name} - Release`,
         content: fullHtml,
         status: 'Live',

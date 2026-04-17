@@ -158,6 +158,7 @@ export default function App() {
       try {
         const q = query(
           collection(db, 'deployments'),
+          where('ownerId', '==', user.uid),
           where('surveyCompleted', '!=', true)
         );
         
