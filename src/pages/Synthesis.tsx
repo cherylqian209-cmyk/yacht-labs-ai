@@ -224,30 +224,23 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
   const cleanContent = (text: string) => {
     let cleaned = text;
-    // Remove <thought>...</thought>
-    cleaned = cleaned.replace(/<thought>[\s\S]*?<\/thought>/g, '');
-    // Remove [Project Architecture Initialized] (case-insensitive)
-    cleaned = cleaned.replace(/\[Project Architecture Initialized\]/gi, '');
+    // Remove <thought>...</thought> (non-greedy)
+    cleaned = cleaned.replace(/<thought>[\s\S]*?<\/thought>/gi, '');
     
-    // Remove specific preamble markers
-    cleaned = cleaned.replace(/Yacht Labs Synthesis Engine:?/gi, '');
-    cleaned = cleaned.replace(/Synthesizing architecture.../gi, '');
+    // Remove various preamble/marker variants
+    const markers = [
+      /\[Project Architecture Initialized\]/gi,
+      /Yacht Labs Synthesis Engine:?/gi,
+      /Synthesizing architecture.../gi,
+      /\[PROJECT ARCHITECTURE INITIALIZED\]/gi,
+      /Micro-app synthesis initialized/gi
+    ];
+    
+    markers.forEach(regex => {
+      cleaned = cleaned.replace(regex, '');
+    });
 
-    // Remove markdown code blocks if they wrap the entire content
     cleaned = cleaned.trim();
-    
-    // Handle cases where the entire output is wrapped in a markdown code block
-    if (cleaned.startsWith('```')) {
-      const lines = cleaned.split('\n');
-      if (lines[0].startsWith('```')) {
-        lines.shift();
-      }
-      if (lines[lines.length - 1].startsWith('```')) {
-        lines.pop();
-      }
-      cleaned = lines.join('\n').trim();
-    }
-    
     return cleaned;
   };
 
@@ -255,54 +248,64 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     const cleaned = cleanContent(text);
     const files: { name: string, content: string }[] = [];
     
-    // More robust regex to handle variations in [FILE: ...] tags
-    const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
+    // Split by the [FILE: filename] marker
+    const fileSegments = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
     
-    if (parts.length === 1) {
-      // No delimiters found, try to find a single markdown code block
+    if (fileSegments.length <= 1) {
+      // No delimiters found, treat the whole (cleaned) thing as one file
       const codeBlockMatch = cleaned.match(/```(?:html|css|javascript|js|typescript|ts|md)?\s*([\s\S]*?)```/i);
       let content = codeBlockMatch ? codeBlockMatch[1].trim() : cleaned;
       
-      // Determine filename
       const guessName = isHtml('index.html', content) ? 'index.html' : 'README.md';
       files.push({ name: guessName, content });
     } else {
-      // The first part is usually the preamble/file tree - discard if it doesn't match a file tag
-      for (let i = 1; i < parts.length; i += 2) {
-        const name = parts[i].trim();
-        let content = parts[i + 1]?.trim() || '';
+      // The first segment (index 0) is preamble/noise before the first [FILE:] occurs
+      for (let i = 1; i < fileSegments.length; i += 2) {
+        const name = (fileSegments[i] || '').trim().replace(/^[:\s]+|[:\s]+$/g, '');
+        let content = fileSegments[i + 1] || '';
         
-        // Strip markdown code blocks from individual file content if present
-        if (content.startsWith('```')) {
-          const lines = content.split('\n');
-          if (lines[0].startsWith('```')) lines.shift();
-          if (lines[lines.length - 1].startsWith('```')) lines.pop();
-          content = lines.join('\n').trim();
-        }
-
-        // Second pass: if there was text after the code block, it might still have closing ticks
-        if (content.endsWith('```')) {
-          content = content.slice(0, -3).trim();
+        // Strip markdown code blocks from the content segment
+        if (content.includes('```')) {
+          const firstTick = content.indexOf('```');
+          const lastTick = content.lastIndexOf('```');
+          
+          if (firstTick !== -1 && lastTick !== -1 && firstTick !== lastTick) {
+            const blockContent = content.slice(firstTick, lastTick + 3);
+            const lines = blockContent.split('\n');
+            if (lines[0].startsWith('```')) lines.shift();
+            if (lines[lines.length - 1].startsWith('```')) lines.pop();
+            content = lines.join('\n').trim();
+          } else if (firstTick !== -1) {
+            content = content.split('\n').filter(line => !line.trim().startsWith('```')).join('\n').trim();
+          }
         }
         
-        files.push({ name, content });
+        // Final sanity check: if the content still looks like it has a FILE tag, we might have nested or improper split
+        content = content.replace(/\[\/?PROJECT ARCHITECTURE INITIALIZED\]/gi, '').trim();
+        
+        if (name && content) {
+          files.push({ name, content });
+        }
       }
     }
     
-    // Fallback: If no files were parsed, treat as index.html
-    if (files.length === 0 && cleaned.length > 0) {
-      const guessName = isHtml('index.html', cleaned) ? 'index.html' : 'README.md';
-      files.push({ name: guessName, content: cleaned });
+    // If we have no files, use a safest fallback
+    if (files.length === 0 && cleaned.trim().length > 0) {
+      const content = cleaned.trim();
+      const guessName = isHtml('index.html', content) ? 'index.html' : 'README.md';
+      files.push({ name: guessName, content });
     }
 
-    // Sort index.html to the top
-    return files.sort((a, b) => {
-      const aName = a.name.toLowerCase();
-      const bName = b.name.toLowerCase();
-      if (aName === 'index.html') return -1;
-      if (bName === 'index.html') return 1;
-      return aName.localeCompare(bName);
-    });
+    // Sort index.html to the top and filter out non-essential documentation/briefs
+    return files
+      .filter(f => !['README.md', 'BRIEF.md', 'ARCHITECTURE.md', 'NOTES.md'].includes(f.name.toUpperCase()))
+      .sort((a, b) => {
+        const aName = a.name.toLowerCase();
+        const bName = b.name.toLowerCase();
+        if (aName === 'index.html') return -1;
+        if (bName === 'index.html') return 1;
+        return aName.localeCompare(bName);
+      });
   };
 
   const isHtml = (filename: string, content: string = '') => {
@@ -397,12 +400,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
           try {
             const titleResponseText = await chatWithGemini([
-              { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do not include quotes or special characters. Prompt: ${prompt.slice(0, 500)}` }
-            ]);
+              { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do NOT include quotes, special characters, markdown markers, or preamble. Return ONLY the title text. Prompt: ${prompt.slice(0, 500)}` }
+            ], "You are a naming assistant. Return only a concise, professional title for the given project context.");
             if (titleResponseText) {
               generatedTitle = titleResponseText.trim()
                 .replace(/^["']|["']$/g, '') // Remove quotes
-                .replace(/\[PROJECT ARCHITECTURE INITIALIZED\]/gi, '')
+                .replace(/\[.*?\]/g, '') // Remove [FILE: ...] or [PROJECT ...]
+                .replace(/```.*?```/gs, '') // Remove code blocks if AI added them
                 .trim();
               
               if (!generatedTitle) {
