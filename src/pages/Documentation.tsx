@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Terminal, Zap, Layers, Rocket, Palette, Brush, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { YachtLogo } from '../components/YachtLogo';
 
 export const Documentation: React.FC = () => {
   return (
@@ -10,9 +11,7 @@ export const Documentation: React.FC = () => {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-black/50 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Terminal className="text-black w-5 h-5" />
-            </div>
+            <YachtLogo className="w-8 h-8 group-hover:scale-105 transition-transform" />
             <span className="font-mono font-bold tracking-widest uppercase text-sm">Yacht Labs</span>
           </Link>
           <div className="flex items-center gap-6">

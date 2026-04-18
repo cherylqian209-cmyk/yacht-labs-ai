@@ -8,6 +8,7 @@ import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction, subscribeToUserEvents, UserEvent } from '../lib/events';
+import { YachtLogo } from '../components/YachtLogo';
 
 enum OperationType {
   CREATE = 'create',
@@ -277,10 +278,14 @@ export default function Studio({ profile }: { profile: any }) {
     return (
       <div className="h-full flex items-center justify-center bg-[#050505]">
         <motion.div 
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-          className="w-8 h-8 border-2 border-[#333333] border-t-[#0074D9] rounded-full"
-        />
+          animate={{ 
+            scale: [1, 1.1, 1],
+            opacity: [0.5, 1, 0.5]
+          }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <YachtLogo className="w-12 h-12" />
+        </motion.div>
       </div>
     );
   }

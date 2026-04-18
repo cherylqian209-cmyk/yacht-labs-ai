@@ -212,17 +212,24 @@ export const generateDesignPrompt = async (
 2. STRUCTURE: ONLY output the essential functional files (HTML, CSS, and JS). Do NOT generate a File Tree, architecture notes, project brief, or any other documentation files. Every file must be functional and ready for deployment.
 3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
 4. DESIGN AESTHETIC: Yacht Labs demands a premium, world-class aesthetic. Use "Inter" (sans-serif) as the primary font. Default to a refined, high-density "SaaS Modern" or "Digital Product Studio" look. Use Tailwind CSS via CDN in index.html for rapid, high-quality styling. 
-5. CONTENT MANDATE: EVERY app must have a RICH, FULL-BODIED layout. No blank screens. You MUST include at least 5 distinct sections:
+5. BRAND IDENTITY: 
+   - FAVICON: You MUST include this favicon in the <head> of index.html: <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'%3E%3Crect width='1' height='1' fill='white'/%3E%3Crect x='2' width='1' height='1' fill='white'/%3E%3Crect x='1' y='1' width='1' height='1' fill='white'/%3E%3Crect y='2' width='1' height='1' fill='white'/%3E%3Crect x='2' y='2' width='1' height='1' fill='white'/%3E%3C/svg%3E" />
+   - LOGO: The "Yacht Labs" logo must be consistent. Use a 3x3 grid with GAP-0. The white squares must touch at the corners. Implementation: <div class="grid grid-cols-3 gap-0 w-6 h-6"><div class="bg-white"></div><div></div><div class="bg-white"></div><div></div><div class="bg-white"></div><div></div><div class="bg-white"></div><div></div><div class="bg-white"></div></div>
+6. LINK INTEGRITY: Every link in the header/footer MUST resolve. 
+   - Do NOT point to /marketplace, /terms, /privacy, or /security as these will 404 in the preview. 
+   - Instead, use anchor links (e.g., #features, #pricing, #privacy) and ensure those sections exist in the landing page, or use a simple "javascript:void(0)" or "#" with a "Coming Soon" toast if clicked. 
+   - IDEALLY, generate small sections for Terms and Privacy at the bottom of the page that can be scrolled to.
+7. CONTENT MANDATE: EVERY app must have a RICH, FULL-BODIED layout. No blank screens. You MUST include at least 5 distinct sections:
    - A bold Hero section with headline and primary CTA.
    - A "Bento Grid" feature section or complex data visualization.
    - A deep content section (e.g., interactive dashboard elements, product feeds, or detailed solution breakdown).
    - Social proof / Testimonials or Partner logos.
    - A comprehensive Footer.
    - ENSURE all sections are populated with realistic, compelling copy and UI elements.
-6. INTERACTIVE PROTOTYPES: You MUST include a standalone "index.html" file that contains all necessary CSS (via Tailwind CDN) and JS (vanilla or simple script) to create a fully functional, interactive prototype.
-7. NO ARTIFACTS / NO TRUNCATION: Do NOT use horizontal rules (---) or any markdown-style separators inside code files. Do NOT use placeholder comments like "// content goes here". You MUST write the complete, continuous source code for every file.
-8. FORMATTING: Output strictly in Markdown. Each file's content MUST be wrapped in exactly ONE set of triple backticks after its [FILE: ...] header.
-9. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`,
+8. INTERACTIVE PROTOTYPES: You MUST include a standalone "index.html" file that contains all necessary CSS (via Tailwind CDN) and JS (vanilla or simple script) to create a fully functional, interactive prototype.
+9. NO ARTIFACTS / NO TRUNCATION: Do NOT use horizontal rules (---) or any markdown-style separators inside code files. Do NOT use placeholder comments like "// content goes here". You MUST write the complete, continuous source code for every file.
+10. FORMATTING: Output strictly in Markdown. Each file's content MUST be wrapped in exactly ONE set of triple backticks after its [FILE: ...] header.
+11. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`,
         temperature: 0.8,
         topP: 0.95,
         topK: 64,
@@ -252,7 +259,8 @@ export const editSynthesis = async (
 3. REASONING: Include a "reasoning" array of strings in your JSON response detailing your design decisions.
 4. FORMATTING: Return strictly valid JSON with two fields: "reasoning" (array) and "content" (string containing the full modified source code).
 5. DESIGN ADHERENCE: Maintain the existing style and design system if provided.
-6. PRECISION: Only modify the sections requested by the user, but return the full file.`;
+6. PRECISION: Only modify the sections requested by the user, but return the full file.
+7. BRAND INTEGRITY: Ensure the logo and trust links follow the brand standards (Grid-3, Gap-0 logo; no 404 links).`;
 
   const response = await ai.models.generateContent({
     model: "gemini-3.1-pro-preview",

@@ -53,6 +53,7 @@ import { db, auth } from '../firebase';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { editSynthesis } from '../lib/gemini';
+import { YachtLogo } from '../components/YachtLogo';
 
 // --- Types ---
 
@@ -279,9 +280,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
       <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col shrink-0">
         <div className="p-8 border-b border-zinc-900 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0074D9] to-[#7FDBFF] flex items-center justify-center">
-              <Sparkles size={16} className="text-white" />
-            </div>
+            <YachtLogo className="w-8 h-8" />
             <div>
               <h1 className="text-sm font-mono tracking-widest text-white uppercase italic">Architect.Lab</h1>
               <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest">Visual Logic Engine</p>

@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Share2, Twitter, Linkedin } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup } from '../firebase';
 import { BLOG_DATA } from '../lib/blogData';
+import { YachtLogo } from '../components/YachtLogo';
 
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>();
@@ -46,11 +47,7 @@ export default function BlogPost() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
-            <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
-              ))}
-            </div>
+            <YachtLogo className="w-5 h-5" />
             <span className="font-mono text-xl tracking-tighter uppercase hidden sm:inline-block">Yacht Labs</span>
           </Link>
           <div className="flex items-center gap-4">

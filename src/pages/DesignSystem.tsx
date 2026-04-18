@@ -21,6 +21,7 @@ import { db, doc, onSnapshot, updateDoc, serverTimestamp } from '../firebase';
 import { toast } from 'sonner';
 import { trackUserAction } from '../lib/events';
 import { auth } from '../firebase';
+import { YachtLogo } from '../components/YachtLogo';
 
 interface DesignSystemData {
   colors: {
@@ -181,9 +182,7 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
       {/* Header */}
       <header className="px-8 py-6 border-b border-zinc-900 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-            <Brush size={20} className="text-zinc-400" />
-          </div>
+          <YachtLogo className="w-10 h-10" />
           <div>
             <h1 className="text-lg font-mono uppercase tracking-widest text-white">Architectural Identity</h1>
             <p className="text-[10px] text-zinc-500 uppercase tracking-widest mt-0.5">Define your core design primitives</p>

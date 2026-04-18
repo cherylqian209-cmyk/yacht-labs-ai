@@ -7,6 +7,7 @@ import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn,
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
+import { YachtLogo } from '../components/YachtLogo';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -187,11 +188,7 @@ export default function LandingPage() {
       <Toaster position="top-right" theme="dark" />
       <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/50 backdrop-blur-xl border-b border-white/5">
         <div className="flex items-center gap-4 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-transparent'}`} />
-            ))}
-          </div>
+          <YachtLogo className="w-6 h-6" />
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </div>
         <div className="hidden md:flex items-center gap-8">
@@ -737,11 +734,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start gap-12">
           <div className="space-y-6 max-w-xs">
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
-                {[...Array(9)].map((_, i) => (
-                  <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-transparent'}`} />
-                ))}
-              </div>
+              <YachtLogo className="w-6 h-6" />
               <span className="font-mono text-lg uppercase tracking-widest">Yacht Labs</span>
             </div>
             <p className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest leading-relaxed">

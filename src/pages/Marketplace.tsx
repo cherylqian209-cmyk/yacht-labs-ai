@@ -9,6 +9,7 @@ import { db, auth } from '../firebase';
 import { collection, query, getDocs, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { YachtLogo } from '../components/YachtLogo';
 
 // --- SEED DATA ---
 const DEFAULT_MARKETPLACE_ITEMS = [
@@ -263,11 +264,7 @@ export default function Marketplace({ profile }: { profile?: any }) {
         <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
           <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-                {[...Array(9)].map((_, i) => (
-                  <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
-                ))}
-              </div>
+              <YachtLogo className="w-5 h-5" />
               <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
             </div>
             <button 

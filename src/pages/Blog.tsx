@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup } from '../firebase';
 import { BLOG_DATA } from '../lib/blogData';
+import { YachtLogo } from '../components/YachtLogo';
 
 export default function Blog() {
   const navigate = useNavigate();
@@ -30,11 +31,7 @@ export default function Blog() {
       {/* Navigation */}
       <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
         <Link to="/" className="flex items-center gap-4">
-          <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-            ))}
-          </div>
+          <YachtLogo className="w-6 h-6" />
           <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
         </Link>
         <div className="flex items-center gap-6">
@@ -107,11 +104,7 @@ export default function Blog() {
       <footer className="border-t border-[#222222] bg-[#0A0A0A] py-12 px-8">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="grid grid-cols-3 gap-0.5 w-4 h-4 opacity-50">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-              ))}
-            </div>
+            <YachtLogo className="w-4 h-4 opacity-50" />
             <span className="font-mono text-sm tracking-tighter uppercase text-zinc-500">Yacht Labs © 2026</span>
           </div>
           <div className="flex items-center gap-6">

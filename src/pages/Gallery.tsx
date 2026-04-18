@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { YachtLogo } from '../components/YachtLogo';
 
 export default function Gallery() {
   const [deployments, setDeployments] = useState<any[]>([]);
@@ -66,11 +67,7 @@ export default function Gallery() {
             <span className="text-xs font-mono uppercase tracking-widest">Back</span>
           </Link>
           <div className="w-px h-4 bg-zinc-800 mx-2" />
-          <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-            {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
-            ))}
-          </div>
+          <YachtLogo className="w-5 h-5" />
           <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
         </div>
       </nav>

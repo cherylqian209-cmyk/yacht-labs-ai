@@ -49,6 +49,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
+import { YachtLogo } from './components/YachtLogo';
+
 const Sidebar = ({ user }: { user: any }) => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(true);
@@ -72,11 +74,7 @@ const Sidebar = ({ user }: { user: any }) => {
       <div className="p-6 flex items-center justify-between border-b border-[#222222]">
         {isOpen && (
           <div className="flex items-center gap-3">
-            <div className="grid grid-cols-3 gap-0.5 w-5 h-5">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-[#333333]'}`} />
-              ))}
-            </div>
+            <YachtLogo className="w-5 h-5" />
             <span className="font-mono text-xl tracking-tighter uppercase text-white">Yacht Labs</span>
           </div>
         )}
@@ -251,6 +249,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/security" element={<Documentation />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/blog" element={<Blog />} />
