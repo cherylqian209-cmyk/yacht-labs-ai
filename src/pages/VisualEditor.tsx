@@ -29,7 +29,12 @@ import {
   Redo2,
   Download,
   Share2,
-  Activity
+  Activity,
+  Send,
+  MessageSquare,
+  History,
+  Info,
+  Edit3
 } from 'lucide-react';
 import { 
   DndContext, 
@@ -63,6 +68,7 @@ import {
 import { db, auth } from '../firebase';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { editSynthesis } from '../lib/gemini';
 
 // --- Types ---
 
@@ -407,7 +413,12 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const [selectedBlock, setSelectedBlock] = useState<ComponentBlock | null>(null);
   const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isSaving, setIsSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'blocks' | 'settings'>('blocks');
+  const [activeTab, setActiveTab] = useState<'blocks' | 'settings' | 'chat'>('chat');
+  
+  // Chat Editor State
+  const [prompt, setPrompt] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [history, setHistory] = useState<{ role: 'user' | 'assistant', content: string }[]>([]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -564,6 +575,54 @@ export default function VisualEditor({ profile }: { profile: any }) {
     }
   };
 
+  const handleChatEdit = async () => {
+    if (!prompt.trim() || isProcessing) return;
+    
+    setIsProcessing(true);
+    setHistory(prev => [...prev, { role: 'user', content: prompt }]);
+    const currentPrompt = prompt;
+    setPrompt('');
+
+    const targetType = selectedBlock ? 'component' : 'app';
+    const currentState = selectedBlock 
+      ? { ...selectedBlock } 
+      : { blocks: blocks.map(b => ({ id: b.id, type: b.type, content: b.content })) };
+
+    const toastId = toast.loading(`Architect is modifying ${targetType}...`);
+    
+    try {
+      const result = await editSynthesis(
+        currentPrompt, 
+        currentState, 
+        targetType, 
+        project?.designSystem
+      );
+
+      if (targetType === 'component') {
+        const updatedBlocks = blocks.map(b => b.id === selectedBlock?.id ? { ...b, ...result } : b);
+        setBlocks(updatedBlocks);
+        setSelectedBlock({ ...selectedBlock!, ...result });
+        toast.success("Component re-synthesized.");
+      } else {
+        // App wide edit
+        if (result.blocks) {
+          setBlocks(result.blocks);
+          toast.success("Application structure updated.");
+        }
+      }
+      setHistory(prev => [...prev, { role: 'assistant', content: `Modification applied to ${targetType}.` }]);
+    } catch (error) {
+      console.error("Edit failed:", error);
+      toast.error("Synthesis refinement failed.");
+      setHistory(prev => [...prev, { role: 'assistant', content: "I encountered an error while synthesizing those changes." }]);
+    } finally {
+      setIsProcessing(false);
+      toast.dismiss(toastId);
+    }
+  };
+
+  const clearHistory = () => setHistory([]);
+
   return (
     <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-[#0074D9] selection:text-white">
       <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col shrink-0">
@@ -578,12 +637,81 @@ export default function VisualEditor({ profile }: { profile: any }) {
             </div>
           </div>
         </div>
-        <div className="p-4 flex gap-2">
-          <button onClick={() => setActiveTab('blocks')} className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'blocks' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}>Modules</button>
-          <button onClick={() => setActiveTab('settings')} className={`flex-1 py-3 text-[10px] font-mono uppercase tracking-widest rounded transition-all ${activeTab === 'settings' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}>Project</button>
+        <div className="p-4 flex gap-1 bg-[#111111] m-4 rounded-xl border border-[#222222]">
+          <button onClick={() => setActiveTab('chat')} className={`flex-1 py-3 text-[9px] font-mono uppercase tracking-widest rounded transition-all flex items-center justify-center gap-2 ${activeTab === 'chat' ? 'bg-[#0074D9] text-white' : 'text-[#888888] hover:text-[#0074D9]'}`}>
+            <MessageSquare size={12} /> Architect
+          </button>
+          <button onClick={() => setActiveTab('blocks')} className={`flex-1 py-3 text-[9px] font-mono uppercase tracking-widest rounded transition-all flex items-center justify-center gap-2 ${activeTab === 'blocks' ? 'bg-[#333333] text-white' : 'text-[#888888] hover:text-white'}`}>
+            <Box size={12} /> Blocks
+          </button>
+          <button onClick={() => setActiveTab('settings')} className={`flex-1 py-3 text-[9px] font-mono uppercase tracking-widest rounded transition-all flex items-center justify-center gap-2 ${activeTab === 'settings' ? 'bg-[#333333] text-white' : 'text-[#888888] hover:text-white'}`}>
+            <Settings2 size={12} /> Specs
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto p-6 custom-scroll">
-          {activeTab === 'blocks' ? (
+          {activeTab === 'chat' ? (
+            <div className="h-full flex flex-col">
+              <div className="flex-1 space-y-4 mb-4">
+                {history.length === 0 ? (
+                  <div className="p-4 border border-[#222222] rounded-xl bg-[#0A0A0A] opacity-60">
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase leading-relaxed">
+                      Initialize conversation to modify {selectedBlock ? 'selected component' : 'entire application'}. 
+                      Try: "Make the hero more aggressive", "Add a dark gradient to the background", "Change all titles to uppercase".
+                    </p>
+                  </div>
+                ) : (
+                  history.map((msg, i) => (
+                    <div key={i} className={`p-4 rounded-xl border ${msg.role === 'user' ? 'bg-[#111111] border-[#333333] ml-4' : 'bg-[#001F3F]/20 border-[#0074D9]/20 mr-4'}`}>
+                      <p className="text-[10px] font-mono uppercase tracking-widest text-[#888888] mb-1">{msg.role === 'user' ? 'Input' : 'Architect'}</p>
+                      <p className="text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
+                    </div>
+                  ))
+                )}
+                {isProcessing && (
+                  <div className="flex items-center gap-2 text-[#0074D9] animate-pulse p-4">
+                    <RefreshCw className="animate-spin" size={14} />
+                    <span className="text-[10px] font-mono uppercase tracking-widest">Synthesizing changes...</span>
+                  </div>
+                ) }
+              </div>
+              
+              <div className="space-y-3">
+                {selectedBlock && (
+                  <div className="flex items-center justify-between p-2 bg-[#0074D9]/10 border border-[#0074D9]/20 rounded-lg">
+                    <span className="text-[8px] font-mono text-[#0074D9] uppercase tracking-widest">Target: {selectedBlock.type}</span>
+                    <button onClick={() => setSelectedBlock(null)} className="text-[8px] font-mono text-zinc-500 hover:text-white uppercase">Clear Select</button>
+                  </div>
+                )}
+                <div className="relative">
+                  <textarea 
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleChatEdit();
+                      }
+                    }}
+                    placeholder={selectedBlock ? "Modify this component..." : "Revise the entire app..."}
+                    className="w-full h-32 bg-[#0A0A0A] border border-[#222222] rounded-xl p-4 text-xs text-white focus:outline-none focus:border-[#0074D9] placeholder:text-zinc-700 resize-none font-sans"
+                  />
+                  <button 
+                    onClick={handleChatEdit}
+                    disabled={isProcessing || !prompt.trim()}
+                    className="absolute bottom-3 right-3 p-2 bg-[#0074D9] text-white rounded-lg hover:bg-[#0074D9]/80 disabled:opacity-50 transition-all font-bold"
+                  >
+                    <Send size={14} />
+                  </button>
+                </div>
+                <div className="flex justify-between items-center px-1">
+                  <button onClick={clearHistory} className="text-[8px] font-mono text-zinc-700 uppercase hover:text-white flex items-center gap-1">
+                    <History size={10} /> Clear Logs
+                  </button>
+                  <p className="text-[8px] font-mono text-zinc-800 uppercase italic">v2.0 Synthesis</p>
+                </div>
+              </div>
+            </div>
+          ) : activeTab === 'blocks' ? (
             <div className="space-y-8">
                <button onClick={importActiveBuild} className="w-full flex items-center justify-between p-4 bg-[#001F3F]/20 border border-[#0074D9]/30 rounded-xl hover:bg-[#001F3F]/40 transition-all group">
                   <div className="flex items-center gap-3">

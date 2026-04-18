@@ -236,6 +236,38 @@ export const generateDesignPrompt = async (
   return response.text;
 };
 
+export const editSynthesis = async (
+  prompt: string, 
+  currentState: any, 
+  target: 'component' | 'app',
+  designSystem?: any
+) => {
+  const apiKey = getGeminiKey();
+  if (!apiKey) throw new Error("Gemini API key is missing.");
+  const ai = new GoogleGenAI({ apiKey });
+
+  const systemInstruction = `SYSTEM: You are the Yacht Labs Architect. Your goal is to MODIFY an existing design based on the user's request.
+1. CONTEXT: You will receive the current state of a ${target === 'component' ? 'individual component' : 'entire application'}.
+2. OUTPUT: If target is 'component', return ONLY the modified component in the exact same JSON format. If 'app', return the modified set of blocks.
+3. FORMATTING: Return strictly valid JSON that matches the provided schema. Do not include markdown code blocks or thought tags in the final output.
+4. DESIGN ADHERENCE: Maintain the existing design system (palette: ${JSON.stringify(designSystem?.palette)}, typography: ${JSON.stringify(designSystem?.typography)}).
+5. GRANULARITY: Change only what is requested. Preserve functional structure.`;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-pro-preview", // Use Pro for complex editing
+    contents: [
+      { role: 'user', parts: [{ text: `User Request: ${prompt}\n\nCurrent State: ${JSON.stringify(currentState)}` }] }
+    ],
+    config: {
+      systemInstruction,
+      temperature: 0.7,
+      responseMimeType: "application/json"
+    }
+  });
+
+  return JSON.parse(response.text);
+};
+
 export const validateSynthesis = async (originalGoal: string, generatedBuild: string) => {
   const apiKey = getGeminiKey();
   if (!apiKey) throw new Error("Gemini API key is missing.");
