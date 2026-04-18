@@ -4,6 +4,7 @@ import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function Gallery() {
   const [deployments, setDeployments] = useState<any[]>([]);
@@ -13,18 +14,15 @@ export default function Gallery() {
   useEffect(() => {
     const fetchDeployments = async () => {
       try {
-        // Check local cache first
+        const today = new Date().toISOString().split('T')[0];
         const cachedData = localStorage.getItem('yacht_gallery_cache');
-        const cacheTimestamp = localStorage.getItem('yacht_gallery_cache_time');
-        const oneDay = 24 * 60 * 60 * 1000;
+        const lastFetchDate = localStorage.getItem('yacht_gallery_fetch_date');
         
-        if (cachedData && cacheTimestamp) {
-          const isFresh = (Date.now() - parseInt(cacheTimestamp)) < oneDay;
-          if (isFresh) {
-            setDeployments(JSON.parse(cachedData));
-            setIsLoading(false);
-            return;
-          }
+        // Use cache if we've already fetched today
+        if (cachedData && lastFetchDate === today) {
+          setDeployments(JSON.parse(cachedData));
+          setIsLoading(false);
+          return;
         }
 
         const q = query(
@@ -35,14 +33,21 @@ export default function Gallery() {
         const snapshot = await getDocs(q);
         const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         
-        // Update cache
+        // Update cache with today's date
         localStorage.setItem('yacht_gallery_cache', JSON.stringify(deps));
-        localStorage.setItem('yacht_gallery_cache_time', Date.now().toString());
+        localStorage.setItem('yacht_gallery_fetch_date', today);
         
         setDeployments(deps);
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);
-        setError(err.message || 'Failed to fetch deployments');
+        // Fallback to stale cache if fetch fails (e.g., quota exceeded)
+        const staleData = localStorage.getItem('yacht_gallery_cache');
+        if (staleData) {
+          setDeployments(JSON.parse(staleData));
+          toast.info("Showing cached builds. Live updates may be limited due to traffic.");
+        } else {
+          setError(err.message || 'Failed to fetch deployments');
+        }
       } finally {
         setIsLoading(false);
       }

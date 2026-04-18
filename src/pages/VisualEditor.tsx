@@ -113,28 +113,75 @@ const BLOCK_TEMPLATES: Record<string, any> = {
 
 // --- Parsing Utilities ---
 
-const parseFiles = (text: string) => {
-  const files: Record<string, string> = {};
-  const parts = text.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
-  if (parts.length > 1) {
-    for (let i = 1; i < parts.length; i += 2) {
-      files[parts[i].trim()] = parts[i + 1]?.trim() || '';
+const cleanHtml = (text: string) => {
+  let cleaned = text;
+  // Remove <thought>...</thought>
+  cleaned = cleaned.replace(/<thought>[\s\S]*?<\/thought>/g, '');
+  // Remove [Project Architecture Initialized] (case-insensitive)
+  cleaned = cleaned.replace(/\[Project Architecture Initialized\]/gi, '');
+  
+  // Remove specific preamble markers
+  cleaned = cleaned.replace(/Yacht Labs Synthesis Engine:?/gi, '');
+  cleaned = cleaned.replace(/Synthesizing architecture.../gi, '');
+
+  // Remove markdown code blocks if they wrap the entire content
+  cleaned = cleaned.trim();
+  
+  // Handle cases where the entire output is wrapped in a markdown code block
+  if (cleaned.startsWith('```')) {
+    const lines = cleaned.split('\n');
+    if (lines[0].startsWith('```')) {
+      lines.shift();
     }
-  } else {
-    const mdMatch = text.match(/```(?:html|css|javascript|js)?\n([\s\S]*?)```/gi);
-    if (mdMatch) {
-      files['index.html'] = mdMatch[0].replace(/```(?:html|css|javascript|js)?\n/i, '').replace(/```$/i, '');
-    } else {
-      files['index.html'] = text;
+    if (lines[lines.length - 1].startsWith('```')) {
+      lines.pop();
     }
+    cleaned = lines.join('\n').trim();
   }
-  return files;
+  
+  return cleaned;
 };
 
-const cleanHtml = (html: string) => {
-  return html
-    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
-    .trim();
+const parseFiles = (text: string) => {
+  const cleaned = cleanHtml(text);
+  const files: Record<string, string> = {};
+  
+  // More robust regex to handle variations in [FILE: ...] tags
+  const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
+  
+  if (parts.length === 1) {
+    // No delimiters found, try to find a single markdown code block
+    const codeBlockMatch = cleaned.match(/```(?:html|css|javascript|js|typescript|ts|md)?\s*([\s\S]*?)```/i);
+    let content = codeBlockMatch ? codeBlockMatch[1].trim() : cleaned;
+    files['index.html'] = content;
+  } else {
+    for (let i = 1; i < parts.length; i += 2) {
+      const name = parts[i].trim();
+      let content = parts[i + 1]?.trim() || '';
+      
+      // Strip markdown code blocks from individual file content if present
+      if (content.startsWith('```')) {
+        const lines = content.split('\n');
+        if (lines[0].startsWith('```')) lines.shift();
+        if (lines[lines.length - 1].startsWith('```')) lines.pop();
+        content = lines.join('\n').trim();
+      }
+
+      // Second pass: if there was text after the code block, it might still have closing ticks
+      if (content.endsWith('```')) {
+        content = content.slice(0, -3).trim();
+      }
+      
+      files[name] = content;
+    }
+  }
+  
+  // Fallback: If no files were parsed, treat as index.html
+  if (Object.keys(files).length === 0 && cleaned.length > 0) {
+    files['index.html'] = cleaned;
+  }
+
+  return files;
 };
 
 const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
@@ -143,8 +190,18 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
   const parser = new DOMParser();
   const doc = parser.parseFromString(cleaned, 'text/html');
   
+  // Extract all style tags to be distributed among blocks
   const styles = Array.from(doc.querySelectorAll('style')).map(s => s.innerHTML).join('\n');
-  const sections = doc.querySelectorAll('section, header, footer, div.section, div.container');
+  
+  // Strategy: Try to find semantic sections first, but avoid nested duplication
+  // We prioritize direct children of body to avoid capturing both a section and its container
+  const root = doc.body || doc;
+  const sections = Array.from(root.children).filter(el => 
+    ['SECTION', 'HEADER', 'FOOTER'].includes(el.tagName) || 
+    el.classList.contains('section') || 
+    el.classList.contains('container') ||
+    el.classList.contains('hero')
+  );
   
   if (sections.length > 0) {
     sections.forEach((section, idx) => {
@@ -157,7 +214,7 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
 
       blocks.push({
         id,
-        type: h1 ? 'hero' : (section.querySelectorAll('h3').length > 1 ? 'features' : 'content'),
+        type: h1 || section.tagName === 'HEADER' ? 'hero' : (section.querySelectorAll('h3').length > 1 ? 'features' : 'content'),
         content: {
           title: h1?.innerText || h2?.innerText || 'Section Content',
           html: innerHtml,
@@ -169,12 +226,19 @@ const parseHtmlToBlocks = (html: string): ComponentBlock[] => {
       });
     });
   } else {
-    blocks.push({ 
-      id: `monolith-${Date.now()}`, 
-      type: 'content', 
-      content: { title: 'Imported Build', html: doc.body?.innerHTML || cleaned },
-      styles: styles
-    });
+    // Monolith fallback: treat the whole body content as one block
+    const content = doc.body?.innerHTML || cleaned;
+    if (content.trim()) {
+      blocks.push({ 
+        id: `synthesized-monolith-${Date.now()}`, 
+        type: 'content', 
+        content: { 
+          title: 'Imported Build', 
+          html: content 
+        },
+        styles: styles
+      });
+    }
   }
   return blocks.filter(b => b.content.title !== '' || b.type === 'content');
 };
@@ -204,13 +268,13 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
         return acc;
       }, {});
 
-    const containerProps = {
-      className: block.className || (block.type === 'hero' ? "bg-zinc-950 p-12 text-center rounded-xl border border-zinc-800" : "bg-zinc-950 p-12 rounded-xl border border-zinc-800"),
-      style: { ...inlineStyles }
-    };
-
     const isImported = block.id.includes('synthesized') || block.id.startsWith('build-');
     const styleTags = block.styles?.match(/<style>[\s\S]*?<\/style>/gi) || [];
+
+    const containerProps = {
+      className: block.className || (isImported ? "bg-zinc-950 p-12 rounded-xl border border-zinc-900 overflow-hidden" : (block.type === 'hero' ? "bg-zinc-950 p-12 text-center rounded-xl border border-zinc-800" : "bg-zinc-950 p-12 rounded-xl border border-zinc-800")),
+      style: { ...inlineStyles }
+    };
 
     switch (block.type) {
       case 'hero':
@@ -272,7 +336,7 @@ const SortableBlock = ({ block, onEdit, onDelete, isSelected, designSystem }: { 
         );
       case 'content':
         return (
-          <div {...containerProps} className={block.className || (isImported ? "" : "bg-zinc-100 p-12 rounded-xl border border-zinc-200 text-zinc-950 min-h-[200px] overflow-hidden")}>
+          <div {...containerProps}>
             {styleTags.map((s, i) => <style key={i} dangerouslySetInnerHTML={{ __html: s.replace(/<\/?style>/g, '') }} />)}
             {!isImported && <h2 className="text-sm font-mono uppercase tracking-widest mb-6 border-b border-zinc-200 pb-2" style={{ color: primaryColor, fontFamily: headingFont }}>{block.content.title}</h2>}
             <div className={isImported ? "" : "prose prose-sm font-sans max-w-none prose-zinc"} dangerouslySetInnerHTML={{ __html: block.content.html }} />

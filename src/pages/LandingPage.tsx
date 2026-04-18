@@ -35,6 +35,21 @@ export default function LandingPage() {
   useEffect(() => {
     const fetchDeployments = async () => {
       try {
+        // Check local cache first to prevent read limit errors
+        const today = new Date().toISOString().split('T')[0];
+        const CACHE_KEY = 'yacht_landing_gallery_cache';
+        const DATE_KEY = 'yacht_landing_gallery_fetch_date';
+        
+        const cachedData = localStorage.getItem(CACHE_KEY);
+        const lastFetchDate = localStorage.getItem(DATE_KEY);
+        
+        // Use cache if we've already fetched today
+        if (cachedData && lastFetchDate === today) {
+          setDeployments(JSON.parse(cachedData));
+          setIsLoadingDeployments(false);
+          return;
+        }
+
         const q = query(
           collection(db, 'deployments'),
           orderBy('deployedAt', 'desc'),
@@ -42,10 +57,21 @@ export default function LandingPage() {
         );
         const snapshot = await getDocs(q);
         const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // Update local cache with today's date
+        localStorage.setItem(CACHE_KEY, JSON.stringify(deps));
+        localStorage.setItem(DATE_KEY, today);
+        
         setDeployments(deps);
       } catch (err: any) {
         console.error('Error fetching gallery deployments:', err);
-        setDeploymentsError(err.message || 'Failed to fetch deployments');
+        // Fallback to stale cache if fetch fails (e.g., quota exceeded)
+        const cachedData = localStorage.getItem('yacht_landing_gallery_cache');
+        if (cachedData) {
+          setDeployments(JSON.parse(cachedData));
+        } else {
+          setDeploymentsError(err.message || 'Failed to fetch deployments');
+        }
       } finally {
         setIsLoadingDeployments(false);
       }
