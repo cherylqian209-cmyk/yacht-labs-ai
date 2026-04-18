@@ -283,6 +283,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         // Final sanity check: if the content still looks like it has a FILE tag, we might have nested or improper split
         content = content.replace(/\[\/?PROJECT ARCHITECTURE INITIALIZED\]/gi, '').trim();
         
+        // Remove markdown section dividers (---) that AI sometimes injects inside files
+        content = content.replace(/^---\s*$/gm, '').trim();
+        
         if (name && content) {
           files.push({ name, content });
         }

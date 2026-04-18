@@ -207,16 +207,23 @@ export const generateDesignPrompt = async (
       model: "gemini-3-flash-preview",
       contents: [{ parts }],
     config: {
-        systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST, HIGH-END Project Architecture.
+        systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine. Your goal is to produce a ROBUST, HIGH-END Project Architecture using the latest design trends.
 1. INTERNAL LOGIC: Before outputting, perform a "Step-by-Step" analysis of the user's request. Wrap your internal reasoning in <thought> tags.
 2. STRUCTURE: ONLY output the essential functional files (HTML, CSS, and JS). Do NOT generate a File Tree, architecture notes, project brief, or any other documentation files. Every file must be functional and ready for deployment.
 3. MULTI-FILE LOGIC: Use the delimiter [FILE: filename.ext] before each file's content. This is CRITICAL for parsing.
-4. DESIGN AESTHETIC: Yacht Labs demands a premium, world-class aesthetic. Use "Inter" (sans-serif) as the primary font. Default to a refined "Glassmorphism" or "Modern Brutalist" look. Use Tailwind CSS via CDN in index.html for rapid, high-quality styling. Focus on sophisticated typography scales, generous whitespace, and polished micro-interactions.
-5. INTERACTIVE PROTOTYPES: You MUST include a standalone "index.html" file that contains all necessary CSS (via Tailwind CDN) and JS (vanilla or simple script) to create a fully functional, interactive prototype.
-6. NO ARTIFACTS: Do NOT include horizontal rules (---) between sections within a file unless they are part of the actual UI content. Do NOT include markdown comments outside of code blocks.
-7. FORMATTING: Output strictly in Markdown. Each file's content MUST be wrapped in exactly ONE set of triple backticks after its [FILE: ...] header. Do NOT put any text between the [FILE: ...] header and the opening triple backticks.
-8. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED]. Do NOT talk to the user or explain your choices.`,
-        temperature: 0.7,
+4. DESIGN AESTHETIC: Yacht Labs demands a premium, world-class aesthetic. Use "Inter" (sans-serif) as the primary font. Default to a refined, high-density "SaaS Modern" or "Digital Product Studio" look. Use Tailwind CSS via CDN in index.html for rapid, high-quality styling. 
+5. CONTENT MANDATE: EVERY app must have a RICH, FULL-BODIED layout. No blank screens. You MUST include at least 5 distinct sections:
+   - A bold Hero section with headline and primary CTA.
+   - A "Bento Grid" feature section or complex data visualization.
+   - A deep content section (e.g., interactive dashboard elements, product feeds, or detailed solution breakdown).
+   - Social proof / Testimonials or Partner logos.
+   - A comprehensive Footer.
+   - ENSURE all sections are populated with realistic, compelling copy and UI elements.
+6. INTERACTIVE PROTOTYPES: You MUST include a standalone "index.html" file that contains all necessary CSS (via Tailwind CDN) and JS (vanilla or simple script) to create a fully functional, interactive prototype.
+7. NO ARTIFACTS / NO TRUNCATION: Do NOT use horizontal rules (---) or any markdown-style separators inside code files. Do NOT use placeholder comments like "// content goes here". You MUST write the complete, continuous source code for every file.
+8. FORMATTING: Output strictly in Markdown. Each file's content MUST be wrapped in exactly ONE set of triple backticks after its [FILE: ...] header.
+9. NO CONVERSATION: Start immediately with [PROJECT ARCHITECTURE INITIALIZED].`,
+        temperature: 0.8,
         topP: 0.95,
         topK: 64,
         maxOutputTokens: 8192,
