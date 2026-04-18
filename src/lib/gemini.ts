@@ -238,25 +238,26 @@ export const generateDesignPrompt = async (
 
 export const editSynthesis = async (
   prompt: string, 
-  currentState: any, 
-  target: 'component' | 'app',
+  currentState: string, 
+  target: 'app' | 'file',
   designSystem?: any
 ) => {
   const apiKey = getGeminiKey();
   if (!apiKey) throw new Error("Gemini API key is missing.");
   const ai = new GoogleGenAI({ apiKey });
 
-  const systemInstruction = `SYSTEM: You are the Yacht Labs Architect. Your goal is to MODIFY an existing design based on the user's request.
-1. CONTEXT: You will receive the current state of a ${target === 'component' ? 'individual component' : 'entire application'}.
-2. OUTPUT: If target is 'component', return ONLY the modified component in the exact same JSON format. If 'app', return the modified set of blocks.
-3. FORMATTING: Return strictly valid JSON that matches the provided schema. Do not include markdown code blocks or thought tags in the final output.
-4. DESIGN ADHERENCE: Maintain the existing design system (palette: ${JSON.stringify(designSystem?.palette)}, typography: ${JSON.stringify(designSystem?.typography)}).
-5. GRANULARITY: Change only what is requested. Preserve functional structure.`;
+  const systemInstruction = `SYSTEM: You are the Yacht Labs Architect. Your goal is to MODIFY existing source code based on the user's request.
+1. CONTEXT: You will receive the current source code (HTML/CSS/JS) of the application.
+2. OUTPUT: Return the COMPLETE modified source code. Do not truncate.
+3. REASONING: Include a "reasoning" array of strings in your JSON response detailing your design decisions.
+4. FORMATTING: Return strictly valid JSON with two fields: "reasoning" (array) and "content" (string containing the full modified source code).
+5. DESIGN ADHERENCE: Maintain the existing style and design system if provided.
+6. PRECISION: Only modify the sections requested by the user, but return the full file.`;
 
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview", // Use Pro for complex editing
+    model: "gemini-3.1-pro-preview",
     contents: [
-      { role: 'user', parts: [{ text: `User Request: ${prompt}\n\nCurrent State: ${JSON.stringify(currentState)}` }] }
+      { role: 'user', parts: [{ text: `User Request: ${prompt}\n\nCurrent Source Code:\n${currentState}` }] }
     ],
     config: {
       systemInstruction,
@@ -265,7 +266,8 @@ export const editSynthesis = async (
     }
   });
 
-  return JSON.parse(response.text);
+  const result = JSON.parse(response.text);
+  return result;
 };
 
 export const validateSynthesis = async (originalGoal: string, generatedBuild: string) => {
