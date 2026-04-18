@@ -186,24 +186,24 @@ export default function LandingPage() {
       {/* Navigation */}
       <Toaster position="top-right" theme="dark" />
       <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/50 backdrop-blur-xl border-b border-white/5">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
             {[...Array(9)].map((_, i) => (
-              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-zinc-800'}`} />
+              <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-transparent'}`} />
             ))}
           </div>
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </div>
         <div className="hidden md:flex items-center gap-8">
-          <a href="/gallery" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</a>
+          <a href="/gallery" onClick={(e) => { e.preventDefault(); const el = document.getElementById('gallery'); if(el) el.scrollIntoView({behavior: 'smooth'}); else window.location.href='/gallery' }} className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</a>
           <a href="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</a>
           <a href="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</a>
           <div className="h-4 w-px bg-zinc-800" />
-          <a href="#pricing" className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
+          <a href="#pricing" onClick={(e) => { e.preventDefault(); document.getElementById('pricing')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
           <button 
             onClick={() => {
               if (auth.currentUser) window.location.href = '/studio';
-              else setShowEmailForm(true);
+              else handleGoogleLogin();
             }}
             className="px-4 py-2 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-lg hover:bg-zinc-200"
           >
@@ -229,7 +229,7 @@ export default function LandingPage() {
       </section>
 
       {/* Community Gallery Section */}
-      <section className="px-8 py-32 bg-zinc-950 border-y border-zinc-900">
+      <section id="gallery" className="px-8 py-32 bg-zinc-950 border-y border-zinc-900">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">Community</h2>
@@ -442,7 +442,7 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section */}
-      <section className="px-8 py-32 bg-black">
+      <section id="pricing" className="px-8 py-32 bg-black">
         <div className="max-w-6xl mx-auto text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">The Lab Access</h2>
           <h3 className="text-5xl font-mono uppercase tracking-tighter mb-16">Choose Your Velocity</h3>
@@ -558,7 +558,7 @@ export default function LandingPage() {
       </section>
 
       {/* Vision Section / About */}
-      <section className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
+      <section id="vision" className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
           <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8">
@@ -736,10 +736,10 @@ export default function LandingPage() {
       <footer className="p-12 border-t border-zinc-900 bg-black">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start gap-12">
           <div className="space-y-6 max-w-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 grid grid-cols-2 gap-0.5">
-                {[...Array(4)].map((_, i) => (
-                  <div key={i} className="w-full h-full bg-[#0074D9]" />
+            <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <div className="grid grid-cols-3 gap-0.5 w-6 h-6">
+                {[...Array(9)].map((_, i) => (
+                  <div key={i} className={`w-full h-full ${i % 2 === 0 ? 'bg-white' : 'bg-transparent'}`} />
                 ))}
               </div>
               <span className="font-mono text-lg uppercase tracking-widest">Yacht Labs</span>
@@ -748,10 +748,10 @@ export default function LandingPage() {
               Synthesizing the future of digital architecture. Build fast. Ship faster.
             </p>
             <div className="flex gap-4">
-              <a href="#" className="p-2 border border-zinc-900 rounded-lg text-zinc-500 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all">
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="p-2 border border-zinc-900 rounded-lg text-zinc-500 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all">
                 <Github size={16} />
               </a>
-              <a href="#" className="p-2 border border-zinc-900 rounded-lg text-zinc-500 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all">
+              <a href="mailto:hello@yacht-labs.com" className="p-2 border border-zinc-900 rounded-lg text-zinc-500 hover:text-[#0074D9] hover:border-[#0074D9]/50 transition-all">
                 <Mail size={16} />
               </a>
             </div>
@@ -761,17 +761,17 @@ export default function LandingPage() {
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Lab</h5>
               <div className="flex flex-col gap-2">
-                <a href="/studio" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Studio</a>
-                <a href="/gallery" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Gallery</a>
+                <a onClick={() => { if (auth.currentUser) window.location.href = '/studio'; else handleGoogleLogin(); }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</a>
+                <a onClick={() => document.getElementById('gallery')?.scrollIntoView({behavior: 'smooth'})} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Gallery</a>
                 <a href="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</a>
               </div>
             </div>
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Insights</h5>
               <div className="flex flex-col gap-2">
-                <a href="/blog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Manifesto</a>
+                <a href="#vision" onClick={(e) => { e.preventDefault(); document.getElementById('vision')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Manifesto</a>
                 <a href="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</a>
-                <a href="/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</a>
+                <a href="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</a>
               </div>
             </div>
             <div className="space-y-4">
