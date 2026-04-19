@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { 
   Brush, 
   Palette, 
@@ -9,454 +9,701 @@ import {
   Plus, 
   Save, 
   Trash2, 
-  Copy,
   ChevronRight,
   Monitor,
   Tablet,
   Smartphone,
-  Check
+  Check,
+  Zap,
+  Undo2,
+  Redo2,
+  ArrowLeft,
+  Image as ImageIcon,
+  Type as TypeIcon,
+  MousePointer2,
+  Settings2,
+  Maximize2,
+  RefreshCw,
+  Upload,
+  Layers,
+  X,
+  History,
+  Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { db, doc, onSnapshot, updateDoc, serverTimestamp } from '../firebase';
+import { db, auth, doc, onSnapshot, updateDoc, serverTimestamp, collection, addDoc, getDoc } from '../firebase';
 import { toast } from 'sonner';
 import { trackUserAction } from '../lib/events';
-import { auth } from '../firebase';
 import { YachtLogo } from '../components/YachtLogo';
+import { handleFirestoreError } from '../lib/firebaseUtils';
 
-interface DesignSystemData {
-  colors: {
-    primary: string;
-    secondary: string;
-    accent: string;
-    background: string;
-    surface: string;
-    text: string;
-  };
-  typography: {
-    headingFont: string;
-    bodyFont: string;
-    baseSize: string;
-  };
-  spacing: {
-    unit: number;
-    radius: string;
-  };
-  library: any[];
+// --- Injection Script ---
+const SELECTION_SCRIPT = `
+(function() {
+  let selectedEl = null;
+
+  // Track selection state to avoid infinite loops if script re-injects
+  if (window.__YACHT_EDITOR_INITIALIZED__) return;
+  window.__YACHT_EDITOR_INITIALIZED__ = true;
+
+  // Add styles for selection
+  const style = document.createElement('style');
+  style.textContent = \`
+    .yacht-hover { outline: 2px solid #0074D9 !important; outline-offset: -2px !important; cursor: pointer !important; }
+    .yacht-selected { outline: 2px solid #0074D9 !important; outline-offset: -2px !important; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.1) !important; z-index: 9999 !important; position: relative !important; }
+  \`;
+  document.head.appendChild(style);
+
+  document.body.addEventListener('mouseover', (e) => {
+    e.stopPropagation();
+    if (e.target === document.body || e.target === document.documentElement) return;
+    e.target.classList.add('yacht-hover');
+  }, true);
+
+  document.body.addEventListener('mouseout', (e) => {
+    e.target.classList.remove('yacht-hover');
+  }, true);
+
+  document.body.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (selectedEl) selectedEl.classList.remove('yacht-selected');
+    selectedEl = e.target;
+    selectedEl.classList.add('yacht-selected');
+    
+    const computedStyle = window.getComputedStyle(e.target);
+    
+    window.parent.postMessage({
+      type: 'YACHT_ELEMENT_SELECTED',
+      tagName: e.target.tagName,
+      id: e.target.id,
+      className: e.target.className,
+      innerHTML: e.target.innerHTML,
+      innerText: e.target.innerText,
+      src: e.target.src,
+      rect: e.target.getBoundingClientRect(),
+      style: {
+        color: computedStyle.color,
+        fontSize: computedStyle.fontSize,
+        backgroundColor: computedStyle.backgroundColor,
+        borderRadius: computedStyle.borderRadius,
+        padding: computedStyle.padding,
+        margin: computedStyle.margin,
+        fontFamily: computedStyle.fontFamily
+      }
+    }, '*');
+  }, true);
+  
+  window.addEventListener('message', (e) => {
+    if (e.data.type === 'YACHT_UPDATE_ELEMENT') {
+      if (selectedEl) {
+        const { content, src, styles } = e.data;
+        if (content !== undefined) selectedEl.innerHTML = content;
+        if (src !== undefined) selectedEl.src = src;
+        if (styles) {
+          Object.assign(selectedEl.style, styles);
+        }
+      }
+    }
+    if (e.data.type === 'YACHT_GET_HTML') {
+      // Remove our classes before sending back
+      const hoverEls = document.querySelectorAll('.yacht-hover');
+      hoverEls.forEach(el => el.classList.remove('yacht-hover'));
+      const selectedEls = document.querySelectorAll('.yacht-selected');
+      selectedEls.forEach(el => el.classList.remove('yacht-selected'));
+      
+      window.parent.postMessage({
+        type: 'YACHT_HTML_OUTPUT',
+        html: document.documentElement.outerHTML
+      }, '*');
+    }
+    
+    if (e.data.type === 'YACHT_APPLY_GLOBAL_STYLES') {
+      const { colors, fonts, borderRadius } = e.data;
+      if (colors) {
+        document.documentElement.style.setProperty('--primary', colors.primary);
+        document.documentElement.style.setProperty('--background', colors.background);
+        document.documentElement.style.setProperty('--text', colors.text);
+      }
+      if (fonts) {
+        document.body.style.fontFamily = fonts.body;
+        const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
+        headings.forEach(h => h.style.fontFamily = fonts.heading);
+      }
+      if (borderRadius) {
+        const buttons = document.querySelectorAll('button, .btn, .button');
+        buttons.forEach(b => b.style.borderRadius = borderRadius);
+      }
+    }
+  });
+})();
+`;
+
+interface VisualElement {
+  tagName: string;
+  id: string;
+  className: string;
+  innerHTML: string;
+  innerText: string;
+  src?: string;
+  style: any;
 }
 
-const DEFAULT_DESIGN: DesignSystemData = {
-  colors: {
-    primary: '#0074D9',
-    secondary: '#7FDBFF',
-    accent: '#B10DC9',
-    background: '#050505',
-    surface: '#111111',
-    text: '#FFFFFF'
-  },
-  typography: {
-    headingFont: 'Inter',
-    bodyFont: 'Inter',
-    baseSize: '16px'
-  },
-  spacing: {
-    unit: 4,
-    radius: '8px'
-  },
-  library: []
-};
-
-const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
+export default function DesignSystem({ profile }: { profile: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
+  const navigate = useNavigate();
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  
   const [project, setProject] = useState<any>(null);
-  const [design, setDesign] = useState<DesignSystemData>(DEFAULT_DESIGN);
-  const [activeTab, setActiveTab] = useState<'colors' | 'typography' | 'library'>('colors');
+  const [sourceCode, setSourceCode] = useState<string>('');
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [showPatternModal, setShowPatternModal] = useState(false);
-  const [newPattern, setNewPattern] = useState({ name: '', description: '', type: 'component' });
-  const [openFontDropdown, setOpenFontDropdown] = useState<'heading' | 'body' | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  
+  const [selectedElement, setSelectedElement] = useState<VisualElement | null>(null);
+  const [editableContent, setEditableContent] = useState('');
+  
+  // Design Config
+  const [activeTab, setActiveTab] = useState<'pages' | 'styles' | 'assets'>('styles');
+  const [config, setConfig] = useState({
+    colors: {
+      primary: '#0074D9',
+      secondary: '#7FDBFF',
+      background: '#FFFFFF',
+      surface: '#F8F9FA',
+      text: '#111111',
+      accent: '#B10DC9',
+      success: '#2ECC40',
+      warning: '#FF851B',
+      error: '#FF4136'
+    },
+    fonts: {
+      heading: 'Inter',
+      body: 'Inter',
+      scale: '1'
+    },
+    styles: {
+      radius: '8px',
+      buttonStyle: 'filled',
+      paddingScale: '1',
+      shadowIntensity: 'low',
+      borderThickness: '1px'
+    }
+  });
 
-  const FontSelector = ({ label, value, onSelect, type }: { label: string, value: string, onSelect: (val: string) => void, type: 'heading' | 'body' }) => {
-    const fonts = type === 'heading' ? ['Inter', 'Space Grotesk', 'JetBrains Mono', 'Outfit'] : ['Inter', 'Outfit', 'Roboto', 'Geist'];
-    const isOpen = openFontDropdown === type;
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [historyStack, setHistoryStack] = useState<string[]>([]);
 
-    return (
-      <div className="space-y-2 relative">
-        <label className="text-[9px] font-mono text-zinc-500 uppercase">{label}</label>
-        <button 
-          onClick={() => setOpenFontDropdown(isOpen ? null : type)}
-          className={`w-full flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-xs font-mono uppercase transition-all ${isOpen ? 'border-zinc-600 ring-1 ring-zinc-600 ring-offset-2 ring-offset-black' : 'hover:border-zinc-700'}`}
-        >
-          <span className="text-white">{value}</span>
-          <ChevronRight size={14} className={`transition-transform duration-300 ${isOpen ? 'rotate-90' : ''}`} />
-        </button>
-        
-        <AnimatePresence>
-          {isOpen && (
-            <motion.div 
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="absolute z-[100] top-[75px] left-0 right-0 bg-[#0A0A0A] border border-zinc-800 rounded-xl shadow-2xl overflow-hidden backdrop-blur-xl"
-            >
-              {fonts.map((font) => (
-                <button
-                  key={font}
-                  onClick={() => {
-                    onSelect(font);
-                    setOpenFontDropdown(null);
-                  }}
-                  className={`w-full flex items-center justify-between px-4 py-3 text-left hover:bg-zinc-900 transition-all group ${value === font ? 'bg-zinc-900/50' : ''}`}
-                >
-                  <span className={`text-xs font-mono uppercase ${value === font ? 'text-[#0074D9]' : 'text-zinc-500 group-hover:text-white'}`}>{font}</span>
-                  {value === font && <Check size={12} className="text-[#0074D9]" />}
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    );
+  useEffect(() => {
+    if (sourceCode && historyIndex === -1) {
+      setHistoryStack([sourceCode]);
+      setHistoryIndex(0);
+    }
+  }, [sourceCode, historyIndex]);
+
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      const prev = historyIndex - 1;
+      setHistoryIndex(prev);
+      setSourceCode(historyStack[prev]);
+    }
+  };
+
+  const handleRedo = () => {
+    if (historyIndex < historyStack.length - 1) {
+      const next = historyIndex + 1;
+      setHistoryIndex(next);
+      setSourceCode(historyStack[next]);
+    }
+  };
+
+  const recordChange = (newCode: string) => {
+    const newStack = historyStack.slice(0, historyIndex + 1);
+    newStack.push(newCode);
+    if (newStack.length > 30) newStack.shift();
+    setHistoryStack(newStack);
+    setHistoryIndex(newStack.length - 1);
   };
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId) {
+      setIsLoading(false);
+      return;
+    }
 
-    const unsubscribe = onSnapshot(doc(db, 'projects', projectId), (doc) => {
-      if (doc.exists()) {
-        const data = doc.data();
-        setProject(data);
-        if (data.designSystem) {
-          setDesign(data.designSystem);
+    const unsubscribe = onSnapshot(doc(db, 'projects', projectId), async (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        setProject({ id: snapshot.id, ...data });
+        
+        if (data.designConfig) {
+          setConfig(data.designConfig);
         }
+
+        if (!sourceCode) {
+          let code = '';
+          if (data.architectState?.sourceCode) {
+            code = data.architectState.sourceCode;
+          } else if (data.activeBuildId) {
+            const buildSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
+            if (buildSnap.exists()) {
+              code = (buildSnap.data() as any).content;
+            }
+          }
+          if (code) {
+             // Inject script into code
+             const injectedCode = code.replace('</body>', `<script>${SELECTION_SCRIPT}</script></body>`);
+             setSourceCode(injectedCode);
+          }
+          setIsLoading(false);
+        }
+      } else {
+        setIsLoading(false);
       }
     });
 
     return () => unsubscribe();
   }, [projectId]);
 
-  const handleSave = async () => {
+  useEffect(() => {
+    const handleMessage = (e: MessageEvent) => {
+      if (e.data.type === 'YACHT_ELEMENT_SELECTED') {
+        setSelectedElement(e.data);
+        setEditableContent(e.data.innerHTML);
+      }
+      if (e.data.type === 'YACHT_HTML_OUTPUT') {
+        saveHtmlToDb(e.data.html);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [projectId]);
+
+  const saveHtmlToDb = async (html: string) => {
     if (!projectId) return;
     setIsSaving(true);
     try {
+      // Remove our injected script before saving
+      const cleanHtml = html.replace(/<script>window\.__YACHT_EDITOR_INITIALIZED__[\s\S]*?<\/script>/, '');
+      
       await updateDoc(doc(db, 'projects', projectId), {
-        designSystem: design,
+        'architectState.sourceCode': cleanHtml,
+        designConfig: config,
         updatedAt: serverTimestamp()
       });
-      if (auth.currentUser) {
-        trackUserAction(auth.currentUser.uid, 'design_system_updated', `Synchronized design library for project`, 'Design', projectId);
-      }
-      toast.success('Design System Synchronized');
+      toast.success("Design iterations synchronized.");
     } catch (error) {
-      console.error('Failed to save design system:', error);
-      toast.error('Sync failed');
+      toast.error("Synchronization failed.");
     } finally {
       setIsSaving(false);
     }
   };
 
-  const updateColor = (key: keyof DesignSystemData['colors'], value: string) => {
-    setDesign(prev => ({
-      ...prev,
-      colors: { ...prev.colors, [key]: value }
-    }));
+  const syncChanges = () => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'YACHT_GET_HTML' }, '*');
   };
 
-  const updateTypo = (key: keyof DesignSystemData['typography'], value: string) => {
-    setDesign(prev => ({
-      ...prev,
-      typography: { ...prev.typography, [key]: value }
-    }));
+  const updateElementContent = (newContent: string) => {
+    setEditableContent(newContent);
+    iframeRef.current?.contentWindow?.postMessage({
+      type: 'YACHT_UPDATE_ELEMENT',
+      content: newContent
+    }, '*');
+  };
+
+  const updateElementStyles = (styles: any) => {
+    iframeRef.current?.contentWindow?.postMessage({
+      type: 'YACHT_UPDATE_ELEMENT',
+      styles
+    }, '*');
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Constraints
+    const isLogo = selectedElement?.tagName === 'IMG' && (selectedElement?.className.includes('logo') || selectedElement?.id.includes('logo'));
+    const maxSize = isLogo ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
+    
+    if (file.size > maxSize) {
+      toast.error(`File too large. Max size is ${isLogo ? '2MB' : '5MB'}`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const src = event.target?.result as string;
+      iframeRef.current?.contentWindow?.postMessage({
+        type: 'YACHT_UPDATE_ELEMENT',
+        src
+      }, '*');
+      if (selectedElement) {
+        setSelectedElement({ ...selectedElement, src });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRepublish = async () => {
+    if (!projectId || !sourceCode) return;
+    setIsPublishing(true);
+    const toastId = toast.loading("Synthesizing release for Ship engine...");
+    try {
+      // Trigger HTML extraction
+      iframeRef.current?.contentWindow?.postMessage({ type: 'YACHT_GET_HTML' }, '*');
+      
+      // Wait for the message return via the saveHtmlToDb which will also save it.
+      // But for republish, we want to hit the deployments collection.
+      // We'll delay slightly to ensure save finishes or do it explicitly here if we have the cleaned code.
+      
+      await addDoc(collection(db, 'deployments'), {
+        projectId,
+        ownerId: auth.currentUser?.uid,
+        title: `${project?.name} - Custom Refinement`,
+        content: sourceCode.replace(/<script>window\.__YACHT_EDITOR_INITIALIZED__[\s\S]*?<\/script>/, ''),
+        status: 'Live',
+        deployedAt: serverTimestamp()
+      });
+      toast.success("Build pushed to Ship engine.");
+      setTimeout(() => {
+        navigate(`/studio/ship?project=${projectId}`);
+      }, 1500);
+    } catch (error) {
+      toast.error("Republish generation failed.");
+    } finally {
+      setIsPublishing(false);
+      toast.dismiss(toastId);
+    }
   };
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono text-xs uppercase tracking-widest">
-        Select a project to access the Design Lab
+      <div className="h-full flex items-center justify-center text-zinc-500 font-mono text-xs uppercase tracking-widest bg-black">
+        Initialize project context to activate Design Identity
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col bg-black text-white">
-      {/* Header */}
-      <header className="px-8 py-6 border-b border-zinc-900 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-lg font-mono uppercase tracking-widest text-white">Design Identity</h1>
-            <p className="text-[10px] text-zinc-500 uppercase tracking-widest mt-0.5">Define your core design primitives</p>
+    <div className="h-screen flex flex-col bg-black text-white font-sans selection:bg-[#0074D9]">
+      {/* Top Bar */}
+      <header className="h-16 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-xl px-8 flex items-center justify-between z-50">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3">
+             <YachtLogo className="w-5 h-5" />
+             <div>
+               <h1 className="text-sm font-mono uppercase tracking-widest text-white leading-none">Design Lab</h1>
+               <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest mt-1">{project?.name || 'Loading Project...'}</p>
+             </div>
+          </div>
+          <div className="h-6 w-px bg-zinc-900" />
+          <div className="flex items-center bg-zinc-900 rounded-lg p-1 border border-zinc-800">
+            <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={14} /></button>
+            <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={14} /></button>
+            <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={14} /></button>
           </div>
         </div>
-        <button 
-          onClick={handleSave}
-          disabled={isSaving}
-          className="flex items-center gap-2 px-6 py-2 bg-white text-black rounded-lg text-xs font-mono font-bold uppercase tracking-widest hover:bg-zinc-200 transition-all disabled:opacity-50"
-        >
-          {isSaving ? <Plus className="animate-spin" size={14} /> : <Save size={14} />}
-          Synchronize Library
-        </button>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 mr-4">
+             <button className="p-2 text-zinc-600 hover:text-white transition-colors"><Undo2 size={16} /></button>
+             <button className="p-2 text-zinc-600 hover:text-white transition-colors"><Redo2 size={16} /></button>
+          </div>
+          <button 
+            onClick={syncChanges}
+            disabled={isSaving}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest text-white hover:bg-zinc-800 transition-all disabled:opacity-50"
+          >
+            {isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}
+            Sync
+          </button>
+          <button 
+            onClick={handleRepublish}
+            disabled={isPublishing}
+            className="px-6 py-2 bg-[#0074D9] rounded-lg text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-white hover:bg-[#0074D9]/80 shadow-[0_0_15px_rgba(0,116,217,0.3)] transition-all disabled:opacity-50"
+          >
+            Republish
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar Controls */}
-        <aside className="w-80 border-r border-zinc-900 bg-zinc-950/50 p-6 space-y-8 overflow-y-auto">
-          <nav className="flex flex-col gap-2">
-            {[
-              { id: 'colors', label: 'Color Theory', icon: Palette },
-              { id: 'typography', label: 'Font Matrix', icon: Type },
-              { id: 'library', label: 'Pattern Library', icon: Layout },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                  activeTab === tab.id 
-                    ? 'bg-zinc-900 text-white border border-zinc-800' 
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                <tab.icon size={16} />
-                <span className="text-xs font-mono uppercase tracking-widest">{tab.label}</span>
-              </button>
-            ))}
-          </nav>
+        {/* Left Panel: Navigation & Global Styles */}
+        <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col overflow-hidden">
+          <div className="flex border-b border-zinc-900 bg-black/40">
+             {[
+               { id: 'pages', icon: Layout, label: 'Tree' },
+               { id: 'styles', icon: Palette, label: 'Brand' },
+               { id: 'assets', icon: ImageIcon, label: 'Media' }
+             ].map(t => (
+               <button 
+                 key={t.id}
+                 onClick={() => setActiveTab(t.id as any)}
+                 className={`flex-1 py-4 flex flex-col items-center gap-1 transition-all ${activeTab === t.id ? 'bg-zinc-900 text-[#0074D9] border-b-2 border-[#0074D9]' : 'text-zinc-600 hover:text-zinc-400'}`}
+               >
+                 <t.icon size={14} />
+                 <span className="text-[8px] font-mono uppercase tracking-widest">{t.label}</span>
+               </button>
+             ))}
+          </div>
 
-          <div className="pt-8 border-t border-zinc-900">
-            {activeTab === 'colors' && (
-              <div className="space-y-6">
-                <h3 className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest mb-4">Color Palette</h3>
-                {Object.entries(design.colors).map(([key, value]) => (
-                  <div key={key} className="space-y-2">
-                    <label className="text-[9px] font-mono text-zinc-500 uppercase flex justify-between">
-                      {key} <span>{value}</span>
-                    </label>
-                    <div className="flex gap-2">
+          <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
+            {activeTab === 'styles' && (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                <section className="space-y-4">
+                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center justify-between">
+                    <span>Brand Palette</span>
+                    <button className="text-[#0074D9] hover:underline">Reset</button>
+                  </label>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    {Object.entries(config.colors).map(([key, value]) => (
+                      <div key={key} className="space-y-1.5">
+                        <span className="text-[8px] font-mono uppercase text-zinc-500">{key}</span>
+                        <div className="flex items-center gap-2 group">
+                          <input 
+                              type="color" 
+                              value={value}
+                              onChange={(e) => setConfig({ ...config, colors: { ...config.colors, [key]: e.target.value } })}
+                              className="w-5 h-5 rounded-sm border border-zinc-800 cursor-pointer bg-transparent"
+                           />
+                           <input 
+                              type="text" 
+                              value={value}
+                              onChange={(e) => setConfig({ ...config, colors: { ...config.colors, [key]: e.target.value } })}
+                              className="bg-zinc-900 border border-zinc-800 text-[9px] font-mono uppercase p-1 w-full text-zinc-400 rounded focus:border-[#0074D9] outline-none"
+                           />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="space-y-4 pt-8 border-t border-zinc-900">
+                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Typography Matrix</label>
+                  <div className="space-y-4">
+                     <div className="space-y-2">
+                       <span className="text-[8px] font-mono uppercase text-zinc-500">Heading Definition</span>
+                       <select 
+                         value={config.fonts.heading}
+                         onChange={(e) => setConfig({...config, fonts: {...config.fonts, heading: e.target.value}})}
+                         className="w-full bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase p-3 text-white focus:ring-1 focus:ring-[#0074D9] outline-none"
+                       >
+                          <option>Inter</option>
+                          <option>Space Grotesk</option>
+                          <option>JetBrains Mono</option>
+                          <option>Outfit</option>
+                          <option>Playfair Display</option>
+                       </select>
+                     </div>
+                     <div className="space-y-2">
+                       <span className="text-[8px] font-mono uppercase text-zinc-500">Body Definition</span>
+                       <select 
+                         value={config.fonts.body}
+                         onChange={(e) => setConfig({...config, fonts: {...config.fonts, body: e.target.value}})}
+                         className="w-full bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase p-3 text-white focus:ring-1 focus:ring-[#0074D9] outline-none"
+                       >
+                          <option>Inter</option>
+                          <option>Outfit</option>
+                          <option>Roboto</option>
+                          <option>Geist</option>
+                          <option>PT Sans</option>
+                       </select>
+                     </div>
+                  </div>
+                </section>
+
+                <section className="space-y-4 pt-8 border-t border-zinc-900">
+                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Component Primitives</label>
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[8px] font-mono uppercase text-zinc-500">Corner Radius</span>
+                        <span className="text-[10px] font-mono text-white">{config.styles.radius}</span>
+                      </div>
                       <input 
-                        type="color" 
-                        value={value}
-                        onChange={(e) => updateColor(key as any, e.target.value)}
-                        className="w-8 h-8 rounded border border-zinc-800 cursor-pointer overflow-hidden"
+                        type="range" min="0" max="36" step="2"
+                        value={parseInt(config.styles.radius)}
+                        onChange={(e) => setConfig({ ...config, styles: { ...config.styles, radius: `${e.target.value}px` } })}
+                        className="w-full h-1 bg-zinc-800 accent-[#0074D9] rounded-lg cursor-pointer" 
                       />
-                      <input 
-                        type="text" 
-                        value={value}
-                        onChange={(e) => updateColor(key as any, e.target.value)}
-                        className="flex-1 bg-zinc-900 border border-zinc-800 rounded px-2 text-[10px] font-mono uppercase"
-                      />
+                    </div>
+                    <div className="space-y-2">
+                      <span className="text-[8px] font-mono uppercase text-zinc-500">Button Style</span>
+                      <div className="grid grid-cols-3 gap-2">
+                         {['filled', 'outline', 'ghost'].map(s => (
+                           <button 
+                             key={s}
+                             onClick={() => setConfig({...config, styles: {...config.styles, buttonStyle: s}})}
+                             className={`py-1.5 rounded text-[8px] font-mono uppercase border transition-all ${config.styles.buttonStyle === s ? 'bg-[#0074D9] border-[#0074D9] text-white' : 'bg-transparent border-zinc-800 text-zinc-500 hover:text-white'}`}
+                           >
+                             {s}
+                           </button>
+                         ))}
+                      </div>
                     </div>
                   </div>
-                ))}
+                </section>
               </div>
             )}
 
-            {activeTab === 'typography' && (
-              <div className="space-y-6">
-                <h3 className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest mb-4">Typography Engine</h3>
-                <FontSelector 
-                  label="Heading Font"
-                  value={design.typography.headingFont}
-                  onSelect={(val) => updateTypo('headingFont', val)}
-                  type="heading"
-                />
-                <FontSelector 
-                  label="Body Font"
-                  value={design.typography.bodyFont}
-                  onSelect={(val) => updateTypo('bodyFont', val)}
-                  type="body"
-                />
-              </div>
-            )}
-
-            {activeTab === 'library' && (
-              <div className="space-y-6">
-                <div className="flex flex-col gap-4">
-                  {design.library.length === 0 ? (
-                    <div className="text-center py-12 space-y-4">
-                      <Square className="mx-auto text-zinc-800" size={32} />
-                      <p className="text-[10px] text-zinc-600 uppercase leading-relaxed font-mono">
-                        No custom blueprints defined.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {design.library.map((item, idx) => (
-                        <div key={idx} className="p-4 bg-zinc-900 border border-zinc-800 rounded-xl relative group">
-                          <div className="flex justify-between items-start mb-1">
-                            <h4 className="text-[10px] font-mono uppercase text-white">{item.name}</h4>
-                            <button 
-                              onClick={() => {
-                                const newLib = [...design.library];
-                                newLib.splice(idx, 1);
-                                setDesign(prev => ({ ...prev, library: newLib }));
-                              }}
-                              className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-500 transition-all"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                          <p className="text-[9px] text-zinc-500 font-sans">{item.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  <button 
-                    onClick={() => setShowPatternModal(true)}
-                    className="mt-4 w-full px-4 py-3 border border-dashed border-zinc-800 text-zinc-500 text-[10px] font-mono uppercase hover:border-zinc-700 hover:text-zinc-300 transition-all rounded-xl flex items-center justify-center gap-2"
-                  >
-                    <Plus size={14} />
-                    Define New Pattern
-                  </button>
+            {activeTab === 'pages' && (
+              <div className="space-y-6 animate-in slide-in-from-left-4 duration-300">
+                <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl space-y-3">
+                  <div className="flex items-center gap-2 text-[#0074D9]">
+                    <Check size={14} />
+                    <span className="text-[10px] font-mono uppercase font-bold">Index Prototype</span>
+                  </div>
+                  <div className="space-y-2 pl-4">
+                     {['Navigation', 'Hero Section', 'Features Grid', 'Pricing Plan', 'Testimonials', 'Footer'].map(n => (
+                       <div key={n} className="flex items-center gap-3 text-zinc-600 group cursor-pointer hover:text-zinc-300">
+                          <Layers size={10} className="group-hover:text-[#0074D9]" />
+                          <span className="text-[9px] font-mono uppercase">{n}</span>
+                       </div>
+                     ))}
+                  </div>
                 </div>
               </div>
+            )}
+
+            {activeTab === 'assets' && (
+               <div className="space-y-6 animate-in slide-in-from-left-4 duration-300">
+                  <div className="flex flex-col gap-4">
+                    <div className="p-8 border border-dashed border-zinc-800 rounded-2xl text-center space-y-3 group hover:border-zinc-700 transition-all cursor-pointer">
+                       <div className="w-10 h-10 bg-zinc-900 rounded-full flex items-center justify-center mx-auto text-zinc-600 group-hover:text-[#0074D9] transition-all">
+                          <Upload size={18} />
+                       </div>
+                       <div>
+                          <p className="text-[10px] font-mono uppercase text-zinc-500">Global Upload</p>
+                          <p className="text-[8px] font-mono text-zinc-700 mt-1 uppercase">Drop assets to use in Customizer</p>
+                       </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                       <div className="aspect-square bg-zinc-900 border border-zinc-800 rounded-lg animate-pulse" />
+                       <div className="aspect-square bg-zinc-900 border border-zinc-800 rounded-lg animate-pulse" />
+                    </div>
+                  </div>
+               </div>
             )}
           </div>
         </aside>
 
-        {/* Preview Stage */}
-        <main className="flex-1 bg-zinc-900 flex items-center justify-center p-12 overflow-y-auto">
-          <div 
-            className="w-full max-w-4xl p-12 bg-black rounded-3xl border border-zinc-800 shadow-2xl space-y-12"
-            style={{ 
-              backgroundColor: design.colors.background,
-              color: design.colors.text,
-              fontFamily: design.typography.bodyFont 
-            }}
-          >
-            {/* Visual Preview */}
-            <section className="space-y-6">
-              <h2 
-                className="text-4xl font-bold tracking-tighter"
-                style={{ 
-                  fontFamily: design.typography.headingFont,
-                  color: design.colors.primary 
-                }}
-              >
-                The Architecture of Design.
-              </h2>
-              <p className="text-lg opacity-80 leading-relaxed font-light">
-                Design is not just what it looks like and feels like. Design is how it works. This identity defines the emotional resonance of your digital presence.
-              </p>
-              
-              <div className="flex gap-4">
-                <button 
-                  className="px-8 py-3 rounded-lg font-bold uppercase tracking-widest text-sm"
-                  style={{ backgroundColor: design.colors.primary, color: design.colors.background }}
-                >
-                  Primary Action
-                </button>
-                <button 
-                  className="px-8 py-3 rounded-lg font-bold border-2 uppercase tracking-widest text-sm"
-                  style={{ borderColor: design.colors.secondary, color: design.colors.secondary }}
-                >
-                  Secondary Layer
-                </button>
-              </div>
-            </section>
-
-            {/* Component Cards */}
-            <div className="grid grid-cols-2 gap-8">
-              <div 
-                className="p-8 rounded-2xl border"
-                style={{ backgroundColor: design.colors.surface, borderColor: design.colors.surface === '#111111' ? '#222222' : design.colors.surface }}
-              >
-                <h4 
-                  className="text-xl font-bold mb-4"
-                  style={{ color: design.colors.accent }}
-                >
-                  Accent Highlight
-                </h4>
-                <p className="text-sm opacity-60 leading-relaxed">
-                  Surface containers provide visual hierarchy and separation between logical modules.
-                </p>
-              </div>
-              <div 
-                className="p-8 rounded-2xl border border-dashed border-zinc-800"
-              >
-                <h4 className="text-xl font-bold mb-4 opacity-40">System Metadata</h4>
-                <div className="space-y-3">
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="flex items-center gap-3">
-                      <Check size={14} className="text-zinc-500" />
-                      <div className="h-1 flex-1 bg-zinc-900 rounded-full" />
-                    </div>
-                  ))}
-                </div>
-              </div>
+        {/* Center: Live App Preview */}
+        <main className="flex-1 bg-[#050505] flex items-center justify-center p-8 relative overflow-hidden">
+          {isLoading ? (
+            <div className="flex flex-col items-center gap-4">
+              <RefreshCw className="animate-spin text-[#0074D9]" size={32} />
+              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Rendering Design Stage...</p>
             </div>
-
-            {/* Spec Footer */}
-            <div className="pt-12 border-t border-zinc-900 flex justify-between text-[10px] font-mono text-zinc-600 uppercase tracking-widest">
-              <span>{design.typography.headingFont} / {design.typography.bodyFont}</span>
-              <div className="flex gap-2">
-                {Object.values(design.colors).map((c, i) => (
-                  <div key={i} className="w-4 h-4 rounded-full border border-zinc-800" style={{ backgroundColor: c }} />
-                ))}
-              </div>
+          ) : (
+            <div className={`h-full transition-all duration-500 shadow-2xl bg-white overflow-hidden rounded-lg ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[420px]'}`}>
+              <iframe 
+                ref={iframeRef}
+                srcDoc={sourceCode}
+                title="Design Stage"
+                className="w-full h-full border-none"
+                sandbox="allow-scripts allow-forms allow-popups"
+              />
             </div>
-          </div>
+          )}
         </main>
-      </div>
-      <AnimatePresence>
-        {showPatternModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-black border border-zinc-800 p-8 rounded-2xl w-full max-w-md space-y-6"
-            >
-              <h2 className="text-sm font-mono uppercase tracking-widest text-white">Define Pattern Blueprint</h2>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Pattern Name</label>
-                  <input 
-                    type="text" 
-                    value={newPattern.name}
-                    onChange={(e) => setNewPattern(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-mono uppercase"
-                    placeholder="e.g. Navigation Header"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[9px] font-mono text-zinc-500 uppercase">Description</label>
-                  <textarea 
-                    value={newPattern.description}
-                    onChange={(e) => setNewPattern(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-xs font-sans h-24"
-                    placeholder="Describe the atomic behavior of this pattern..."
-                  />
+
+        {/* Right Panel: Contextual Inspector */}
+        <aside className="w-85 border-l border-zinc-900 bg-zinc-950 flex flex-col overflow-y-auto">
+          <div className="p-6">
+            {!selectedElement ? (
+              <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-4 opacity-40">
+                <MousePointer2 size={32} className="text-zinc-600" />
+                <div>
+                  <h4 className="text-[10px] font-mono uppercase tracking-widest text-white">Select Component</h4>
+                  <p className="text-[9px] text-zinc-500 font-sans mt-1">Pick any live element on the stage to modify its contents.</p>
                 </div>
               </div>
-              <div className="flex gap-4">
-                <button 
-                  onClick={() => setShowPatternModal(false)}
-                  className="flex-1 py-3 border border-zinc-800 text-zinc-500 rounded font-mono uppercase text-[10px] hover:bg-zinc-900 transition-all"
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={() => {
-                    if (!newPattern.name) return;
-                    setDesign(prev => ({
-                      ...prev,
-                      library: [...(prev.library || []), { ...newPattern, id: Date.now() }]
-                    }));
-                    setShowPatternModal(false);
-                    setNewPattern({ name: '', description: '', type: 'component' });
-                    toast.success('Pattern added to system library');
-                  }}
-                  className="flex-1 py-3 bg-white text-black rounded font-mono uppercase text-[10px] font-bold hover:bg-zinc-200 transition-all"
-                >
-                  Add to Library
-                </button>
-              </div>
-            </motion.div>
+            ) : (
+              <motion.div 
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="space-y-8"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="px-2 py-1 bg-[#111111] border border-[#222222] rounded flex items-center gap-2">
+                       <span className="text-[10px] font-mono uppercase text-[#0074D9] font-bold">{selectedElement.tagName}</span>
+                    </div>
+                  </div>
+                  <button onClick={() => setSelectedElement(null)} className="text-zinc-600 hover:text-white"><X size={16} /></button>
+                </div>
+
+                <section className="space-y-4">
+                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center gap-2">
+                    <TypeIcon size={10} /> Content Strategy
+                  </label>
+                  {selectedElement.tagName === 'IMG' ? (
+                    <div className="space-y-4">
+                       <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+                          <img src={selectedElement.src} className="max-w-full max-h-full object-contain" />
+                       </div>
+                       <label className="block">
+                          <div className="w-full py-3 bg-zinc-900 border border-zinc-800 rounded-xl text-[10px] font-mono font-bold uppercase tracking-widest text-white hover:bg-zinc-800 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                             <Upload size={14} /> Replace Asset
+                          </div>
+                          <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
+                       </label>
+                       <p className="text-[8px] font-mono text-zinc-600 uppercase text-center tracking-tighter">Accepted: PNG, JPG, WEBP. Max 5MB</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <textarea 
+                        value={editableContent}
+                        onChange={(e) => updateElementContent(e.target.value)}
+                        className="w-full bg-black border border-zinc-900 rounded-xl p-4 text-xs text-white focus:outline-none focus:border-[#0074D9] placeholder:text-zinc-700 resize-none font-sans min-h-[120px]"
+                        placeholder="Content source..."
+                      />
+                      <div className="grid grid-cols-2 gap-4">
+                         <div className="space-y-2">
+                            <span className="text-[8px] font-mono uppercase text-zinc-500">Text Color</span>
+                            <input 
+                              type="color" 
+                              value={selectedElement.style.color}
+                              onChange={(e) => updateElementStyles({ color: e.target.value })}
+                              className="w-full h-8 bg-black border border-zinc-900 rounded cursor-pointer" 
+                            />
+                         </div>
+                         <div className="space-y-2">
+                            <span className="text-[8px] font-mono uppercase text-zinc-500">Font Size</span>
+                            <div className="flex items-center gap-2 bg-black border border-zinc-900 rounded px-2">
+                               <input 
+                                 type="text" 
+                                 value={selectedElement.style.fontSize}
+                                 className="bg-transparent text-[10px] font-mono text-white p-1.5 w-full outline-none"
+                               />
+                            </div>
+                         </div>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                <section className="space-y-4 pt-8 border-t border-zinc-900">
+                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center gap-2">
+                    <Settings2 size={10} /> Primitive Logic
+                  </label>
+                  <div className="space-y-4">
+                     <div className="flex justify-between items-center bg-zinc-900/30 p-3 rounded-lg border border-zinc-900">
+                        <span className="text-[9px] font-mono uppercase text-zinc-400">Class Matrix</span>
+                        <span className="text-[8px] font-mono text-[#0074D9] truncate max-w-[120px]">{selectedElement.className || 'none'}</span>
+                     </div>
+                     <button className="w-full py-2 bg-zinc-900 border border-zinc-800 rounded text-[9px] font-mono uppercase text-zinc-500 hover:text-white transition-all">Reset to Blueprint</button>
+                  </div>
+                </section>
+              </motion.div>
+            )}
           </div>
-        )}
-      </AnimatePresence>
+        </aside>
+      </div>
     </div>
   );
-};
-
-export default DesignSystem;
+}

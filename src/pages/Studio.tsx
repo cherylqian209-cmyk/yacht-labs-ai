@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc } from '../firebase';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -49,6 +49,33 @@ export default function Studio({ profile }: { profile: any }) {
       });
     } finally {
       setIsUpgrading(false);
+    }
+  };
+
+  const toggleVisibility = async () => {
+    if (!currentProject || !auth.currentUser) return;
+    const isPublic = currentProject.isPublic ?? true;
+    const newState = !isPublic;
+    
+    const toastId = toast.loading("Updating visibility...");
+    try {
+      await updateDoc(doc(db, 'projects', currentProject.id), {
+        isPublic: newState,
+        updatedAt: serverTimestamp()
+      });
+      
+      try {
+        await updateDoc(doc(db, 'deployments', currentProject.id), {
+          isPublic: newState
+        });
+      } catch (e) {
+        console.warn("Deployment update skipped:", e);
+      }
+      
+      toast.success(newState ? "Project published to gallery" : "Project hidden from gallery", { id: toastId });
+    } catch (error) {
+      console.error("Failed to toggle visibility:", error);
+      toast.error("Failed to update visibility settings.", { id: toastId });
     }
   };
 
@@ -217,7 +244,8 @@ export default function Studio({ profile }: { profile: any }) {
           deployedAt: serverTimestamp(),
           url: brandedUrl,
           liveUrl: `${window.location.origin}/pub/${currentProject.id}`,
-          type: 'main'
+          type: 'main',
+          isPublic: true
         });
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, `deployments/${currentProject.id}`);
@@ -225,6 +253,7 @@ export default function Studio({ profile }: { profile: any }) {
 
       await updateDoc(doc(db, 'projects', currentProject.id), {
         isLaunched: true,
+        isPublic: true,
         updatedAt: serverTimestamp()
       });
 
@@ -278,6 +307,18 @@ export default function Studio({ profile }: { profile: any }) {
               <div className="flex items-center gap-3 mb-1">
                 <h1 className="text-3xl font-mono uppercase tracking-tighter text-white">{currentProject.name}</h1>
                 <span className="px-2 py-0.5 bg-[#001F3F] text-[#0074D9] text-[10px] font-mono uppercase tracking-widest rounded border border-[#0074D9]/30">Live</span>
+                <button 
+                  onClick={toggleVisibility}
+                  className={`flex items-center gap-2 px-2 py-0.5 rounded border text-[10px] font-mono uppercase tracking-widest transition-all ${
+                    (currentProject.isPublic ?? true)
+                      ? 'bg-emerald-950/30 text-emerald-500 border-emerald-900/50 hover:bg-emerald-900/40' 
+                      : 'bg-zinc-900 text-zinc-500 border-zinc-800 hover:text-zinc-300'
+                  }`}
+                  title={(currentProject.isPublic ?? true) ? "Publicly listed in community gallery" : "Hidden from community gallery"}
+                >
+                  {(currentProject.isPublic ?? true) ? <Eye size={12} /> : <EyeOff size={12} />}
+                  {(currentProject.isPublic ?? true) ? 'Public' : 'Private'}
+                </button>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
               <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Mission Control — Distribution & Growth Active</p>

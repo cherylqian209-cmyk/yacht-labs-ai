@@ -138,6 +138,10 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const [isLoading, setIsLoading] = useState(true);
   const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Undo/Redo State
+  const [historyStack, setHistoryStack] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
   
   // Chat Editor State
   const [prompt, setPrompt] = useState('');
@@ -158,26 +162,27 @@ export default function VisualEditor({ profile }: { profile: any }) {
           setProject({ id: snapshot.id, ...data });
           
           if (!sourceCode) {
+            let initialCode = '';
             if (data.architectState?.sourceCode) {
-              setSourceCode(data.architectState.sourceCode);
-              setIsLoading(false);
+              initialCode = data.architectState.sourceCode;
             } else if (data.activeBuildId) {
                try {
                  const docSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
                  if (docSnap.exists()) {
                    const buildData = docSnap.data() as any;
                    const files = parseFiles(buildData.content);
-                   setSourceCode(files['index.html'] || buildData.content);
+                   initialCode = files['index.html'] || buildData.content;
                  }
                } catch (err) {
                  console.error("Error fetching build doc:", err);
-                 handleFirestoreError(err, 'get', `projects/${projectId}/documents/${data.activeBuildId}`);
-               } finally {
-                 setIsLoading(false);
                }
-            } else {
-              setIsLoading(false);
             }
+            if (initialCode) {
+              setSourceCode(initialCode);
+              setHistoryStack([initialCode]);
+              setHistoryIndex(0);
+            }
+            setIsLoading(false);
           } else {
             setIsLoading(false);
           }
@@ -189,12 +194,34 @@ export default function VisualEditor({ profile }: { profile: any }) {
         console.error("VisualEditor Project Listener Error:", error);
         setIsLoading(false);
         handleFirestoreError(error, 'watch', `projects/${projectId}`);
-        if (error instanceof Error && (error.message.includes('permission') || (error as any).code === 'permission-denied')) {
-          toast.error("Permission denied to view build.");
-        }
       }
     );
   }, [projectId]);
+
+  const updateSourceCodeWithHistory = (newCode: string) => {
+    const newStack = historyStack.slice(0, historyIndex + 1);
+    newStack.push(newCode);
+    if (newStack.length > 50) newStack.shift();
+    setHistoryStack(newStack);
+    setHistoryIndex(newStack.length - 1);
+    setSourceCode(newCode);
+  };
+
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      const prevIndex = historyIndex - 1;
+      setHistoryIndex(prevIndex);
+      setSourceCode(historyStack[prevIndex]);
+    }
+  };
+
+  const handleRedo = () => {
+    if (historyIndex < historyStack.length - 1) {
+      const nextIndex = historyIndex + 1;
+      setHistoryIndex(nextIndex);
+      setSourceCode(historyStack[nextIndex]);
+    }
+  };
 
   const handleSave = async () => {
     if (!projectId) return;
@@ -277,7 +304,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
       setActiveThoughts(reasoning);
 
       if (result.content) {
-        setSourceCode(result.content);
+        updateSourceCodeWithHistory(result.content);
         toast.success("Synthesis complete.");
       }
       
@@ -414,6 +441,25 @@ export default function VisualEditor({ profile }: { profile: any }) {
               <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={16} /></button>
               <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={16} /></button>
               <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={16} /></button>
+            </div>
+            <div className="h-6 w-px bg-zinc-900" />
+            <div className="flex items-center gap-1 bg-zinc-900 rounded-lg p-1 border border-zinc-800">
+              <button 
+                onClick={handleUndo} 
+                disabled={historyIndex <= 0}
+                className="p-2 rounded text-zinc-600 hover:text-zinc-400 disabled:opacity-30 transition-all"
+                title="Undo"
+              >
+                <Undo2 size={16} />
+              </button>
+              <button 
+                onClick={handleRedo} 
+                disabled={historyIndex >= historyStack.length - 1}
+                className="p-2 rounded text-zinc-600 hover:text-zinc-400 disabled:opacity-30 transition-all"
+                title="Redo"
+              >
+                <Redo2 size={16} />
+              </button>
             </div>
             <div className="h-6 w-px bg-zinc-900" />
             <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Selected Frame:</span><span className="text-[10px] font-mono text-white uppercase tracking-widest">{viewDevice}</span></div>

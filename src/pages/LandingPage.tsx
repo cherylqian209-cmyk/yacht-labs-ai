@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { collection, query, orderBy, limit, getDocs, where } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
@@ -53,6 +53,7 @@ export default function LandingPage() {
 
         const q = query(
           collection(db, 'deployments'),
+          where('isPublic', '==', true),
           orderBy('deployedAt', 'desc'),
           limit(6)
         );
@@ -193,7 +194,7 @@ export default function LandingPage() {
         </div>
         <div className="hidden md:flex items-center gap-8">
           <a href="/gallery" onClick={(e) => { e.preventDefault(); const el = document.getElementById('gallery'); if(el) el.scrollIntoView({behavior: 'smooth'}); else window.location.href='/gallery' }} className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</a>
-          <a href="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</a>
+          <a href="/studio/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</a>
           <a href="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</a>
           <div className="h-4 w-px bg-zinc-800" />
           <a href="#pricing" onClick={(e) => { e.preventDefault(); document.getElementById('pricing')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
