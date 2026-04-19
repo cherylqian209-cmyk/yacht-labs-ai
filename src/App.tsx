@@ -27,7 +27,7 @@ import Gallery from './pages/Gallery';
 import Marketplace from './pages/Marketplace';
 import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
-import { Documentation } from './pages/Documentation';
+import Documentation from './pages/Documentation';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
 import FeedbackButton from './components/FeedbackButton';
@@ -304,6 +304,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/docs" element={<Documentation />} />
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
         <Route 
           path="/studio/*" 
           element={

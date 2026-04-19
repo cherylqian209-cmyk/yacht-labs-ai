@@ -4,7 +4,7 @@ import { Terminal, Zap, Layers, Rocket, Palette, Brush, Settings } from 'lucide-
 import { motion } from 'framer-motion';
 import { YachtLogo } from '../components/YachtLogo';
 
-export const Documentation: React.FC = () => {
+const Documentation: React.FC = () => {
   return (
     <div className="min-h-screen bg-black text-white selection:bg-blue-500/30">
       {/* Navbar */}
@@ -147,3 +147,5 @@ export const Documentation: React.FC = () => {
     </div>
   );
 };
+
+export default Documentation;

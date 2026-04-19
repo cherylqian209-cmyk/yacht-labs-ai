@@ -193,9 +193,9 @@ export default function LandingPage() {
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </div>
         <div className="hidden md:flex items-center gap-8">
-          <a href="/gallery" onClick={(e) => { e.preventDefault(); const el = document.getElementById('gallery'); if(el) el.scrollIntoView({behavior: 'smooth'}); else window.location.href='/gallery' }} className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</a>
-          <a href="/studio/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</a>
-          <a href="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</a>
+          <Link to="/gallery" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</Link>
+          <Link to="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</Link>
+          <Link to="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</Link>
           <div className="h-4 w-px bg-zinc-800" />
           <a href="#pricing" onClick={(e) => { e.preventDefault(); document.getElementById('pricing')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
           <button 
@@ -772,17 +772,17 @@ export default function LandingPage() {
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Lab</h5>
               <div className="flex flex-col gap-2">
-                <a onClick={() => { if (auth.currentUser) window.location.href = '/studio'; else handleGoogleLogin(); }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</a>
-                <a onClick={() => document.getElementById('gallery')?.scrollIntoView({behavior: 'smooth'})} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Gallery</a>
-                <a href="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</a>
+                <Link to="/studio" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</Link>
+                <Link to="/gallery" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Gallery</Link>
+                <Link to="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</Link>
               </div>
             </div>
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Insights</h5>
               <div className="flex flex-col gap-2">
                 <a href="#vision" onClick={(e) => { e.preventDefault(); document.getElementById('vision')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Manifesto</a>
-                <a href="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</a>
-                <a href="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</a>
+                <Link to="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</Link>
+                <Link to="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</Link>
               </div>
             </div>
             <div className="space-y-4">
