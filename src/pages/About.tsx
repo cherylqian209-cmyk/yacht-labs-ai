@@ -101,11 +101,10 @@ const About = () => {
               </div>
               
               <div className="w-64 h-64 md:w-80 md:h-80 shrink-0 rounded-3xl overflow-hidden border-2 border-[#0074D9] shadow-[0_0_50px_rgba(0,116,217,0.1)] transition-all duration-700 bg-zinc-900">
-                <img 
-                  src="https://picsum.photos/seed/cheryl-qian/800/800" 
-                  alt="Cheryl Qian" 
+                <img
+                  src="/headshot.jpg"
+                  alt="Cheryl Qian"
                   className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
                 />
               </div>
 
