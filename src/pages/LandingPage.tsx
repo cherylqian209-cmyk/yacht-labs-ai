@@ -217,11 +217,23 @@ export default function LandingPage() {
       <section className="px-8 py-12 bg-black border-y border-zinc-900 border-white/5">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8 opacity-40 grayscale hover:grayscale-0 transition-all">
           <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-500">Architecture trusted by founders at</span>
-          <div className="flex flex-wrap justify-center gap-12 md:gap-16">
-            <span className="font-mono text-xl font-bold tracking-tighter uppercase">Vercel</span>
-            <span className="font-mono text-xl font-bold tracking-tighter uppercase">Stripe</span>
-            <span className="font-mono text-xl font-bold tracking-tighter uppercase">Supabase</span>
-            <span className="font-mono text-xl font-bold tracking-tighter uppercase">Prisma</span>
+          <div className="flex flex-wrap justify-center items-center gap-12 md:gap-16">
+            <div className="flex items-center gap-2">
+              <img src="https://svgl.app/library/vercel.svg" alt="Vercel" className="h-5 w-auto invert" referrerPolicy="no-referrer" />
+              <span className="font-mono text-sm font-bold tracking-tighter uppercase whitespace-nowrap">Vercel</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <img src="https://svgl.app/library/stripe.svg" alt="Stripe" className="h-5 w-auto" referrerPolicy="no-referrer" />
+              <span className="font-mono text-sm font-bold tracking-tighter uppercase whitespace-nowrap">Stripe</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <img src="https://svgl.app/library/supabase.svg" alt="Supabase" className="h-5 w-auto" referrerPolicy="no-referrer" />
+              <span className="font-mono text-sm font-bold tracking-tighter uppercase whitespace-nowrap">Supabase</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <img src="https://svgl.app/library/prisma.svg" alt="Prisma" className="h-5 w-auto invert" referrerPolicy="no-referrer" />
+              <span className="font-mono text-sm font-bold tracking-tighter uppercase whitespace-nowrap">Prisma</span>
+            </div>
           </div>
         </div>
       </section>
