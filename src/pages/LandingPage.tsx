@@ -193,9 +193,9 @@ export default function LandingPage() {
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </div>
         <div className="hidden md:flex items-center gap-8">
-          <Link to="/gallery" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Ship Gallery</Link>
           <Link to="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</Link>
           <Link to="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</Link>
+          <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">About</Link>
           <div className="h-4 w-px bg-zinc-800" />
           <a href="#pricing" onClick={(e) => { e.preventDefault(); document.getElementById('pricing')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
           <button 
@@ -576,21 +576,21 @@ export default function LandingPage() {
       <section id="vision" className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
-          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8">
+          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900">
             <img 
-              src="https://picsum.photos/seed/founder/200/200" 
-              alt="Yacht Labs Founder" 
-              className="w-full h-full object-cover grayscale"
+              src="https://picsum.photos/seed/cheryl-qian/400/400" 
+              alt="Cheryl Qian" 
+              className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />
           </div>
           <h3 className="text-3xl font-mono uppercase tracking-tight mb-8">Building for the Builders</h3>
           <p className="text-zinc-400 font-light leading-relaxed text-lg mb-12 italic">
-            "Yacht Labs wasn't built to replace developers. It was built to make founders dangerous. We're shortening the loop from 'what if' to 'it's live' until there's no friction left between intent and existence."
+            "Software creation shouldn't be a privilege of the few or a friction-filled journey for the many. Yacht Labs exists to democratize 'dangerous' developer capability—shortening the loop from intent to existence until there's no friction left between having an idea and having a product."
           </p>
           <div className="flex flex-col items-center">
-            <span className="font-mono text-xs uppercase tracking-widest text-white">Yacht Founder</span>
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#0074D9] mt-1">Batch 01 Captain</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-white">Cheryl Qian</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-[#0074D9] mt-1">Founder & CEO</span>
           </div>
         </div>
       </section>
@@ -773,13 +773,13 @@ export default function LandingPage() {
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Lab</h5>
               <div className="flex flex-col gap-2">
                 <Link to="/studio" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</Link>
-                <Link to="/gallery" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Gallery</Link>
                 <Link to="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</Link>
               </div>
             </div>
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Insights</h5>
               <div className="flex flex-col gap-2">
+                <Link to="/about" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">About</Link>
                 <a href="#vision" onClick={(e) => { e.preventDefault(); document.getElementById('vision')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Manifesto</a>
                 <Link to="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</Link>
                 <Link to="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</Link>
