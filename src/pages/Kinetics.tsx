@@ -30,6 +30,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
+import { useTasks } from '../contexts/TaskContext';
 
 const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content: string, icon: any }) => {
   const [copied, setCopied] = useState(false);
@@ -65,12 +66,15 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
 };
 
 export default function Kinetics({ profile }: { profile: any }) {
+  const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
+  const launchKitTask = tasks.launchKit;
+
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
   
   const [launchPackage, setLaunchPackage] = useState<any>(null);
   const [launchKit, setLaunchKit] = useState<any>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const isGenerating = launchKitTask.status === 'running';
   const [generationTime, setGenerationTime] = useState(0);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [isSavingWebhook, setIsSavingWebhook] = useState(false);
@@ -147,7 +151,8 @@ export default function Kinetics({ profile }: { profile: any }) {
 
   const handleGenerateLaunchKit = async () => {
     if (!launchPackage || isGenerating) return;
-    setIsGenerating(true);
+    
+    startTask('launchKit', { projectId });
     
     const prompt = `You are a viral marketing expert. Based on this product launch package:
     
@@ -160,6 +165,12 @@ export default function Kinetics({ profile }: { profile: any }) {
     
     FORMAT: Output ONLY a JSON object with keys: productHunt, xThread, linkedIn. The values MUST be strings.`;
 
+    const progressInterval = setInterval(() => {
+        updateTask('launchKit', { 
+            progress: Math.min(95, tasks.launchKit.progress + 10) 
+        });
+    }, 1000);
+
     try {
       const response = await chatWithGemini([
         { role: 'user', content: prompt }
@@ -167,13 +178,15 @@ export default function Kinetics({ profile }: { profile: any }) {
       
       const kit = JSON.parse(response.replace(/```json|```/g, ''));
       setLaunchKit(kit);
+      clearInterval(progressInterval);
+      completeTask('launchKit', kit);
       toast.success("Launch Kit Generated");
       trackEvent('launch_kit_generated', { projectId });
     } catch (error) {
+      clearInterval(progressInterval);
       console.error("Kit generation failed:", error);
+      failTask('launchKit', error instanceof Error ? error.message : 'Unknown error');
       toast.error("Generation Failed");
-    } finally {
-      setIsGenerating(false);
     }
   };
 

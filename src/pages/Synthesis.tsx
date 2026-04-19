@@ -9,6 +9,7 @@ import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { trackEvent } from '../lib/analytics';
+import { useTasks } from '../contexts/TaskContext';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction } from '../lib/events';
@@ -64,11 +65,15 @@ const DEVICE_PRESETS = [
 ];
 
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
+  const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
+  const synthesisTask = tasks.synthesis;
+
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
 
   const [prompt, setPrompt] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
+  const isGenerating = synthesisTask.status === 'running';
+  const generationProgress = synthesisTask.progress;
   const [generationTime, setGenerationTime] = useState(0);
   const [targetOutput, setTargetOutput] = useState<'app' | 'landing'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
@@ -76,6 +81,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
   const [activeFileIndex, setActiveFileIndex] = useState(0);
+  const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
+  const [isValidating, setIsValidating] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const handleUpdateBuildMetadata = async (buildId: string) => {
     const toastId = toast.loading("Updating build metadata...");
@@ -91,10 +99,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       toast.error("Update failed", { id: toastId });
     }
   };
-  const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
-  const [isValidating, setIsValidating] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
-  const [generationProgress, setGenerationProgress] = useState(0);
   const [buildCount, setBuildCount] = useState(0);
   const [previousBuilds, setPreviousBuilds] = useState<any[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -362,13 +366,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       return;
     }
     
-    const controller = new AbortController();
-    setAbortController(controller);
-    setIsGenerating(true);
-    setLastBuild(null);
-    setGenerationProgress(0);
-    const toastId = toast.loading("Synthesizing your vision...");
-    
     // Check plan limits
     const limit = profile?.isPro ? 10 : 3;
     if (buildCount >= limit) {
@@ -379,16 +376,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           onClick: handleUpgrade
         } : undefined
       });
-      setIsGenerating(false);
-      toast.dismiss(toastId);
       return;
     }
 
+    const controller = new AbortController();
+    setAbortController(controller);
+    startTask('synthesis', { projectId, targetOutput, prompt });
+    setLastBuild(null);
+    const toastId = toast.loading("Synthesizing your vision (running in background)...");
+    
     const progressInterval = setInterval(() => {
-      setGenerationProgress(prev => {
-        if (prev >= 98) return 98; // Cap at 98% until actually done
-        const increment = prev < 50 ? 5 : (prev < 80 ? 2 : 0.5);
-        return prev + increment;
+      updateTask('synthesis', { 
+        progress: Math.min(98, tasks.synthesis.progress + (tasks.synthesis.progress < 50 ? 5 : (tasks.synthesis.progress < 80 ? 2 : 0.5))) 
       });
     }, 500);
     
@@ -407,9 +406,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             ], "You are a naming assistant. Return only a concise, professional title for the given project context.");
             if (titleResponseText) {
               generatedTitle = titleResponseText.trim()
-                .replace(/^["']|["']$/g, '') // Remove quotes
-                .replace(/\[.*?\]/g, '') // Remove [FILE: ...] or [PROJECT ...]
-                .replace(/```.*?```/gs, '') // Remove code blocks if AI added them
+                .replace(/^["']|["']$/g, '') 
+                .replace(/\[.*?\]/g, '') 
+                .replace(/```.*?```/gs, '') 
                 .trim();
               
               if (!generatedTitle) {
@@ -431,7 +430,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             designPrompt = await generateDesignPrompt(targetOutput, prompt + "\n\nCRITICAL FIX: " + (validation.reason || "Ensure the output strictly follows the requested project goals."));
           }
           setIsValidating(false);
-          setGenerationProgress(99); // Final stretch
+          updateTask('synthesis', { progress: 99 });
 
           if (controller.signal.aborted) return;
 
@@ -445,94 +444,58 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             ownerId: auth.currentUser?.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-            folderId: null // Ensure it goes to Uncategorized
+            folderId: null 
           });
 
-        setLastBuild({
+        const buildResult = {
           brief: designPrompt,
           files: parsed,
           docId: docRef.id,
           title: generatedTitle.slice(0, 50)
-        });
+        };
+
+        setLastBuild(buildResult);
         setActiveFileIndex(0);
 
         // Set to 100% immediately when done
         clearInterval(progressInterval);
-        setGenerationProgress(100);
+        completeTask('synthesis', buildResult);
 
-        // Small delay to ensure 100% is seen before showing the build
-        setTimeout(() => {
-          setLastBuild({
-            brief: designPrompt,
-            files: parsed,
-            docId: docRef.id,
-            title: generatedTitle.slice(0, 50)
-          });
-          setActiveFileIndex(0);
-
-          toast.success("Synthesis Complete", {
+        toast.success("Synthesis Complete", {
             description: `Your ${targetOutput} design build has been generated and saved.`,
             id: toastId
-          });
-          
-          triggerSyntheticFeedback(projectId);
-          trackEvent('synthesis_complete', { projectId, targetOutput });
-          if (auth.currentUser) {
+        });
+        
+        triggerSyntheticFeedback(projectId);
+        trackEvent('synthesis_complete', { projectId, targetOutput });
+        if (auth.currentUser) {
             trackUserAction(auth.currentUser.uid, 'synthesis_complete', `Synthesized ${targetOutput} build: ${generatedTitle}`, 'Synthesis', projectId);
-          }
+        }
 
-          // Reset form
-          setPrompt('');
-        }, 150);
+        // Reset local prompt form
+        setPrompt('');
       } else {
         throw new Error("No prompt generated");
       }
     } catch (error: any) {
+      clearInterval(progressInterval);
       if (error.name === 'AbortError') {
-        toast.error("Generation Cancelled", { id: toastId });
-      } else if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
-        console.error('Generation failed (403):', error);
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
-          id: toastId,
-          action: {
-            label: "Select Key",
-            onClick: handleSelectKey
-          }
-        });
-        handleSelectKey();
-      } else if (error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED') || error.message?.includes('Quota exceeded')) {
-        console.error('Generation failed (429):', error);
-        toast.error("API Limit Reached", {
-          description: "The AI labs are currently at peak capacity. Please wait a moment or upgrade to a Pro key for dedicated synthesis bandwidth.",
-          id: toastId,
-          action: {
-            label: "Upgrade",
-            onClick: handleUpgrade
-          }
-        });
+        failTask('synthesis', 'Generation cancelled');
       } else {
         console.error('Generation failed:', error);
-        toast.error("Synthesis Failed", {
-          description: error.message?.startsWith('{') ? "The build engine encountered a capacity error. Please try again in 60 seconds." : (error.message || "An unexpected error occurred."),
-          id: toastId
-        });
+        const errorMsg = error.message || "An unexpected error occurred.";
+        failTask('synthesis', errorMsg);
+        toast.error("Synthesis Failed", { description: errorMsg, id: toastId });
       }
     } finally {
       clearInterval(progressInterval);
-      setTimeout(() => {
-        setIsGenerating(false);
-        setGenerationProgress(0);
-        setAbortController(null);
-      }, 300); // Faster transition
+      setAbortController(null);
     }
   };
 
   const handleCancel = () => {
     if (abortController) {
       abortController.abort();
-      setIsGenerating(false);
-      setGenerationProgress(0);
       toast.info("Build Cancelled");
     }
   };

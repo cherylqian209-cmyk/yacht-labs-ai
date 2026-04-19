@@ -53,7 +53,8 @@ import { db, auth } from '../firebase';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
-import { YachtLogo } from '../components/YachtLogo';
+import { parseFiles } from '../lib/parser';
+import { useTasks } from '../contexts/TaskContext';
 
 // --- Types ---
 
@@ -70,65 +71,10 @@ interface ProjectState {
   };
 }
 
-// --- Parsing Utilities ---
-
-const cleanHtml = (text: string) => {
-  let cleaned = text;
-  // Remove <thought>...</thought>
-  cleaned = cleaned.replace(/<thought>[\s\S]*?<\/thought>/g, '');
-  // Remove [Project Architecture Initialized] (case-insensitive)
-  cleaned = cleaned.replace(/\[Project Architecture Initialized\]/gi, '');
-  
-  // Remove specific preamble markers
-  cleaned = cleaned.replace(/Yacht Labs Synthesis Engine:?/gi, '');
-  cleaned = cleaned.replace(/Synthesizing architecture.../gi, '');
-
-  // Remove markdown code blocks if they wrap the entire content
-  cleaned = cleaned.trim();
-  
-  // Handle cases where the entire output is wrapped in a markdown code block
-  if (cleaned.startsWith('```')) {
-    const lines = cleaned.split('\n');
-    if (lines[0].startsWith('```')) {
-      lines.shift();
-    }
-    if (lines[lines.length - 1].startsWith('```')) {
-      lines.pop();
-    }
-    cleaned = lines.join('\n').trim();
-  }
-  
-  return cleaned;
-};
-
-const parseFiles = (text: string) => {
-  const cleaned = cleanHtml(text);
-  const files: Record<string, string> = {};
-  
-  const parts = cleaned.split(/\[\s*FILE:\s*(.*?)\s*\]/gi);
-  
-  if (parts.length === 1) {
-    const codeBlockMatch = cleaned.match(/```(?:html|css|javascript|js|typescript|ts|md)?\s*([\s\S]*?)```/i);
-    files['index.html'] = codeBlockMatch ? codeBlockMatch[1].trim() : cleaned;
-  } else {
-    for (let i = 1; i < parts.length; i += 2) {
-      const name = parts[i].trim();
-      let content = parts[i + 1]?.trim() || '';
-      if (content.startsWith('```')) {
-        const lines = content.split('\n');
-        if (lines[0].startsWith('```')) lines.shift();
-        if (lines[lines.length - 1].startsWith('```')) lines.pop();
-        content = lines.join('\n').trim();
-      }
-      if (content.endsWith('```')) content = content.slice(0, -3).trim();
-      files[name] = content;
-    }
-  }
-  if (Object.keys(files).length === 0 && cleaned.length > 0) files['index.html'] = cleaned;
-  return files;
-};
-
 export default function VisualEditor({ profile }: { profile: any }) {
+  const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
+  const refinementTask = tasks.refinement;
+
   const [searchParams] = useSearchParams();
   const [projectId, setProjectId] = useState<string | null>(searchParams.get('project'));
   const navigate = useNavigate();
@@ -143,9 +89,10 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const [historyStack, setHistoryStack] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   
+  const isProcessing = refinementTask.status === 'running';
+  
   // Chat Editor State
   const [prompt, setPrompt] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
   const [history, setHistory] = useState<{ role: 'user' | 'assistant', content: string, thoughts?: string[] }[]>([]);
   const [activeThoughts, setActiveThoughts] = useState<string[]>([]);
 
@@ -267,13 +214,13 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const handleChatEdit = async () => {
     if (!prompt.trim() || isProcessing) return;
     
-    setIsProcessing(true);
+    startTask('refinement', { prompt, projectId });
     setActiveThoughts(['Editor is initializing...', 'Parsing source architecture...']);
     setHistory(prev => [...prev, { role: 'user', content: prompt }]);
     const currentPrompt = prompt;
     setPrompt('');
 
-    const toastId = toast.loading(`Editor is modifying source code...`);
+    const toastId = toast.loading(`Editor is modifying source code (working in background)...`);
     
     // Simulate real-time thinking progress
     const thoughtInterval = setInterval(() => {
@@ -288,6 +235,10 @@ export default function VisualEditor({ profile }: { profile: any }) {
         if (prev.length >= 6) return prev;
         const nextThought = genericThoughts[Math.floor(Math.random() * genericThoughts.length)];
         return Array.from(new Set([...prev, nextThought]));
+      });
+      
+      updateTask('refinement', { 
+        progress: Math.min(95, tasks.refinement.progress + 5) 
       });
     }, 1500);
 
@@ -304,7 +255,10 @@ export default function VisualEditor({ profile }: { profile: any }) {
       setActiveThoughts(reasoning);
 
       if (result.content) {
-        updateSourceCodeWithHistory(result.content);
+        const files = parseFiles(result.content);
+        const newCode = files['index.html'] || result.content;
+        updateSourceCodeWithHistory(newCode);
+        completeTask('refinement', { newCode, reasoning });
         toast.success("Synthesis complete.");
       }
       
@@ -320,11 +274,11 @@ export default function VisualEditor({ profile }: { profile: any }) {
     } catch (error) {
       clearInterval(thoughtInterval);
       console.error("Edit failed:", error);
+      failTask('refinement', error instanceof Error ? error.message : 'Unknown error');
       toast.error("Synthesis refinement failed.");
       setHistory(prev => [...prev, { role: 'assistant', content: "I encountered an error while synthesizing those changes." }]);
       setActiveThoughts([]);
     } finally {
-      setIsProcessing(false);
       toast.dismiss(toastId);
     }
   };

@@ -504,15 +504,20 @@ export default function LandingPage() {
             </div>
 
             {/* Pro Tier */}
-            <div className="bg-zinc-100 text-black p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between">
+            <div className="bg-zinc-100 text-black p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between border-4 border-[#0074D9]/20">
               <div>
-                <h4 className="text-lg font-mono uppercase mb-2">Pro Lab</h4>
+                <div className="flex justify-between items-start mb-2">
+                  <h4 className="text-lg font-mono uppercase">Pro Lab</h4>
+                  <span className="bg-[#0074D9] text-white text-[8px] font-mono px-2 py-1 rounded">MOST POPULAR</span>
+                </div>
                 <p className="text-3xl font-mono mb-6">$99 <span className="text-sm opacity-50">/ month</span></p>
                 <ul className="space-y-3 mb-8 text-xs font-medium">
-                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Unlimited Projects</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Advanced Synthesis</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Real-time Mission Control</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} /> Autopilot Growth Engine</li>
+                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-[#0074D9]" /> UNLIMITED Projects & Hosting</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> 1,000 AI Synthesis Builds /mo</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> 5,000 Visual Logic Edits /mo</li>
+                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-[#0074D9]" /> ALL Marketplace Assets FREE</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> Advanced Autopilot Engine</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> Real-time Mission Control</li>
                 </ul>
               </div>
               <button 
@@ -521,9 +526,9 @@ export default function LandingPage() {
                   else handleUpgrade('pro');
                 }}
                 disabled={isUpgrading}
-                className="w-full py-3.5 bg-black text-white rounded-xl font-mono uppercase text-[10px] tracking-widest hover:bg-zinc-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-4 bg-[#0074D9] text-white rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-[#0074D9]/90 transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : 'Go Pro'}
+                {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : 'Scale to Pro'}
               </button>
             </div>
           </div>

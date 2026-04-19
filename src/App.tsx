@@ -50,6 +50,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 
 import { YachtLogo } from './components/YachtLogo';
+import { TaskProvider, useTasks } from './contexts/TaskContext';
 
 const Sidebar = ({ user }: { user: any }) => {
   const location = useLocation();
@@ -213,20 +214,65 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <Router>
-        <AppContent 
-          user={user} 
-          profile={profile} 
-          pendingSurvey={pendingSurvey} 
-          setPendingSurvey={setPendingSurvey} 
-        />
-      </Router>
+      <TaskProvider>
+        <Router>
+          <AppContent 
+            user={user} 
+            profile={profile} 
+            pendingSurvey={pendingSurvey} 
+            setPendingSurvey={setPendingSurvey} 
+          />
+        </Router>
+      </TaskProvider>
     </ErrorBoundary>
+  );
+}
+
+function BackgroundTaskTracker() {
+  const { tasks } = useTasks();
+  const location = useLocation();
+
+  // If we are already on a page that shows task progress, we might not need this.
+  // But for "background" awareness, showing a small floating indicator if navigating away.
+  const activeTasks = Object.values(tasks).filter(t => t.status === 'running');
+  
+  if (activeTasks.length === 0) return null;
+
+  return (
+    <div className="fixed bottom-24 left-8 z-50 flex flex-col gap-2">
+      {activeTasks.map(task => (
+        <motion.div 
+          key={task.id}
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="bg-black/80 backdrop-blur-md border border-[#0074D9]/30 rounded-lg p-3 flex items-center gap-4 shadow-2xl min-w-[200px]"
+        >
+          <div className="relative w-8 h-8 flex items-center justify-center">
+             <motion.div 
+                animate={{ rotate: 360 }}
+                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                className="absolute inset-0 border-2 border-[#0074D9]/20 border-t-[#0074D9] rounded-full"
+             />
+             <Zap size={14} className="text-[#0074D9]" />
+          </div>
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-widest text-white">Synthesizing {task.type}...</p>
+            <div className="w-24 h-1 bg-zinc-800 rounded-full mt-1 overflow-hidden">
+               <div 
+                className="h-full bg-[#0074D9] transition-all duration-500" 
+                style={{ width: `${task.progress}%` }} 
+               />
+            </div>
+          </div>
+        </motion.div>
+      ))}
+    </div>
   );
 }
 
 function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
+  const { tasks } = useTasks();
   const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
 
   // Track page views
@@ -238,6 +284,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
     <>
       <Toaster position="top-right" theme="dark" />
       <FeedbackButton user={user} />
+      <BackgroundTaskTracker />
       {pendingSurvey && (
         <SentimentSurvey 
           deploymentId={pendingSurvey.id} 

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
-import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc } from '../firebase';
+import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy } from '../firebase';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff, FileText, ShoppingBag, Edit3, X, Save } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
@@ -21,18 +21,133 @@ enum OperationType {
   WRITE = 'write',
 }
 
+const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], projectId: string, onDelete: (id: string, name: string) => void, onEdit: (build: any) => void }) => {
+  return (
+    <div className="space-y-4">
+      {builds.length === 0 ? (
+        <div className="p-8 text-center bg-[#0A0A0A] border border-[#222222] border-dashed rounded-xl">
+          <p className="text-[10px] font-mono text-[#555555] uppercase tracking-widest leading-relaxed">
+            No builds found. <br/> Initialize a build in the labs to begin.
+          </p>
+        </div>
+      ) : (
+        builds.slice(0, 10).map((build) => (
+          <div key={build.id} className="group relative bg-[#0A0A0A] border border-[#1A1A1A] rounded-2xl overflow-hidden hover:border-[#333] transition-all flex flex-col sm:flex-row">
+            {/* Visual Preview */}
+            <div className="w-full sm:w-48 aspect-video sm:aspect-square bg-[#050505] border-b sm:border-b-0 sm:border-r border-[#1A1A1A] relative overflow-hidden flex items-center justify-center shrink-0">
+               {build.content && (
+                 <iframe 
+                   srcDoc={build.content}
+                   className="w-[1000px] h-[1000px] scale-[0.15] sm:scale-[0.18] pointer-events-none origin-center opacity-40 group-hover:opacity-100 transition-opacity"
+                   title="Build preview"
+                 />
+               )}
+               <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] to-transparent opacity-40" />
+            </div>
+
+            <div className="p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <div className="flex justify-between items-start mb-2">
+                  <h4 className="text-sm text-white font-mono uppercase tracking-tight truncate pr-4">{build.title || 'Untitled Build'}</h4>
+                  <div className="flex gap-1">
+                    <button 
+                      onClick={() => onEdit(build)}
+                      className="p-1.5 bg-[#111] border border-[#222] rounded hover:bg-white hover:text-black transition-all"
+                      title="Edit Metadata"
+                    >
+                      <Edit3 size={12} />
+                    </button>
+                    <button 
+                      onClick={() => onDelete(build.id, build.title)}
+                      className="p-1.5 bg-[#111] border border-[#222] rounded hover:bg-red-900/30 hover:border-red-900/50 hover:text-red-500 transition-all text-[#333]"
+                      title="Purge Build"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[10px] text-[#555] font-sans leading-relaxed line-clamp-2 mb-4">
+                  {build.description || 'No description provided for this architectural synthesis.'}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between mt-auto">
+                <div className="flex items-center gap-2">
+                  <p className="text-[9px] font-mono text-[#555] uppercase">{formatDate(build.createdAt)}</p>
+                  {build.type === 'app_template' && (
+                    <span className="text-[8px] px-1.5 py-0.5 bg-blue-900/40 text-blue-400 rounded border border-blue-500/20 uppercase font-mono">Template</span>
+                  )}
+                </div>
+                <Link 
+                  to={`/studio/build?project=${projectId}&build=${build.id}`}
+                  className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-[#0074D9] hover:text-[#7FDBFF] transition-colors"
+                >
+                  Open Workbench <ExternalLink size={10} />
+                </Link>
+              </div>
+            </div>
+          </div>
+        ))
+      )}
+      {builds.length > 10 && (
+         <Link 
+          to={`/studio/build?project=${projectId}`}
+          className="block text-center p-3 bg-[#0A0A0A] border border-[#1A1A1A] rounded-xl text-[9px] font-mono uppercase tracking-widest text-[#555] hover:text-[#888] transition-colors"
+         >
+          View all {builds.length} builds in Build Lab
+         </Link>
+      )}
+    </div>
+  );
+};
+
 export default function Studio({ profile }: { profile: any }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project');
   
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any>(null);
+  const [builds, setBuilds] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchStep, setLaunchStep] = useState(0);
   const [isUpgrading, setIsUpgrading] = useState(false);
+
+  // Edit State
+  const [editingBuild, setEditingBuild] = useState<any>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const startEditing = (build: any) => {
+    setEditingBuild(build);
+    setEditTitle(build.title || '');
+    setEditDesc(build.description || '');
+  };
+
+  const handleUpdateBuildMetadata = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBuild || !projectId || !auth.currentUser) return;
+
+    setIsSaving(true);
+    const toastId = toast.loading("Updating build identity...");
+    try {
+      await updateDoc(doc(db, `projects/${projectId}/documents`, editingBuild.id), {
+        title: editTitle,
+        description: editDesc,
+        updatedAt: serverTimestamp()
+      });
+      toast.success("Build identity refined", { id: toastId });
+      setEditingBuild(null);
+    } catch (error) {
+      console.error("Update failed:", error);
+      toast.error("Failed to update build", { id: toastId });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleUpgrade = async (plan: string = 'pro') => {
     if (!auth.currentUser) {
@@ -115,6 +230,27 @@ export default function Studio({ profile }: { profile: any }) {
   }, [projectId]);
 
   useEffect(() => {
+    if (!projectId || !auth.currentUser) {
+      setBuilds([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, `projects/${projectId}/documents`),
+      orderBy('createdAt', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const b = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setBuilds(b);
+    }, (error) => {
+      console.error("Studio Builds Listener Error:", error);
+    });
+
+    return unsubscribe;
+  }, [projectId]);
+
+  useEffect(() => {
     if (searchParams.get('upgrade') === 'true' && !profile?.isPro) {
       handleUpgrade();
       // Remove the param after triggering
@@ -177,6 +313,20 @@ export default function Studio({ profile }: { profile: any }) {
       setSearchParams({ project: docRef.id });
     } catch (error) {
       console.error('Failed to create project:', error);
+    }
+  };
+
+  const handleDeleteBuild = async (id: string, name: string) => {
+    if (!projectId || !auth.currentUser) return;
+    if (!window.confirm(`Are you sure you want to delete build "${name}"?`)) return;
+
+    const toastId = toast.loading(`Deleting build...`);
+    try {
+      await deleteDoc(doc(db, `projects/${projectId}/documents`, id));
+      toast.success("Build deleted", { id: toastId });
+    } catch (error) {
+      console.error("Delete build failed:", error);
+      toast.error("Failed to delete build", { id: toastId });
     }
   };
 
@@ -384,6 +534,11 @@ export default function Studio({ profile }: { profile: any }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <section>
+            <h2 className="tech-label mb-6">Build History</h2>
+            <BuildList builds={builds} projectId={currentProject.id} onDelete={handleDeleteBuild} onEdit={startEditing} />
+          </section>
+
+          <section>
             <h2 className="tech-label mb-6">Live Distribution Log</h2>
             <div className="space-y-4">
               {userEvents.length === 0 ? (
@@ -565,6 +720,7 @@ export default function Studio({ profile }: { profile: any }) {
                 { label: 'Synthesis', path: '/studio/build', icon: Folder, desc: 'Generate assets & bait' },
                 { label: 'Kinetics', path: '/studio/ship', icon: Rocket, desc: 'Deploy technical build' },
                 { label: 'Edit', path: '/studio/edit', icon: Palette, desc: 'Visual drag & drop builder' },
+                { label: 'Marketplace', path: '/studio/marketplace', icon: ShoppingBag, desc: 'Acquire premium blueprints' },
                 { label: 'Design', path: '/studio/design', icon: Brush, desc: 'Develop core design system' },
               ].map((lab) => (
                 <Link 
@@ -581,6 +737,14 @@ export default function Studio({ profile }: { profile: any }) {
                   <p className="text-xs text-zinc-500">{lab.desc}</p>
                 </Link>
               ))}
+            </section>
+
+            <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-100">Synthesis Gallery</h2>
+                <FileText size={16} className="text-zinc-500" />
+              </div>
+              <BuildList builds={builds} projectId={currentProject.id} onDelete={handleDeleteBuild} onEdit={startEditing} />
             </section>
 
             <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
@@ -851,6 +1015,69 @@ export default function Studio({ profile }: { profile: any }) {
                   className="flex-1 py-3 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-colors"
                 >
                   Create
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {editingBuild && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-[#0A0A0A] border border-[#222] p-8 rounded-3xl w-full max-w-lg shadow-[0_0_100px_rgba(255,255,255,0.05)]"
+          >
+            <div className="flex justify-between items-center mb-8">
+              <h2 className="text-xl font-mono uppercase tracking-tighter text-white">Refine Build Identity</h2>
+              <button 
+                onClick={() => setEditingBuild(null)}
+                className="w-10 h-10 bg-[#111] border border-[#222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] transition-colors"
+              >
+                <X size={18} className="text-[#888]" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateBuildMetadata} className="space-y-6">
+              <div>
+                <label className="tech-label mb-2 block text-[#555]">Deployment Title</label>
+                <input 
+                  type="text" 
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  placeholder="App Name..."
+                  className="tech-input"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="tech-label mb-2 block text-[#555]">Strategic Description</label>
+                <textarea 
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  placeholder="What is this build solving?"
+                  className="tech-input h-32 resize-none py-4"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-4 pt-4">
+                 <button 
+                  type="button"
+                  onClick={() => setEditingBuild(null)}
+                  className="flex-1 py-4 border border-[#222] text-[#888] rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-[#111] transition-all"
+                >
+                  Discard
+                </button>
+                <button 
+                  type="submit"
+                  disabled={isSaving}
+                  className="flex-1 py-4 bg-white text-black rounded-xl font-mono uppercase text-xs tracking-widest font-bold hover:bg-[#E0E0E0] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isSaving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                  {isSaving ? 'Compiling Changes...' : 'Save Refinement'}
                 </button>
               </div>
             </form>

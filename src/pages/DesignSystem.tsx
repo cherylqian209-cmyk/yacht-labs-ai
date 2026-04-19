@@ -34,8 +34,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { db, auth, doc, onSnapshot, updateDoc, serverTimestamp, collection, addDoc, getDoc } from '../firebase';
 import { toast } from 'sonner';
 import { trackUserAction } from '../lib/events';
-import { YachtLogo } from '../components/YachtLogo';
 import { handleFirestoreError } from '../lib/firebaseUtils';
+import { parseFiles } from '../lib/parser';
 
 // --- Injection Script ---
 const SELECTION_SCRIPT = `
@@ -254,8 +254,11 @@ export default function DesignSystem({ profile }: { profile: any }) {
             }
           }
           if (code) {
+             const files = parseFiles(code);
+             const targetCode = files['index.html'] || code;
+             
              // Inject script into code
-             const injectedCode = code.replace('</body>', `<script>${SELECTION_SCRIPT}</script></body>`);
+             const injectedCode = targetCode.replace('</body>', `<script>${SELECTION_SCRIPT}</script></body>`);
              setSourceCode(injectedCode);
           }
           setIsLoading(false);
@@ -394,7 +397,6 @@ export default function DesignSystem({ profile }: { profile: any }) {
       <header className="h-16 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-xl px-8 flex items-center justify-between z-50">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-             <YachtLogo className="w-5 h-5" />
              <div>
                <h1 className="text-sm font-mono uppercase tracking-widest text-white leading-none">Design Lab</h1>
                <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest mt-1">{project?.name || 'Loading Project...'}</p>

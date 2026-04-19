@@ -17,6 +17,7 @@ import ReactMarkdown from 'react-markdown';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { trackUserAction } from '../lib/events';
+import { useTasks } from '../contexts/TaskContext';
 
 const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) => void, isTyping: boolean }) => {
   const [input, setInput] = useState('');
@@ -51,13 +52,16 @@ const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) =
 };
 
 export default function Inference({ profile }: { profile: any }) {
+  const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
+  const synthesisTask = tasks.synthesis; // Synthesis is the umbrella for 'Accelerator' and 'The Assembler'
+
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const projectId = searchParams.get('project');
   
   const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
-  const [isAccelerating, setIsAccelerating] = useState(false);
+  const isAccelerating = synthesisTask.status === 'running' && synthesisTask.metadata?.source === 'inference';
   const [generationTime, setGenerationTime] = useState(0);
   const [cooldown, setCooldown] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -94,13 +98,19 @@ export default function Inference({ profile }: { profile: any }) {
       return;
     }
 
-    setIsAccelerating(true);
+    startTask('synthesis', { projectId, idea, source: 'inference' });
     setIsTyping(true);
 
     if (!profile?.isPro) {
       setCooldown(true);
       setTimeLeft(60); // 60s cooldown for free tier
     }
+
+    const progressInterval = setInterval(() => {
+        updateTask('synthesis', { 
+            progress: Math.min(95, tasks.synthesis.progress + 5) 
+        });
+    }, 1000);
 
     const prompt = `You are a world-class GTM (Go-To-Market) strategist and technical architect. 
     Generate a complete "App Template Specification" for this product idea: "${idea}".
@@ -144,7 +154,7 @@ export default function Inference({ profile }: { profile: any }) {
       });
 
       // Save to Asset Vault (Synthesis)
-      await addDoc(collection(db, `projects/${projectId}/documents`), {
+      const docRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
         title: `App Template: ${idea.slice(0, 30)}${idea.length > 30 ? '...' : ''}`,
         content: cleanedResponse,
         type: 'app_template',
@@ -155,6 +165,9 @@ export default function Inference({ profile }: { profile: any }) {
       });
 
       trackUserAction(auth.currentUser.uid, 'app_template_generated', `Generated app template for: ${idea}`, 'Inference', projectId);
+
+      clearInterval(progressInterval);
+      completeTask('synthesis', { cleanedResponse, docId: docRef.id });
 
       toast.success("App Template Generated", {
         description: "Redirecting to Build Lab to synthesize the blueprint..."
@@ -167,7 +180,10 @@ export default function Inference({ profile }: { profile: any }) {
         navigate(`/studio/build?project=${projectId}&spec=${encodeURIComponent(cleanedResponse)}`);
       }, 1500);
     } catch (error: any) {
+      clearInterval(progressInterval);
       console.error('Acceleration failed:', error);
+      failTask('synthesis', error.message || 'Acceleration failed');
+      
       if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
         toast.error("API Key Required", {
           description: "Your project requires a custom Gemini API key to proceed. Please select one.",
@@ -180,16 +196,12 @@ export default function Inference({ profile }: { profile: any }) {
             }
           }
         });
-        if ((window as any).aistudio) {
-          (window as any).aistudio.openSelectKey();
-        }
       } else {
         toast.error("Acceleration Failed", {
           description: error.message || "An unexpected error occurred."
         });
       }
     } finally {
-      setIsAccelerating(false);
       setIsTyping(false);
     }
   };
