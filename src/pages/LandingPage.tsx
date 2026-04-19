@@ -426,7 +426,7 @@ export default function LandingPage() {
           { title: 'Think', desc: 'AI-driven task management and document synthesis. Plan your next move with intelligence.', icon: Sparkles },
           { title: 'Build', desc: 'The Assembler. Turn raw, messy research into investor decks or landing pages.', icon: Layers },
           { title: 'Ship', desc: 'The Engine. Automation and deployment layer. Ideas are static, Ship makes them move.', icon: Zap },
-          { title: 'Edit', desc: 'The Architect Lab. Visual drag-and-drop builder to craft your presence without shifting pixels.', icon: Palette },
+          { title: 'Edit', desc: 'The editor. Visual drag-and-drop builder to craft your presence without shifting pixels.', icon: Palette },
           { title: 'Design', desc: 'The Identity Lab. Architect your system primitives: from typography scales to reactive color theories.', icon: Brush },
           { title: 'Documentation', desc: 'Real-time collaborative documentation and planning.', icon: ArrowRight },
         ].map((f, i) => (

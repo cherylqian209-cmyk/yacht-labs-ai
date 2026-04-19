@@ -47,7 +47,7 @@ import {
   Settings as SettingsIcon,
   Store
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 import { YachtLogo } from './components/YachtLogo';
 

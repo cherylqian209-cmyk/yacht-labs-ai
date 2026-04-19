@@ -51,11 +51,13 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
 import { YachtLogo } from '../components/YachtLogo';
 
 // --- Types ---
+
+import { handleFirestoreError } from '../lib/firebaseUtils';
 
 interface ProjectState {
   id: string;
@@ -133,6 +135,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
   
   const [project, setProject] = useState<ProjectState | null>(null);
   const [sourceCode, setSourceCode] = useState<string>('');
+  const [isLoading, setIsLoading] = useState(true);
   const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isSaving, setIsSaving] = useState(false);
   
@@ -143,28 +146,54 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const [activeThoughts, setActiveThoughts] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId) {
+      setIsLoading(false);
+      return;
+    }
     const projectRef = doc(db, 'projects', projectId);
-    return onSnapshot(projectRef, async (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data() as ProjectState;
-        setProject({ id: snapshot.id, ...data });
-        
-        // Initial load of source code
-        if (!sourceCode) {
-          if (data.architectState?.sourceCode) {
-            setSourceCode(data.architectState.sourceCode);
-          } else if (data.activeBuildId) {
-             const docSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
-             if (docSnap.exists()) {
-               const buildData = docSnap.data() as any;
-               const files = parseFiles(buildData.content);
-               setSourceCode(files['index.html'] || buildData.content);
-             }
+    return onSnapshot(projectRef, 
+      async (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as ProjectState;
+          setProject({ id: snapshot.id, ...data });
+          
+          if (!sourceCode) {
+            if (data.architectState?.sourceCode) {
+              setSourceCode(data.architectState.sourceCode);
+              setIsLoading(false);
+            } else if (data.activeBuildId) {
+               try {
+                 const docSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
+                 if (docSnap.exists()) {
+                   const buildData = docSnap.data() as any;
+                   const files = parseFiles(buildData.content);
+                   setSourceCode(files['index.html'] || buildData.content);
+                 }
+               } catch (err) {
+                 console.error("Error fetching build doc:", err);
+                 handleFirestoreError(err, 'get', `projects/${projectId}/documents/${data.activeBuildId}`);
+               } finally {
+                 setIsLoading(false);
+               }
+            } else {
+              setIsLoading(false);
+            }
+          } else {
+            setIsLoading(false);
           }
+        } else {
+          setIsLoading(false);
+        }
+      },
+      (error) => {
+        console.error("VisualEditor Project Listener Error:", error);
+        setIsLoading(false);
+        handleFirestoreError(error, 'watch', `projects/${projectId}`);
+        if (error instanceof Error && (error.message.includes('permission') || (error as any).code === 'permission-denied')) {
+          toast.error("Permission denied to view build.");
         }
       }
-    });
+    );
   }, [projectId]);
 
   const handleSave = async () => {
@@ -280,9 +309,8 @@ export default function VisualEditor({ profile }: { profile: any }) {
       <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col shrink-0">
         <div className="p-8 border-b border-zinc-900 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <YachtLogo className="w-8 h-8" />
             <div>
-              <h1 className="text-sm font-mono tracking-widest text-white uppercase italic">Architect.Lab</h1>
+              <h1 className="text-sm font-mono tracking-widest text-white uppercase">editor</h1>
               <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest">Visual Logic Engine</p>
             </div>
           </div>
@@ -393,14 +421,37 @@ export default function VisualEditor({ profile }: { profile: any }) {
         </header>
 
         <div className="grow overflow-hidden bg-[#050505] flex justify-center items-center">
-          <div className={`h-full transition-all duration-300 shadow-2xl bg-white overflow-hidden ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'}`}>
-            <iframe 
-              srcDoc={sourceCode}
-              title="Architect Preview"
-              className="w-full h-full border-none"
-              sandbox="allow-scripts allow-forms allow-popups"
-            />
-          </div>
+          {isLoading ? (
+            <div className="flex flex-col items-center gap-4">
+              <RefreshCw className="animate-spin text-[#0074D9]" size={32} />
+              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Synthesizing Preview Stage...</p>
+            </div>
+          ) : !sourceCode ? (
+             <div className="flex flex-col items-center gap-6 p-12 text-center max-w-sm">
+               <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center">
+                 <Zap className="text-zinc-600" size={32} />
+               </div>
+               <div className="space-y-2">
+                 <h3 className="text-sm font-mono uppercase tracking-widest text-white">No Build Detected</h3>
+                 <p className="text-[10px] text-zinc-500 font-sans leading-relaxed">Initials synthesis must be completed in the Build module before refinement can begin.</p>
+               </div>
+               <button 
+                 onClick={() => navigate(`/studio/build?project=${projectId}`)}
+                 className="px-6 py-3 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-white hover:border-zinc-600 transition-all"
+               >
+                 Go to Build Engine
+               </button>
+             </div>
+          ) : (
+            <div className={`h-full transition-all duration-300 shadow-2xl bg-white overflow-hidden ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'}`}>
+              <iframe 
+                srcDoc={sourceCode}
+                title="Architect Preview"
+                className="w-full h-full border-none"
+                sandbox="allow-scripts allow-forms allow-popups"
+              />
+            </div>
+          )}
         </div>
       </main>
     </div>

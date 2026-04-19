@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc } from '../firebase';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
@@ -10,6 +10,8 @@ import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction, subscribeToUserEvents, UserEvent } from '../lib/events';
 import { YachtLogo } from '../components/YachtLogo';
 
+import { handleFirestoreError } from '../lib/firebaseUtils';
+
 enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -17,48 +19,6 @@ enum OperationType {
   LIST = 'list',
   GET = 'get',
   WRITE = 'write',
-}
-
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId: string | undefined;
-    email: string | null | undefined;
-    emailVerified: boolean | undefined;
-    isAnonymous: boolean | undefined;
-    tenantId: string | null | undefined;
-    providerInfo: {
-      providerId: string;
-      displayName: string | null;
-      email: string | null;
-      photoUrl: string | null;
-    }[];
-  }
-}
-
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData.map(provider => ({
-        providerId: provider.providerId,
-        displayName: provider.displayName,
-        email: provider.email,
-        photoUrl: provider.photoURL
-      })) || []
-    },
-    operationType,
-    path
-  }
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
 }
 
 export default function Studio({ profile }: { profile: any }) {
@@ -100,19 +60,29 @@ export default function Studio({ profile }: { profile: any }) {
       where('ownerId', '==', auth.currentUser.uid)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setProjects(p);
-      
-      if (projectId) {
-        const found = p.find(proj => proj.id === projectId);
-        setCurrentProject(found || null);
-      } else {
-        setCurrentProject(null);
+    const unsubscribe = onSnapshot(q, 
+      (snapshot) => {
+        const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setProjects(p);
+        
+        if (projectId) {
+          const found = p.find(proj => proj.id === projectId);
+          setCurrentProject(found || null);
+        } else {
+          setCurrentProject(null);
+        }
+        
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Studio Project Listener Error:", error);
+        setLoading(false); // Stop loading even on error
+        handleFirestoreError(error, 'watch', `projects?ownerId=${auth.currentUser?.uid}`);
+        if (error instanceof Error && (error.message.includes('permission') || (error as any).code === 'permission-denied')) {
+          toast.error("Access denied to projects.");
+        }
       }
-      
-      setLoading(false);
-    });
+    );
 
     return unsubscribe;
   }, [projectId]);
@@ -708,7 +678,7 @@ export default function Studio({ profile }: { profile: any }) {
             onClick={() => setShowNewProject(true)}
             className="flex items-center gap-2 px-6 py-3 bg-zinc-100 text-zinc-950 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all"
           >
-            <Plus size={16} /> New Project
+            <Plus size={16} /> New Build
           </button>
         </div>
       </header>
@@ -730,7 +700,7 @@ export default function Studio({ profile }: { profile: any }) {
                 onClick={() => setShowNewProject(true)}
                 className="w-full flex items-center justify-center gap-3 px-8 py-5 bg-white text-black rounded-2xl text-lg font-bold uppercase tracking-widest hover:scale-[1.02] transition-all"
               >
-                <Plus size={24} /> Create Your First Project
+                <Plus size={24} /> Initialize Your First Build
               </button>
             </div>
           </motion.div>
@@ -739,7 +709,7 @@ export default function Studio({ profile }: { profile: any }) {
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
             {[
-              { label: 'Active Projects', value: projects.length, icon: Folder },
+              { label: 'Active Builds', value: projects.length, icon: Rocket },
               { label: 'Think Tasks', value: '12', icon: Activity },
               { label: 'Studio Hours', value: '124h', icon: Clock },
             ].map((stat, i) => (
@@ -752,40 +722,57 @@ export default function Studio({ profile }: { profile: any }) {
           </div>
 
           <section>
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6">Recent Projects</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6 font-bold">The Build Gallery</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {projects.map((project) => (
                 <div 
                   key={project.id} 
-                  className="relative group h-full"
+                  className="relative group flex flex-col h-full bg-[#0A0A0A] border border-[#1A1A1A] rounded-[24px] overflow-hidden hover:border-[#333] transition-all"
                 >
-                  <button 
-                    onClick={() => setSearchParams({ project: project.id })}
-                    className="w-full h-full text-left bg-zinc-900/30 border border-zinc-800 p-6 rounded-2xl hover:border-zinc-700 transition-all"
-                  >
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="w-10 h-10 bg-zinc-800 rounded-lg flex items-center justify-center group-hover:bg-zinc-700 transition-colors">
-                        <Folder size={20} className="text-zinc-400" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {project.isLaunched && (
-                          <span className="px-1.5 py-0.5 bg-green-950 text-green-500 text-[8px] font-mono uppercase rounded border border-green-900">Live</span>
-                        )}
-                        <ChevronRight size={16} className="text-zinc-600 group-hover:text-zinc-400 transition-colors" />
-                      </div>
+                  {/* Build Preview Placeholder */}
+                  <div className="aspect-[16/10] bg-[#050505] relative overflow-hidden flex items-center justify-center group-hover:bg-[#080808] transition-colors border-b border-[#1A1A1A]">
+                    <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#333_1px,transparent_1px)] [background-size:20px_20px]" />
+                    {project.isLaunched ? (
+                      <Rocket size={40} className="text-[#0074D9] opacity-20 group-hover:scale-110 transition-transform duration-500" />
+                    ) : (
+                      <Zap size={40} className="text-[#222] group-hover:text-[#333] transition-colors" />
+                    )}
+                    <div className="absolute top-4 right-4 flex gap-2">
+                       {project.isLaunched && (
+                        <span className="px-2 py-0.5 bg-blue-900/30 text-blue-400 text-[8px] font-mono uppercase rounded border border-blue-500/20 backdrop-blur-md">Active</span>
+                      )}
                     </div>
-                    <h3 className="text-lg font-sans font-medium text-zinc-100 mb-2 truncate pr-8">{project.name}</h3>
-                    <p className="text-xs text-zinc-500 font-mono uppercase tracking-widest">
-                      Updated {formatDate(project.updatedAt)}
-                    </p>
-                  </button>
-                  <button
-                    onClick={(e) => handleDeleteProject(e, project.id, project.name)}
-                    className="absolute top-4 right-10 p-2 text-zinc-700 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all z-10"
-                    title="Delete Project"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] to-transparent opacity-60" />
+                  </div>
+
+                  <div className="p-6 flex flex-col flex-1">
+                    <div className="flex justify-between items-start mb-4">
+                      <h3 className="text-lg font-mono uppercase tracking-tighter text-white truncate pr-4">{project.name}</h3>
+                      <button
+                        onClick={(e) => handleDeleteProject(e, project.id, project.name)}
+                        className="p-1 opacity-0 group-hover:opacity-100 text-[#333] hover:text-red-500 transition-all"
+                        title="Purge Build"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    
+                    <div className="mb-6 space-y-2">
+                       <p className="text-[10px] text-[#555] font-mono uppercase tracking-widest flex items-center gap-2">
+                        <Clock size={10} /> {formatDate(project.updatedAt)}
+                      </p>
+                      <p className="text-[10px] text-[#666] font-sans leading-relaxed line-clamp-2">
+                        {project.isLaunched ? 'Production deployment live at edge. Growth tracking active.' : 'Awaiting synthesis. Workbench initialized and ready.'}
+                      </p>
+                    </div>
+
+                    <button 
+                      onClick={() => setSearchParams({ project: project.id })}
+                      className="mt-auto w-full py-3 bg-[#111] border border-[#222] text-white text-[10px] font-mono uppercase tracking-widest rounded-xl hover:bg-white hover:text-black transition-all flex items-center justify-center gap-2 group/btn"
+                    >
+                      Enter Workbench <ChevronRight size={12} className="group-hover/btn:translate-x-1 transition-transform" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -800,15 +787,15 @@ export default function Studio({ profile }: { profile: any }) {
             animate={{ opacity: 1, scale: 1 }}
             className="bg-zinc-900 border border-zinc-800 p-8 rounded-3xl w-full max-w-md"
           >
-            <h2 className="text-xl font-mono uppercase mb-6">Initialize Project</h2>
+            <h2 className="text-xl font-mono uppercase mb-6">Initialize Build</h2>
             <form onSubmit={handleCreateProject}>
               <input 
                 autoFocus
                 type="text" 
-                placeholder="Project Name"
+                placeholder="Build Name (e.g. Project Orchid)"
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-zinc-100 mb-6 focus:outline-none focus:border-zinc-600 transition-colors"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-zinc-100 mb-6 focus:outline-none focus:border-zinc-600 transition-colors placeholder:text-zinc-700 font-mono uppercase text-xs tracking-widest"
               />
               <div className="flex gap-4">
                 <button 

@@ -107,7 +107,7 @@ export const Documentation: React.FC = () => {
                 <h2 className="text-xl font-mono uppercase tracking-widest text-white">Edit Tab</h2>
               </div>
               <div className="pl-11 space-y-4 text-zinc-400 font-sans leading-relaxed">
-                <p>In the <strong>Edit</strong> tab (Architect Lab), you can visually customize your build with a professional drag-and-drop editor. Rearrange sections, edit text, and preview responsive layouts across different devices.</p>
+                <p>In the <strong>Edit</strong> tab (The editor), you can visually customize your build with a professional drag-and-drop editor. Rearrange sections, edit text, and preview responsive layouts across different devices.</p>
               </div>
             </section>
 

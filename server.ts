@@ -6,13 +6,7 @@ import fs from "fs";
 import Stripe from "stripe";
 import { initializeApp } from 'firebase/app';
 import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Load Firebase Config
-const firebaseConfigPath = path.join(process.cwd(), 'firebase-applet-config.json');
-const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
+import firebaseConfig from './firebase-applet-config.json';
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
