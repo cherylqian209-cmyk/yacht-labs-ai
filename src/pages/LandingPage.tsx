@@ -577,11 +577,10 @@ export default function LandingPage() {
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
           <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900">
-            <img 
-              src="https://picsum.photos/seed/cheryl-qian/400/400" 
-              alt="Cheryl Qian" 
+            <img
+              src="/headshot.jpg"
+              alt="Cheryl Qian"
               className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
             />
           </div>
           <h3 className="text-3xl font-mono uppercase tracking-tight mb-8">Building for the Builders</h3>
