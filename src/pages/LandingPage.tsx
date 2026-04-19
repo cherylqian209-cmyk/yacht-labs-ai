@@ -81,7 +81,7 @@ export default function LandingPage() {
     fetchDeployments();
   }, []);
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: string = 'pro') => {
     if (!auth.currentUser) {
       toast.error('Please sign in to upgrade.');
       return;
@@ -89,10 +89,10 @@ export default function LandingPage() {
 
     setIsUpgrading(true);
     try {
-      await createCheckoutSession('', auth.currentUser.uid, 'pro');
+      await createCheckoutSession('', auth.currentUser.uid, plan);
     } catch (error: any) {
       toast.error('Checkout failed', {
-        description: error.message || 'Please ensure STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are set in secrets.'
+        description: error.message || 'The checkout engine encountered a capacity error.'
       });
     } finally {
       setIsUpgrading(false);
@@ -475,8 +475,8 @@ export default function LandingPage() {
                   <h4 className="text-lg font-mono uppercase">Founder Batch 01</h4>
                   <span className="px-2 py-0.5 bg-white/20 rounded text-[8px] font-mono uppercase tracking-widest font-bold">42 Seats Left</span>
                 </div>
-                <p className="text-3xl font-mono mb-2">$29 <span className="text-sm opacity-60">/ lifetime access</span></p>
-                <p className="text-[10px] font-mono uppercase tracking-widest text-white/60 mb-6">Investment in the vision, not a subscription.</p>
+                <p className="text-3xl font-mono mb-2">$29 <span className="text-sm opacity-60">/ first month</span></p>
+                <p className="text-[10px] font-mono uppercase tracking-widest text-white/60 mb-6">Claim your founders discount. $70 off your first month of Pro.</p>
                 <ul className="space-y-3 mb-8 text-xs font-medium">
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Unlimited MVP Synthesis</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Early Access to Architecture Engine</li>
@@ -488,7 +488,7 @@ export default function LandingPage() {
                 <button 
                   onClick={() => {
                     if (!auth.currentUser) handleGoogleLogin();
-                    else handleUpgrade();
+                    else handleUpgrade('founder');
                   }}
                   disabled={isUpgrading}
                   className="w-full py-4 bg-white text-[#0074D9] rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-zinc-100 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
@@ -517,7 +517,7 @@ export default function LandingPage() {
               <button 
                 onClick={() => {
                   if (!auth.currentUser) handleGoogleLogin();
-                  else handleUpgrade();
+                  else handleUpgrade('pro');
                 }}
                 disabled={isUpgrading}
                 className="w-full py-3.5 bg-black text-white rounded-xl font-mono uppercase text-[10px] tracking-widest hover:bg-zinc-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"

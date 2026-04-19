@@ -34,7 +34,7 @@ export default function Studio({ profile }: { profile: any }) {
   const [launchStep, setLaunchStep] = useState(0);
   const [isUpgrading, setIsUpgrading] = useState(false);
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: string = 'pro') => {
     if (!auth.currentUser) {
       toast.error('Please sign in to upgrade.');
       return;
@@ -42,10 +42,10 @@ export default function Studio({ profile }: { profile: any }) {
 
     setIsUpgrading(true);
     try {
-      await createCheckoutSession('', auth.currentUser.uid, 'pro');
+      await createCheckoutSession('', auth.currentUser.uid, plan);
     } catch (error: any) {
       toast.error('Checkout failed', {
-        description: error.message || 'Please ensure STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are set in secrets.'
+        description: error.message || 'The checkout engine encountered a capacity error.'
       });
     } finally {
       setIsUpgrading(false);
@@ -389,12 +389,12 @@ export default function Studio({ profile }: { profile: any }) {
               {!profile?.isPro ? (
                 <div className="relative">
                   <button 
-                    onClick={handleUpgrade}
+                    onClick={() => handleUpgrade('pro')}
                     disabled={isUpgrading}
                     className="w-full py-4 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all mb-4 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : null}
-                    {isUpgrading ? 'Synthesizing Session...' : 'Upgrade to Pro — $49/mo'}
+                    {isUpgrading ? 'Synthesizing Session...' : 'Upgrade to Pro — $99/mo'}
                   </button>
                   <p className="text-[10px] text-center text-zinc-600 font-mono uppercase tracking-widest">
                     You are currently on the Free Tier. Launch data is delayed by 15 minutes.
@@ -404,7 +404,7 @@ export default function Studio({ profile }: { profile: any }) {
                 <div className="space-y-4">
                   <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
                     <p className="text-[10px] font-mono uppercase text-blue-400 mb-1">Current Plan</p>
-                    <p className="text-sm font-medium text-zinc-200">Plank Owner (Lifetime)</p>
+                    <p className="text-sm font-medium text-zinc-200">Plank Owner (Founder Access)</p>
                   </div>
                   <Link 
                     to="/studio/success"
@@ -666,12 +666,12 @@ export default function Studio({ profile }: { profile: any }) {
         <div className="flex gap-4">
           {!profile?.isPro && (
             <button 
-              onClick={handleUpgrade}
+              onClick={() => handleUpgrade('founder')}
               disabled={isUpgrading}
               className="flex items-center gap-2 px-6 py-3 bg-blue-600/10 text-blue-500 border border-blue-600/20 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-blue-600/20 transition-all disabled:opacity-50"
             >
               {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : null}
-              {isUpgrading ? 'Synthesizing Session...' : 'Claim Founder Status'}
+              {isUpgrading ? 'Synthesizing Session...' : 'Claim Founder Status ($70 Off)'}
             </button>
           )}
           <button 

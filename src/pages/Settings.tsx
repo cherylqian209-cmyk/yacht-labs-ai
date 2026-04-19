@@ -14,8 +14,9 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { auth, db, doc, updateDoc, serverTimestamp, addDoc, collection, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { trackUserAction } from '../lib/events';
+import { createPortalSession } from '../lib/stripe';
 
 export default function Settings({ profile }: { profile: any }) {
   const [activeSegment, setActiveSegment] = useState<'profile' | 'security' | 'billing' | 'notifications'>('profile');
@@ -28,22 +29,20 @@ export default function Settings({ profile }: { profile: any }) {
     toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} settings updated`);
   };
 
-  const handleCancelSubscription = async () => {
-    const toastId = toast.loading("Processing request...");
+  const handleManageBilling = async () => {
+    if (!auth.currentUser) return;
+    const toastId = toast.loading("Accessing billing portal...");
     try {
-      await addDoc(collection(db, 'support_tickets'), {
-        uid: auth.currentUser?.uid,
-        email: auth.currentUser?.email,
-        type: 'cancellation',
-        status: 'pending',
-        message: 'User requested subscription cancellation.',
-        createdAt: serverTimestamp()
-      });
-      trackUserAction(auth.currentUser?.uid || '', 'subscription_cancel_requested', `Requested cancellation of ${profile?.plan} plan`, 'System');
-      toast.success("Cancellation request sent. Our team will process it within 24 hours.", { id: toastId });
-    } catch (error) {
-      toast.error("Failed to send request. Please try again.", { id: toastId });
+      await createPortalSession(auth.currentUser.uid);
+    } catch (error: any) {
+      console.error("Portal error:", error);
+      toast.error(error.message || "Failed to open billing portal.", { id: toastId });
     }
+  };
+
+  const handleCancelSubscription = async () => {
+    // We now prefer the Stripe Portal
+    handleManageBilling();
   };
 
   const handleDeleteAccount = async () => {
@@ -188,15 +187,22 @@ export default function Settings({ profile }: { profile: any }) {
                   <div className="flex justify-between items-start mb-12">
                     <div>
                       <h3 className="text-lg font-sans font-medium text-white mb-1">
-                        {profile?.isPro ? (profile?.plan === 'founder' ? 'Founder Access' : 'Pro Laboratory') : 'Standard Access'}
+                        {profile?.isPro ? (profile?.isFounder ? 'Founder Access' : 'Pro Laboratory') : 'Standard Access'}
                       </h3>
                       <p className="text-xs text-zinc-500 font-sans">
                         {profile?.isPro ? 'Priority bandwidth & unlimited synthesis enabled.' : 'Upgrade for unlimited synthesis and Kinetics engine.'}
                       </p>
                     </div>
-                    <span className={`px-3 py-1 text-[9px] font-mono uppercase rounded-full border ${profile?.isPro ? 'bg-green-950/30 text-green-500 border-green-900/50' : 'bg-zinc-900 text-zinc-500 border-zinc-800'}`}>
-                      {profile?.isPro ? 'Active' : 'Limited'}
-                    </span>
+                    <div className="flex flex-col items-end gap-2">
+                       <span className={`px-3 py-1 text-[9px] font-mono uppercase rounded-full border ${profile?.isPro ? 'bg-green-950/30 text-green-500 border-green-900/50' : 'bg-zinc-900 text-zinc-500 border-zinc-800'}`}>
+                        {profile?.isPro ? 'Active' : 'Limited'}
+                      </span>
+                      {profile?.isPro && (
+                        <p className="text-[10px] text-zinc-600 font-mono uppercase">
+                          {profile?.isFounder ? '$29 First Month / $99 Regular' : '$99 / Month'}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
@@ -212,10 +218,11 @@ export default function Settings({ profile }: { profile: any }) {
 
                   {profile?.isPro ? (
                     <button 
-                      onClick={handleCancelSubscription}
-                      className="w-full py-4 border border-[#222222] text-zinc-500 hover:text-white hover:border-zinc-700 rounded-xl text-[10px] font-mono uppercase font-bold transition-all"
+                      onClick={handleManageBilling}
+                      className="w-full py-4 border border-[#222222] text-zinc-400 hover:text-white hover:border-zinc-700 rounded-xl text-[10px] font-mono uppercase font-bold transition-all flex items-center justify-center gap-2"
                     >
-                      Manage Subscription
+                      <CreditCard size={14} />
+                      Manage Billing & Plan
                     </button>
                   ) : (
                     <Link 
@@ -223,7 +230,7 @@ export default function Settings({ profile }: { profile: any }) {
                       className="w-full py-4 bg-[#0074D9] text-white flex items-center justify-center gap-2 rounded-xl text-[10px] font-mono uppercase font-bold hover:bg-[#0063b8] transition-all"
                     >
                       <Zap size={14} />
-                      Ignite Pro Access
+                      Ignite Pro Access — $99/mo
                     </Link>
                   )}
                 </div>

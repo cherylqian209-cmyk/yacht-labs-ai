@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import fs from "fs";
 import Stripe from "stripe";
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, addDoc, setDoc, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import firebaseConfig from './firebase-applet-config.json';
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -49,28 +49,44 @@ async function startServer() {
     try {
       if (event.type === 'checkout.session.completed') {
         const session = event.data.object as Stripe.Checkout.Session;
-        const userId = session.client_reference_id || session.metadata?.userId;
-        const plan = session.metadata?.plan || 'pro';
+        const userId = session.client_reference_id;
+        
+        // Differentiate plan by amount or metadata if available
+        // Founder is $29 (2900 cents), Pro is $99 (9900 cents)
+        const amount = session.amount_total || 0;
+        const isFounder = amount > 2000 && amount < 5000;
+        const plan = isFounder ? 'founder' : 'pro';
 
         if (userId) {
           await setDoc(doc(db, 'users', userId), {
             plan: plan,
-            isPro: plan === 'pro',
+            isPro: true,
+            isFounder: isFounder,
             stripeCustomerId: session.customer,
             stripeSubscriptionId: session.subscription,
             updatedAt: new Date().toISOString()
           }, { merge: true });
           console.log(`Upgraded user ${userId} to ${plan} via webhook`);
         }
-      } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+      } else if (event.type === 'customer.subscription.deleted') {
         const subscription = event.data.object as Stripe.Subscription;
-        const status = subscription.status;
-        // Find user by stripeSubscriptionId or stripeCustomerId
-        // Since we are using client SDK for most things, we might need to query the user
-        // But we can just use the admin SDK or query if we have it.
-        // Wait, we don't have admin SDK here, we are using client SDK.
-        // Client SDK can't query all users securely without rules, but server is running it.
-        // Actually, we can just let checkout.session.completed handle the initial upgrade.
+        const customerId = subscription.customer as string;
+        
+        // Find user by customerId
+        const usersRef = collection(db, 'users');
+        const q = query(usersRef, where('stripeCustomerId', '==', customerId));
+        const snapshot = await getDocs(q);
+        
+        if (!snapshot.empty) {
+          const userDoc = snapshot.docs[0];
+          await updateDoc(doc(db, 'users', userDoc.id), {
+            isPro: false,
+            isFounder: false,
+            plan: 'free',
+            updatedAt: new Date().toISOString()
+          });
+          console.log(`Downgraded user ${userDoc.id} due to subscription deletion`);
+        }
       }
     } catch (error) {
       console.error('Error processing webhook:', error);
@@ -120,6 +136,37 @@ async function startServer() {
       res.json({ url: session.url });
     } catch (error: any) {
       console.error("Stripe Session Error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/create-portal-session", async (req, res) => {
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: "Missing userId" });
+    }
+
+    try {
+      const userDoc = await getDoc(doc(db, "users", userId));
+      const userData = userDoc.data();
+      const customerId = userData?.stripeCustomerId;
+
+      if (!customerId) {
+        return res.status(400).json({ error: "No Stripe customer found for this user. Please complete a checkout first." });
+      }
+
+      const stripe = getStripe();
+      const origin = req.headers.origin || process.env.APP_URL || `http://localhost:${PORT}`;
+      
+      const session = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: `${origin}/studio/settings`,
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Stripe Portal Error:", error);
       res.status(500).json({ error: error.message });
     }
   });

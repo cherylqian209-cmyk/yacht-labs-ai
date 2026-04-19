@@ -183,7 +183,7 @@ const DesignSystem: React.FC<{ profile: any }> = ({ profile }) => {
       <header className="px-8 py-6 border-b border-zinc-900 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div>
-            <h1 className="text-lg font-mono uppercase tracking-widest text-white">Architectural Identity</h1>
+            <h1 className="text-lg font-mono uppercase tracking-widest text-white">Design Identity</h1>
             <p className="text-[10px] text-zinc-500 uppercase tracking-widest mt-0.5">Define your core design primitives</p>
           </div>
         </div>

@@ -253,7 +253,7 @@ export const editSynthesis = async (
   if (!apiKey) throw new Error("Gemini API key is missing.");
   const ai = new GoogleGenAI({ apiKey });
 
-  const systemInstruction = `SYSTEM: You are the Yacht Labs Architect. Your goal is to MODIFY existing source code based on the user's request.
+  const systemInstruction = `SYSTEM: You are the Yacht Labs Editor. Your goal is to MODIFY existing source code based on the user's request.
 1. CONTEXT: You will receive the current source code (HTML/CSS/JS) of the application.
 2. OUTPUT: Return the COMPLETE modified source code. Do not truncate.
 3. REASONING: Include a "reasoning" array of strings in your JSON response detailing your design decisions.

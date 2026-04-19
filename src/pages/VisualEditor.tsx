@@ -203,7 +203,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
       await updateDoc(doc(db, 'projects', projectId), {
         architectState: { sourceCode, updatedAt: serverTimestamp() }
       });
-      toast.success("Architect State Synchronized");
+      toast.success("Editor State Synchronized");
     } catch (error) {
       toast.error("Sync Failed");
     } finally {
@@ -241,12 +241,12 @@ export default function VisualEditor({ profile }: { profile: any }) {
     if (!prompt.trim() || isProcessing) return;
     
     setIsProcessing(true);
-    setActiveThoughts(['Architect is initializing...', 'Parsing source architecture...']);
+    setActiveThoughts(['Editor is initializing...', 'Parsing source architecture...']);
     setHistory(prev => [...prev, { role: 'user', content: prompt }]);
     const currentPrompt = prompt;
     setPrompt('');
 
-    const toastId = toast.loading(`Architect is modifying source code...`);
+    const toastId = toast.loading(`Editor is modifying source code...`);
     
     // Simulate real-time thinking progress
     const thoughtInterval = setInterval(() => {
@@ -322,7 +322,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
                   <div className="p-4 border border-[#222222] rounded-xl bg-[#0A0A0A] opacity-60">
                     <p className="text-[10px] font-mono text-zinc-500 uppercase leading-relaxed">
                       Initialize conversation to modify the entire application. 
-                      Describe your vision, and the Architect will synthesize the logic.
+                      Describe your vision, and the Editor will synthesize the logic.
                     </p>
                   </div>
                 ) : (
@@ -330,7 +330,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
                     {history.map((msg, i) => (
                       <div key={i} className={`space-y-2`}>
                         <div className={`p-4 rounded-xl border ${msg.role === 'user' ? 'bg-[#111111] border-[#333333] ml-4' : 'bg-[#001F3F]/20 border-[#0074D9]/20 mr-4'}`}>
-                          <p className="text-[10px] font-mono uppercase tracking-widest text-[#888888] mb-1">{msg.role === 'user' ? 'Input' : 'Architect'}</p>
+                          <p className="text-[10px] font-mono uppercase tracking-widest text-[#888888] mb-1">{msg.role === 'user' ? 'Input' : 'Editor'}</p>
                           <p className="text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
                         </div>
                         {msg.thoughts && msg.thoughts.length > 0 && (
@@ -446,7 +446,7 @@ export default function VisualEditor({ profile }: { profile: any }) {
             <div className={`h-full transition-all duration-300 shadow-2xl bg-white overflow-hidden ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'}`}>
               <iframe 
                 srcDoc={sourceCode}
-                title="Architect Preview"
+                title="Editor Preview"
                 className="w-full h-full border-none"
                 sandbox="allow-scripts allow-forms allow-popups"
               />

@@ -137,7 +137,7 @@ export default function Success() {
             <div className="flex flex-col items-center gap-4">
               <div className="flex items-center gap-2 px-4 py-2 bg-zinc-950 border border-zinc-800 rounded-full">
                 <Sparkles size={12} className="text-blue-500" />
-                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Lifetime Access Granted</span>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Pro Access Activated</span>
               </div>
             </div>
           </div>
