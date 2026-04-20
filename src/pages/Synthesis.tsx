@@ -161,6 +161,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const lastGeneratedDocId = lastBuild?.docId || null;
 
   useEffect(() => {
+    // If lastBuild changes and current module is not active, sync active file if needed
+    if (lastBuild && !isGenerating) {
+      // Logic handled via computed variables above
+    }
+  }, [lastBuild, isGenerating]);
+
+  useEffect(() => {
     if (!projectId) return;
     const q = query(
       collection(db, `projects/${projectId}/documents`),

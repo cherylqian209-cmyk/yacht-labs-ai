@@ -150,7 +150,7 @@ interface VisualElement {
   style: any;
 }
 
-export default function DesignSystem({ profile }: { profile: any }) {
+export default function DesignSystem({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
   const navigate = useNavigate();
@@ -196,6 +196,18 @@ export default function DesignSystem({ profile }: { profile: any }) {
 
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [historyStack, setHistoryStack] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (lastBuild?.files?.length) {
+      const indexFile = lastBuild.files.find((f: any) => f.name.toLowerCase() === 'index.html') || lastBuild.files[0];
+      const code = indexFile.content;
+      // Inject selection script
+      const injectedCode = code.replace('</body>', `<script>${SELECTION_SCRIPT}</script></body>`);
+      if (injectedCode !== sourceCode) {
+        setSourceCode(injectedCode);
+      }
+    }
+  }, [lastBuild]);
 
   useEffect(() => {
     if (sourceCode && historyIndex === -1) {

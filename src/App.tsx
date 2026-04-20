@@ -29,6 +29,31 @@ import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
 import Documentation from './pages/Documentation';
 import About from './pages/About';
+import Product from './pages/Product';
+import AuthPage from './pages/AuthPage';
+import ProductSynthesis from './pages/product/Synthesis';
+import ProductKinetics from './pages/product/Kinetics';
+import ProductWorkbench from './pages/product/Workbench';
+import UseCaseStartups from './pages/use-cases/Startups';
+import UseCaseEnterprise from './pages/use-cases/Enterprise';
+import UseCaseAgencies from './pages/use-cases/Agencies';
+import SolutionGTM from './pages/solutions/GTM';
+import SolutionPrototyping from './pages/solutions/Prototyping';
+import SolutionDeployment from './pages/solutions/Deployment';
+import ResourceLearning from './pages/resources/Learning';
+import ResourceAPI from './pages/resources/APIReference';
+import ResourceBlueprints from './pages/resources/Blueprints';
+import CompanyTeam from './pages/company/Team';
+import CompanyVision from './pages/company/Vision';
+import CompanyCareers from './pages/company/Careers';
+import PricingIndividual from './pages/pricing/Individual';
+import PricingTeam from './pages/pricing/Team';
+import PricingEnterprise from './pages/pricing/Enterprise';
+
+import UseCases from './pages/UseCases';
+import Solutions from './pages/Solutions';
+import Resources from './pages/Resources';
+import Pricing from './pages/Pricing';
 import { useParams } from 'react-router-dom';
 import UITour from './components/UITour';
 import FeedbackButton from './components/FeedbackButton';
@@ -295,6 +320,8 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
       )}
       <Routes>
         <Route path="/" element={user ? <Navigate to="/studio" /> : <LandingPage />} />
+        <Route path="/login" element={<AuthPage />} />
+        <Route path="/signup" element={<AuthPage />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/security" element={<Documentation />} />
@@ -304,6 +331,32 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
         <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/docs" element={<Documentation />} />
         <Route path="/about" element={<About />} />
+        <Route path="/product" element={<Product />} />
+        <Route path="/use-cases" element={<UseCases />} />
+        <Route path="/solutions" element={<Solutions />} />
+        <Route path="/resources" element={<Resources />} />
+        <Route path="/pricing" element={<Pricing />} />
+        
+        {/* Subpages */}
+        <Route path="/product/synthesis" element={<ProductSynthesis />} />
+        <Route path="/product/kinetics" element={<ProductKinetics />} />
+        <Route path="/product/workbench" element={<ProductWorkbench />} />
+        <Route path="/use-cases/startups" element={<UseCaseStartups />} />
+        <Route path="/use-cases/enterprise" element={<UseCaseEnterprise />} />
+        <Route path="/use-cases/agencies" element={<UseCaseAgencies />} />
+        <Route path="/solutions/gtm" element={<SolutionGTM />} />
+        <Route path="/solutions/prototyping" element={<SolutionPrototyping />} />
+        <Route path="/solutions/deployment" element={<SolutionDeployment />} />
+        <Route path="/resources/learning" element={<ResourceLearning />} />
+        <Route path="/resources/api-reference" element={<ResourceAPI />} />
+        <Route path="/resources/blueprints" element={<ResourceBlueprints />} />
+        <Route path="/company/team" element={<CompanyTeam />} />
+        <Route path="/company/vision" element={<CompanyVision />} />
+        <Route path="/company/careers" element={<CompanyCareers />} />
+        <Route path="/pricing/individual" element={<PricingIndividual />} />
+        <Route path="/pricing/team" element={<PricingTeam />} />
+        <Route path="/pricing/enterprise" element={<PricingEnterprise />} />
+
         <Route path="/pub/:id" element={<PublicView />} />
         <Route path="/thread/:id" element={<ThreadRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -319,12 +372,12 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                     <Routes>
                       <Route index element={<Studio profile={profile} />} />
                       <Route path="success" element={<Success />} />
-                      <Route path="think" element={<Inference profile={profile} />} />
+                      <Route path="think" element={<Inference profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
                       <Route path="build" element={<Synthesis profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
-                      <Route path="ship" element={<Kinetics profile={profile} />} />
-                      <Route path="edit" element={<VisualEditor profile={profile} />} />
+                      <Route path="ship" element={<Kinetics profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
+                      <Route path="edit" element={<VisualEditor profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
-                      <Route path="design" element={<DesignSystem profile={profile} />} />
+                      <Route path="design" element={<DesignSystem profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
                       <Route path="marketplace" element={<Marketplace profile={profile} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>

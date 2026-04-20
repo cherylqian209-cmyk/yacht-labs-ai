@@ -14,16 +14,13 @@ const Documentation: React.FC = () => {
             <YachtLogo className="w-8 h-8 group-hover:scale-105 transition-transform" />
             <span className="font-mono font-bold tracking-widest uppercase text-sm">Yacht Labs</span>
           </Link>
-          <div className="flex items-center gap-6">
-            <Link to="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-              Docs
-            </Link>
-            <Link to="/#auth" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-              Sign In
-            </Link>
-            <Link to="/#auth" className="px-5 py-2.5 bg-white text-black text-xs font-mono font-bold uppercase tracking-widest rounded-lg hover:bg-zinc-200 transition-colors">
-              Get Started
-            </Link>
+          <div className="hidden md:flex items-center gap-6">
+            <Link to="/product" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
+            <Link to="/use-cases" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
+            <Link to="/solutions" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Solution</Link>
+            <Link to="/resources" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
+            <Link to="/about" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
+            <Link to="/pricing" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
           </div>
         </div>
       </nav>

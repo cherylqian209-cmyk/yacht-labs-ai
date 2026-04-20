@@ -13,6 +13,19 @@ export const db = initializeFirestore(app, {
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
+export const handleGoogleLogin = async () => {
+  try {
+    await signInWithPopup(auth, googleProvider);
+  } catch (error: any) {
+    if (error.code === 'auth/popup-closed-by-user') {
+      console.log('Login popup closed by user');
+      return;
+    }
+    console.error('Login failed:', error);
+    throw error;
+  }
+};
+
 export { 
   signInWithPopup, 
   signOut, 

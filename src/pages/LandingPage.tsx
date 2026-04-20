@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
 import { collection, query, orderBy, limit, getDocs, where } from 'firebase/firestore';
-import { motion } from 'framer-motion';
-import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck, ChevronDown } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
@@ -13,6 +13,16 @@ export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [isSignUp, setIsSignUp] = useState(true);
   const [isResetPassword, setIsResetPassword] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [activeMagnet, setActiveMagnet] = useState<string | null>(null);
@@ -53,13 +63,24 @@ export default function LandingPage() {
 
         const q = query(
           collection(db, 'deployments'),
-          where('isPublic', '==', true),
           orderBy('deployedAt', 'desc'),
           limit(6)
         );
         const snapshot = await getDocs(q);
-        const deps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        let deps: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         
+        // Fallback to featured deployments if none found in DB
+        if (deps.length === 0) {
+          deps = [
+            { id: 'saas-starter', title: 'SaaS Alpha Engine', description: 'A complete multi-tenant SaaS architecture synthesized in 14 minutes.', status: 'Production', deployedAt: { seconds: Date.now() / 1000 - 86400 } },
+            { id: 'ecomm-stack', title: 'headless_commerce', description: 'Next-gen commerce synthesis with automated inventory kinetics.', status: 'Live', deployedAt: { seconds: Date.now() / 1000 - 172800 } },
+            { id: 'ai-dashboard', title: 'Neural Monitor V2', description: 'Real-time inference tracking with acoustics-ready visualizers.', status: 'Online', deployedAt: { seconds: Date.now() / 1000 - 259200 } },
+            { id: 'social-graph', title: 'Nexus Protocol', description: 'Autonomous social graph with identity synthesis layers.', status: 'Active', deployedAt: { seconds: Date.now() / 1000 - 345600 } },
+            { id: 'fin-bridge', title: 'Liquid Ledger', description: 'High-frequency transaction synthesis and audit logic.', status: 'Live', deployedAt: { seconds: Date.now() / 1000 - 432000 } },
+            { id: 'asset-forge', title: 'Genesis Builder', description: 'The foundation for multi-modal asset synthesis and deployment.', status: 'Ready', deployedAt: { seconds: Date.now() / 1000 - 518400 } },
+          ];
+        }
+
         // Update local cache with today's date
         localStorage.setItem(CACHE_KEY, JSON.stringify(deps));
         localStorage.setItem(DATE_KEY, today);
@@ -183,30 +204,134 @@ export default function LandingPage() {
     }
   };
 
+  const NavItem = ({ title, to, subitems }: { title: string, to: string, subitems: { name: string, to: string, description: string }[] }) => (
+    <div 
+      className="relative group"
+      onMouseEnter={() => setActiveDropdown(title)}
+      onMouseLeave={() => setActiveDropdown(null)}
+    >
+      <Link 
+        to={to} 
+        className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors flex items-center gap-1.5 py-4"
+      >
+        {title}
+        <ChevronDown size={10} className={`transition-transform duration-300 ${activeDropdown === title ? 'rotate-180' : ''}`} />
+      </Link>
+      
+      <AnimatePresence>
+        {activeDropdown === title && (
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="absolute top-full left-1/2 -translate-x-1/2 w-64 bg-zinc-950 border border-white/10 rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-[60]"
+          >
+            <div className="space-y-1">
+              {subitems.map((item, idx) => (
+                <Link 
+                  key={idx} 
+                  to={item.to}
+                  className="block p-3 rounded-xl hover:bg-white/5 transition-all group/item"
+                >
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-white mb-1">{item.name}</p>
+                  <p className="text-[9px] text-zinc-500 leading-tight">{item.description}</p>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-black text-white font-sans selection:bg-zinc-100 selection:text-black flex flex-col">
       {/* Navigation */}
       <Toaster position="top-right" theme="dark" />
-      <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/50 backdrop-blur-xl border-b border-white/5">
+      <nav className={`fixed top-0 w-full z-50 px-4 md:px-12 py-4 flex items-center justify-between transition-all duration-500 border-b ${isScrolled ? 'bg-black/80 backdrop-blur-xl border-white/5' : 'bg-transparent border-transparent'}`}>
         <div className="flex items-center gap-4 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <YachtLogo className="w-6 h-6" />
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </div>
-        <div className="hidden md:flex items-center gap-8">
-          <Link to="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</Link>
-          <Link to="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</Link>
-          <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">About</Link>
-          <div className="h-4 w-px bg-zinc-800" />
-          <a href="#pricing" onClick={(e) => { e.preventDefault(); document.getElementById('pricing')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[10px] font-mono uppercase tracking-widest text-white hover:text-white transition-colors">Pricing</a>
-          <button 
-            onClick={() => {
-              if (auth.currentUser) window.location.href = '/studio';
-              else handleGoogleLogin();
-            }}
-            className="px-4 py-2 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-lg hover:bg-zinc-200"
-          >
-            {auth.currentUser ? 'Dashboard' : 'Initialize'}
-          </button>
+        
+        <div className="hidden lg:flex items-center gap-8 xl:gap-12">
+          <NavItem 
+            title="Product" 
+            to="/product" 
+            subitems={[
+              { name: "Synthesis", to: "/product/synthesis", description: "AI Architecture Engine" },
+              { name: "Kinetics", to: "/product/kinetics", description: "Real-time Distribution" },
+              { name: "Workbench", to: "/product/workbench", description: "Visual Editor & Design" }
+            ]} 
+          />
+          <NavItem 
+            title="Use Cases" 
+            to="/use-cases" 
+            subitems={[
+              { name: "Startups", to: "/use-cases/startups", description: "Validate & Ship Fast" },
+              { name: "Enterprise", to: "/use-cases/enterprise", description: "Scalable Infrastructure" },
+              { name: "Agencies", to: "/use-cases/agencies", description: "Deliver 10x Velocity" }
+            ]} 
+          />
+          <NavItem 
+            title="Solution" 
+            to="/solutions" 
+            subitems={[
+              { name: "GTM", to: "/solutions/gtm", description: "Market Entry Strategy" },
+              { name: "Prototyping", to: "/solutions/prototyping", description: "High-Fidelity Concepts" },
+              { name: "Deployment", to: "/solutions/deployment", description: "Edge Cloud Integration" }
+            ]} 
+          />
+          <NavItem 
+            title="Resources" 
+            to="/resources" 
+            subitems={[
+              { name: "Learning", to: "/resources/learning", description: "Tutorials & Guides" },
+              { name: "API Docs", to: "/resources/api-reference", description: "Reference & SDKs" },
+              { name: "Blueprints", to: "/resources/blueprints", description: "Community Templates" }
+            ]} 
+          />
+          <NavItem 
+            title="Company" 
+            to="/about" 
+            subitems={[
+              { name: "Team", to: "/company/team", description: "The Crew Behind Yacht" },
+              { name: "Vision", to: "/company/vision", description: "Our Mission & Values" },
+              { name: "Careers", to: "/company/careers", description: "Join the Future" }
+            ]} 
+          />
+          <NavItem 
+            title="Pricing" 
+            to="/pricing" 
+            subitems={[
+              { name: "Individual", to: "/pricing/individual", description: "Founder Tier" },
+              { name: "Team", to: "/pricing/team", description: "Collaborative Labs" },
+              { name: "Enterprise", to: "/pricing/enterprise", description: "Unlimited Scale" }
+            ]} 
+          />
+        </div>
+
+        <div className="flex items-center gap-4">
+          {auth.currentUser ? (
+            <Link to="/studio" className="px-5 py-2.5 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-zinc-200 transition-all">
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link 
+                to="/login"
+                className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors px-2"
+              >
+                Log In
+              </Link>
+              <Link 
+                to="/signup"
+                className="px-5 py-2.5 bg-[#0074D9] text-white text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-[#0074D9]/80 shadow-[0_0_20px_rgba(0,116,217,0.3)] transition-all flex items-center gap-2"
+              >
+                Sign Up <ArrowRight size={12} />
+              </Link>
+            </>
+          )}
         </div>
       </nav>
 
@@ -576,11 +701,16 @@ export default function LandingPage() {
       <section id="vision" className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
-          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900">
-            <img
-              src="/headshot.jpg"
-              alt="Cheryl Qian"
-              className="w-full h-full object-cover"
+          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900 shadow-[0_0_20px_rgba(0,116,217,0.3)]">
+            <img 
+              src="/headshot.jpg" 
+              alt="Cheryl Qian" 
+              className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all"
+              onError={(e) => {
+                // Fallback to original if file not found locally
+                e.currentTarget.src = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=800&h=800";
+              }}
+              referrerPolicy="no-referrer"
             />
           </div>
           <h3 className="text-3xl font-mono uppercase tracking-tight mb-8">Building for the Builders</h3>
@@ -606,7 +736,7 @@ export default function LandingPage() {
 
           {/* Featured Post */}
           <div className="mb-8">
-            <a href="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
+            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
               <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
               <img 
                 src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1200&h=600" 
@@ -631,13 +761,13 @@ export default function LandingPage() {
                   Read Case Study <ArrowRight size={16} />
                 </div>
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* Blog Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
             {/* Post 2 */}
-            <a href="/blog/idea-to-product-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/idea-to-product-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -664,10 +794,10 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
 
             {/* Post 3 */}
-            <a href="/blog/validate-startup-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/validate-startup-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -694,10 +824,10 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
 
             {/* Post 4 */}
-            <a href="/blog/why-builders-never-ship" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/why-builders-never-ship" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
                 <img 
@@ -724,7 +854,7 @@ export default function LandingPage() {
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* CTA Footer */}
@@ -769,27 +899,39 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-12">
             <div className="space-y-4">
-              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Lab</h5>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Product</h5>
               <div className="flex flex-col gap-2">
-                <Link to="/studio" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</Link>
-                <Link to="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</Link>
+                <Link to="/product/synthesis" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Synthesis Engine</Link>
+                <Link to="/product/kinetics" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Kinetics Distribution</Link>
+                <Link to="/product/workbench" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">The Workbench</Link>
+                <Link to="/pricing" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Pricing</Link>
               </div>
             </div>
             <div className="space-y-4">
-              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Insights</h5>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Use Cases</h5>
               <div className="flex flex-col gap-2">
-                <Link to="/about" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">About</Link>
-                <a href="#vision" onClick={(e) => { e.preventDefault(); document.getElementById('vision')?.scrollIntoView({behavior: 'smooth'}) }} className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Manifesto</a>
-                <Link to="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</Link>
-                <Link to="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</Link>
+                <Link to="/use-cases/startups" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Founders & Startups</Link>
+                <Link to="/use-cases/enterprise" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Enterprise solutions</Link>
+                <Link to="/use-cases/agencies" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Creative Agencies</Link>
+                <Link to="/solutions" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Our Solutions</Link>
               </div>
             </div>
             <div className="space-y-4">
-              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Trust</h5>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Resources</h5>
               <div className="flex flex-col gap-2">
-                <a href="/terms" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Terms</a>
-                <a href="/privacy" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Privacy</a>
-                <a href="/security" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Security</a>
+                <Link to="/resources/learning" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Learning Center</Link>
+                <Link to="/resources/api-reference" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">API Reference</Link>
+                <Link to="/resources/blueprints" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Community Blueprints</Link>
+                <Link to="/blog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">The Logbook</Link>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Company</h5>
+              <div className="flex flex-col gap-2">
+                <Link to="/company/team" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Our Team</Link>
+                <Link to="/company/vision" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">The Vision</Link>
+                <Link to="/company/careers" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Careers</Link>
+                <Link to="/about" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">About Yacht</Link>
               </div>
             </div>
           </div>

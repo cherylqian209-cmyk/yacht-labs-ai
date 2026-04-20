@@ -51,7 +51,7 @@ const ChatInput = ({ onSendMessage, isTyping }: { onSendMessage: (msg: string) =
   );
 };
 
-export default function Inference({ profile }: { profile: any }) {
+export default function Inference({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild?: any, setLastBuild?: any }) {
   const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
   const synthesisTask = tasks.synthesis; // Synthesis is the umbrella for 'Accelerator' and 'The Assembler'
 

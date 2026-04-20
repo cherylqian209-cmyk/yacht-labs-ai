@@ -8,18 +8,22 @@ const About = () => {
   return (
     <div className="min-h-screen bg-black text-white font-sans selection:bg-zinc-100 selection:text-black flex flex-col">
       {/* Navigation */}
-      <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/50 backdrop-blur-xl border-b border-white/5">
-        <Link to="/" className="flex items-center gap-4 group">
+      <nav className="fixed top-0 w-full z-50 px-8 py-6 grid grid-cols-3 items-center bg-black/50 backdrop-blur-xl border-b border-white/5">
+        <Link to="/" className="flex items-center gap-4 group justify-self-start">
           <YachtLogo className="w-6 h-6 group-hover:scale-110 transition-transform" />
           <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
         </Link>
-        <div className="hidden md:flex items-center gap-8">
-          <Link to="/marketplace" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Marketplace</Link>
-          <Link to="/docs" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Docs</Link>
-          <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-white transition-colors">About</Link>
-          <div className="h-4 w-px bg-zinc-800" />
-          <Link to="/#auth" className="px-4 py-2 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-lg hover:bg-zinc-200 transition-all">
-            Initialize
+        <div className="hidden md:flex items-center justify-center gap-8">
+          <Link to="/product" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
+          <Link to="/use-cases" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
+          <Link to="/solutions" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Solution</Link>
+          <Link to="/resources" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
+          <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-white transition-colors">Company</Link>
+          <Link to="/pricing" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
+        </div>
+        <div className="flex items-center gap-4 justify-self-end">
+          <Link to="/studio" className="px-5 py-2.5 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-zinc-200 transition-all">
+            Get Started
           </Link>
         </div>
       </nav>
@@ -100,11 +104,15 @@ const About = () => {
                 <Anchor size={240} />
               </div>
               
-              <div className="w-64 h-64 md:w-80 md:h-80 shrink-0 rounded-3xl overflow-hidden border-2 border-[#0074D9] shadow-[0_0_50px_rgba(0,116,217,0.1)] transition-all duration-700 bg-zinc-900">
-                <img
-                  src="/headshot.jpg"
-                  alt="Cheryl Qian"
-                  className="w-full h-full object-cover"
+              <div className="w-64 h-64 md:w-80 md:h-80 shrink-0 rounded-3xl overflow-hidden border-2 border-[#0074D9] shadow-[0_0_50px_rgba(0,116,217,0.2)] transition-all duration-700 bg-zinc-900">
+                <img 
+                  src="/headshot.jpg" 
+                  alt="Cheryl Qian" 
+                  className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all"
+                  onError={(e) => {
+                    e.currentTarget.src = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=800&h=800";
+                  }}
+                  referrerPolicy="no-referrer"
                 />
               </div>
 
@@ -185,28 +193,30 @@ const About = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-12">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-12">
             <div className="space-y-4">
-              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Lab</h5>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Product</h5>
               <div className="flex flex-col gap-2">
-                <Link to="/studio" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">Studio</Link>
-                <Link to="/marketplace" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Assets</Link>
+                <Link to="/product" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Platform</Link>
+                <Link to="/use-cases" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Use Cases</Link>
+                <Link to="/solutions" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Solutions</Link>
+                <Link to="/pricing" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Pricing</Link>
               </div>
             </div>
             <div className="space-y-4">
-              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Insights</h5>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Company</h5>
               <div className="flex flex-col gap-2">
-                <Link to="/about" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest cursor-pointer">About</Link>
-                <Link to="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blueprints</Link>
-                <Link to="/docs/changelog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Updates</Link>
+                <Link to="/about" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">About</Link>
+                <Link to="/blog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Blog</Link>
+                <Link to="/resources" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Resources</Link>
               </div>
             </div>
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-white">Trust</h5>
               <div className="flex flex-col gap-2">
+                <Link to="/docs" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Documentation</Link>
                 <Link to="/terms" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Terms</Link>
                 <Link to="/privacy" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Privacy</Link>
-                <Link to="/security" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Security</Link>
               </div>
             </div>
           </div>

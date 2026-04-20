@@ -34,22 +34,13 @@ export default function Blog() {
           <YachtLogo className="w-6 h-6" />
           <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
         </Link>
-        <div className="flex items-center gap-6">
-          <Link to="/marketplace" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-            Marketplace
-          </Link>
-          <Link to="/blog" className="text-xs font-mono uppercase tracking-widest text-white transition-colors">
-            Blog
-          </Link>
-          <Link to="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-            Docs
-          </Link>
-          <button 
-            onClick={handleGetStarted}
-            className="px-4 py-2 bg-white text-black text-xs font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-colors"
-          >
-            Get Started
-          </button>
+        <div className="hidden md:flex items-center gap-6">
+          <Link to="/product" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
+          <Link to="/use-cases" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
+          <Link to="/solutions" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Solution</Link>
+          <Link to="/resources" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
+          <Link to="/about" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
+          <Link to="/pricing" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
         </div>
       </nav>
 
@@ -107,12 +98,13 @@ export default function Blog() {
             <YachtLogo className="w-4 h-4 opacity-50" />
             <span className="font-mono text-sm tracking-tighter uppercase text-zinc-500">Yacht Labs © 2026</span>
           </div>
-          <div className="flex items-center gap-6">
-            <Link to="/marketplace" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Marketplace</Link>
-            <Link to="/blog" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Blog</Link>
-            <Link to="/docs" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Docs</Link>
-            <Link to="/terms" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Terms</Link>
-            <Link to="/privacy" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Privacy</Link>
+          <div className="flex items-center gap-6 flex-wrap justify-center">
+            <Link to="/product" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Product</Link>
+            <Link to="/use-cases" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Use Cases</Link>
+            <Link to="/solutions" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Solutions</Link>
+            <Link to="/resources" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Resources</Link>
+            <Link to="/about" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Company</Link>
+            <Link to="/pricing" className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">Pricing</Link>
           </div>
         </div>
       </footer>

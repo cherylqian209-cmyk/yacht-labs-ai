@@ -71,7 +71,7 @@ interface ProjectState {
   };
 }
 
-export default function VisualEditor({ profile }: { profile: any }) {
+export default function VisualEditor({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
   const refinementTask = tasks.refinement;
 
@@ -95,6 +95,18 @@ export default function VisualEditor({ profile }: { profile: any }) {
   const [prompt, setPrompt] = useState('');
   const [history, setHistory] = useState<{ role: 'user' | 'assistant', content: string, thoughts?: string[] }[]>([]);
   const [activeThoughts, setActiveThoughts] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (lastBuild?.files?.length) {
+      const indexFile = lastBuild.files.find((f: any) => f.name.toLowerCase() === 'index.html') || lastBuild.files[0];
+      const code = indexFile.content;
+      if (code !== sourceCode) {
+        setSourceCode(code);
+        setHistoryStack(prev => [...prev.slice(0, historyIndex + 1), code]);
+        setHistoryIndex(prev => prev + 1);
+      }
+    }
+  }, [lastBuild]);
 
   useEffect(() => {
     if (!projectId) {

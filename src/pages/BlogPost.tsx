@@ -50,13 +50,13 @@ export default function BlogPost() {
             <YachtLogo className="w-5 h-5" />
             <span className="font-mono text-xl tracking-tighter uppercase hidden sm:inline-block">Yacht Labs</span>
           </Link>
-          <div className="flex items-center gap-4">
-            <Link to="/#blog" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">
-              More Posts
-            </Link>
+          <div className="flex items-center gap-4 hidden md:flex">
+            <Link to="/product" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
+            <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
+            <Link to="/pricing" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
             <button 
               onClick={handleGetStarted}
-              className="px-4 py-2 bg-white text-black text-xs font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-colors"
+              className="px-4 py-2 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-colors ml-4"
             >
               Get Started
             </button>
