@@ -283,17 +283,32 @@ export default function PublicView() {
       if (!id) return;
       try {
         let data: any = null;
+        let fetchedId = id;
+        
         // 1. Try to fetch by ID directly (Document ID)
-        const docRef = doc(db, 'deployments', id);
-        const docSnap = await getDoc(docRef);
+        let docRef = doc(db, 'deployments', fetchedId);
+        let docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
           data = docSnap.data();
         } else {
-          // 2. If not found, try to fetch the latest deployment for this Project ID
+          // Try stripping the build suffix if present (e.g., ID_build_841324 -> ID)
+          if (fetchedId.includes('_build_')) {
+            const baseId = fetchedId.split('_build_')[0];
+            docRef = doc(db, 'deployments', baseId);
+            docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+              data = docSnap.data();
+            }
+          }
+        }
+        
+        // 2. If still not found, try to fetch the latest deployment for this Project ID
+        if (!data) {
+          const baseProjectId = id.split('_build_')[0];
           const q = query(
             collection(db, 'deployments'),
-            where('projectId', '==', id),
+            where('projectId', '==', baseProjectId),
             orderBy('deployedAt', 'desc'),
             limit(1)
           );

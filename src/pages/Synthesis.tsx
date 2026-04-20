@@ -190,7 +190,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     try {
       // Create a unique deployment ID for this specific build
       const deploymentId = `${projectId}_build_${Date.now().toString().slice(-6)}`;
-      const brandedUrl = `https://yacht-labs.com/pub/${deploymentId}`;
       const liveUrl = `${window.location.origin}/pub/${deploymentId}`;
 
       // Find index.html for the main preview content
@@ -207,7 +206,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         status: 'Live',
         region: 'Global Edge',
         deployedAt: serverTimestamp(),
-        url: brandedUrl,
+        url: liveUrl,
         liveUrl: liveUrl,
         type: 'micro-tool',
         folderId: null // Ensure it goes to Uncategorized

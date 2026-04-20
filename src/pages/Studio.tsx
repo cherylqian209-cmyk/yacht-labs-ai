@@ -338,7 +338,7 @@ export default function Studio({ profile }: { profile: any }) {
     trackUserAction(auth.currentUser.uid, 'launch_sequence_started', `Ignition sequence started for ${currentProject.name}`, 'Ship', currentProject.id);
 
     // Step 1: The Cargo Prep (Synthesis)
-    const brandedUrl = `https://yacht-labs.com/pub/${currentProject.id}`;
+    const brandedUrl = `${window.location.origin}/pub/${currentProject.id}`;
     const launchPackage = {
       id: currentProject.id,
       name: currentProject.name,
@@ -351,9 +351,9 @@ export default function Studio({ profile }: { profile: any }) {
     // Step 2: The Pitch (Inference)
     // In a real app, we'd call Gemini here. For the demo, we'll simulate the AI generation.
     const pitches = {
-      x: `I just launched ${currentProject.name} using @YachtLabs. It solves the manual build problem in under 5 minutes. Check it out: ${launchPackage.url}`,
-      linkedin: `Excited to announce the launch of ${currentProject.name}. Built entirely on the Yacht Labs platform, this project represents a new standard in rapid development. View the live build: ${launchPackage.url}`,
-      indiehackers: `Just shipped ${currentProject.name}. Technical stack: React, Tailwind, Firebase. Built in record time using Yacht Labs' synthesis engine. Feedback welcome! ${launchPackage.url}`
+      x: `I just launched ${currentProject.name} using @YachtLabs. It solves the manual build problem in under 5 minutes. Check it out: ${brandedUrl}`,
+      linkedin: `Excited to announce the launch of ${currentProject.name}. Built entirely on the Yacht Labs platform, this project represents a new standard in rapid development. View the live build: ${brandedUrl}`,
+      indiehackers: `Just shipped ${currentProject.name}. Technical stack: React, Tailwind, Firebase. Built in record time using Yacht Labs' synthesis engine. Feedback welcome! ${brandedUrl}`
     };
 
     const steps = [
