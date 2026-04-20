@@ -15,51 +15,79 @@ import { YachtLogo } from '../components/YachtLogo';
 const DEFAULT_MARKETPLACE_ITEMS = [
   {
     id: 'item-1',
-    title: 'SaaS Starter Kit',
-    description: 'A complete Next.js + Firebase boilerplate with authentication, Stripe billing, and a user dashboard. Get to MRR faster.',
+    title: 'SaaS Alpha Engine',
+    description: 'A complete multi-tenant SaaS architecture with robust authentication, role-based access, Stripe billing, and a real-time analytic dashboard.',
     category: 'Template',
     price: 0,
     author: 'Yacht Labs',
-    metrics: { installs: 1240, revenue: 0, engagement: 98 },
+    metrics: { installs: 3420, revenue: 0, engagement: 98 },
     files: {
       'index.html': `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SaaS Starter</title>
+    <title>SaaS Alpha Engine</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+    </style>
 </head>
-<body class="bg-zinc-950 text-white font-sans">
-    <nav class="p-6 border-b border-zinc-900 flex justify-between items-center">
-        <div class="font-bold text-xl tracking-tight">SHIP SAAS</div>
-        <div class="space-x-4">
-            <button class="text-zinc-400 hover:text-white">Login</button>
-            <button class="bg-blue-600 px-4 py-2 rounded-lg font-bold">Start Free</button>
+<body class="bg-[#050505] text-white">
+    <nav class="p-4 md:p-8 border-b border-white/5 flex justify-between items-center bg-black/40 backdrop-blur-xl sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-blue-600 rounded flex items-center justify-center font-bold">A</div>
+            <div class="font-bold text-xl tracking-tighter uppercase">Alpha<span class="text-blue-500 font-mono">_SaaS</span></div>
+        </div>
+        <div class="hidden md:flex items-center gap-8 text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+            <a href="#" class="hover:text-white transition-colors">Platform</a>
+            <a href="#" class="hover:text-white transition-colors">Pricing</a>
+            <a href="#" class="hover:text-white transition-colors">Security</a>
+        </div>
+        <div class="flex items-center gap-4">
+            <button class="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white px-4">Login</button>
+            <button class="bg-blue-600 px-6 py-2.5 rounded-xl text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-blue-700 transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]">Get Started</button>
         </div>
     </nav>
-    <main class="max-w-4xl mx-auto py-20 text-center">
-        <h1 class="text-6xl font-bold mb-6">Launch your SaaS <span class="text-blue-500">tonight.</span></h1>
-        <p class="text-zinc-400 text-xl mb-10">All-in-one starter kit with Auth, Payments, and Database pre-configured.</p>
-        <div class="grid grid-cols-3 gap-6 text-left">
-            <div class="bg-zinc-900 p-6 rounded-2xl border border-zinc-800">
-                <i class="fas fa-lock text-blue-500 mb-4"></i>
-                <h3 class="font-bold mb-2">Auth</h3>
-                <p class="text-sm text-zinc-500">Firebase Auth ready to go.</p>
+    
+    <main class="max-w-6xl mx-auto py-24 px-8">
+        <div class="max-w-3xl mb-20">
+            <div class="inline-block px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[10px] font-mono text-blue-500 uppercase tracking-widest mb-6">v2.4 Production Ready</div>
+            <h1 class="text-7xl font-bold tracking-tighter leading-[0.9] mb-8">Build the future of <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-600">software.</span></h1>
+            <p class="text-zinc-500 text-xl leading-relaxed mb-10 max-w-xl">A battle-tested foundation for high-performance SaaS applications. Synthesized for modern tech stacks.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="p-8 bg-zinc-900/30 border border-zinc-800 rounded-[32px] group hover:border-blue-500/50 transition-all">
+                <div class="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6 text-blue-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">Secure Auth</h3>
+                <p class="text-zinc-500 text-sm leading-relaxed">Integrated Firebase/NextAuth with MFA and multi-tenant support.</p>
             </div>
-            <div class="bg-zinc-900 p-6 rounded-2xl border border-zinc-800">
-                <i class="fas fa-credit-card text-blue-500 mb-4"></i>
-                <h3 class="font-bold mb-2">Payments</h3>
-                <p class="text-sm text-zinc-500">Stripe Checkout integrated.</p>
+            <div class="p-8 bg-zinc-900/30 border border-zinc-800 rounded-[32px] group hover:border-blue-500/50 transition-all">
+                <div class="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6 text-blue-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m4 0h1m-7 4h12a2 2 0 002-2V5a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">Global Payments</h3>
+                <p class="text-zinc-500 text-sm leading-relaxed">Stripe Checkout and Customer Portal pre-configured for recurring billing.</p>
             </div>
-            <div class="bg-zinc-900 p-6 rounded-2xl border border-zinc-800">
-                <i class="fas fa-database text-blue-500 mb-4"></i>
-                <h3 class="font-bold mb-2">Database</h3>
-                <p class="text-sm text-zinc-500">Firestore schema defined.</p>
+            <div class="p-8 bg-zinc-900/30 border border-zinc-800 rounded-[32px] group hover:border-blue-500/50 transition-all">
+                <div class="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6 text-blue-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-3">Real-time Analytics</h3>
+                <p class="text-zinc-500 text-sm leading-relaxed">Integrated event tracking with a high-density management dashboard.</p>
             </div>
         </div>
     </main>
+
+    <footer class="mt-40 border-t border-white/5 py-12 px-8 flex justify-between items-center text-[10px] font-mono uppercase tracking-[0.3em] text-zinc-700">
+        <div>© 2026 Alpha Labs Inc.</div>
+        <div>System Level: Optimal</div>
+    </footer>
 </body>
 </html>`
     },
@@ -69,30 +97,62 @@ const DEFAULT_MARKETPLACE_ITEMS = [
   },
   {
     id: 'item-2',
-    title: 'AI Customer Support Agent',
-    description: 'An autonomous agent workflow that resolves 60% of L1 support tickets using Gemini 1.5 Pro.',
-    category: 'AI Workflow',
+    title: 'Venture_CRM Protocol',
+    description: 'A modern relationship management engine for VCs and high-velocity deal teams. Track pipelines, manage LPs, and automate outreach.',
+    category: 'System',
     price: -1, // Pro
     author: 'Yacht Labs',
-    metrics: { installs: 850, revenue: 0, engagement: 95 },
+    metrics: { installs: 1120, revenue: 0, engagement: 95 },
     files: {
       'index.html': `<!DOCTYPE html>
 <html>
 <head>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', sans-serif; }</style>
 </head>
-<body class="bg-[#050505] text-white flex items-center justify-center h-screen">
-    <div class="max-w-md w-full p-8 bg-zinc-900 rounded-3xl border border-zinc-800">
-        <div class="w-12 h-12 bg-emerald-500/20 rounded-full flex items-center justify-center mb-6">
-            <div class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></div>
+<body class="bg-[#050505] text-white flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-64 border-r border-white/10 p-6 flex flex-col gap-8 bg-zinc-950">
+        <div class="flex items-center gap-2 px-2">
+            <div class="w-6 h-6 bg-emerald-500 rounded-full flex items-center justify-center text-black font-bold text-[10px]">V</div>
+            <span class="font-mono text-sm tracking-tighter uppercase font-bold">Venture_CRM</span>
         </div>
-        <h2 class="text-2xl font-bold mb-2">AI Support Active</h2>
-        <p class="text-zinc-500 text-sm mb-6">Connected to Workspace #829. Analyzing incoming support tickets.</p>
-        <div class="space-y-3">
-            <div class="p-3 bg-black/40 rounded-xl text-xs border border-zinc-800">Resolved: "How do I reset my password?"</div>
-            <div class="p-3 bg-black/40 rounded-xl text-xs border border-zinc-800">Resolved: "Pricing inquiry for Enterprise"</div>
+        <nav class="flex-1 space-y-1">
+            <div class="p-3 bg-white/5 rounded-xl flex items-center gap-3 text-emerald-400 font-mono text-[10px] uppercase tracking-widest border border-emerald-500/20">
+                <div class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div>
+                Pipeline
+            </div>
+            <div class="p-3 text-zinc-600 hover:text-white transition-colors font-mono text-[10px] uppercase tracking-widest">Portfolio</div>
+            <div class="p-3 text-zinc-600 hover:text-white transition-colors font-mono text-[10px] uppercase tracking-widest">Outreach</div>
+            <div class="p-3 text-zinc-600 hover:text-white transition-colors font-mono text-[10px] uppercase tracking-widest">Admin</div>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0 bg-black">
+        <header class="h-16 border-b border-white/10 px-8 flex items-center justify-between">
+            <h2 class="font-mono text-xs uppercase tracking-widest text-zinc-500">Pipeline Stage: Series A</h2>
+            <button class="px-4 py-2 bg-emerald-600 text-black font-bold rounded-lg text-[10px] font-mono uppercase tracking-widest hover:bg-emerald-500">Add Deal</button>
+        </header>
+        
+        <div class="p-8 grid grid-cols-4 gap-6 overflow-y-auto">
+            <!-- Deal Card -->
+            <div class="bg-zinc-900/50 p-6 rounded-2xl border border-white/5 hover:border-emerald-500/30 transition-all group">
+                <div class="flex justify-between items-start mb-6">
+                    <div class="p-2 bg-white/5 rounded-lg border border-white/10 group-hover:border-emerald-500/20">🚀</div>
+                    <span class="text-[8px] font-mono text-emerald-500 uppercase px-2 py-0.5 bg-emerald-500/10 rounded-full">Due Diligence</span>
+                </div>
+                <h4 class="font-bold text-lg mb-1">Nebula Health</h4>
+                <p class="text-zinc-500 text-xs mb-4">AI-first surgical diagnostics platform.</p>
+                <div class="flex justify-between items-center text-[10px] font-mono text-zinc-600 uppercase">
+                    <span>$2.4M Round</span>
+                    <span>5d ago</span>
+                </div>
+            </div>
+            <!-- Repeat Deal Cards -->
         </div>
-    </div>
+    </main>
 </body>
 </html>`
     },
@@ -102,36 +162,60 @@ const DEFAULT_MARKETPLACE_ITEMS = [
   },
   {
     id: 'item-3',
-    title: 'Fintech Dashboard UI',
-    description: 'High-density, data-rich financial dashboard components. Includes charts and portfolios.',
-    category: 'UI Kit',
-    price: 4.9,
-    author: 'DesignSystems Inc',
-    metrics: { installs: 320, revenue: 15680, engagement: 92 },
+    title: 'Kinetic_Supply Protocol',
+    description: 'High-density supply chain tracking and logistics dashboard. Real-time fleet kinetics with acoustic alert synthesis.',
+    category: 'System',
+    price: 19.0,
+    author: 'Yacht Labs',
+    metrics: { installs: 430, revenue: 8170, engagement: 91 },
     files: {
       'index.html': `<!DOCTYPE html>
 <html>
 <head>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
 </head>
-<body class="bg-gray-50 p-8">
-    <div class="max-w-5xl mx-auto grid grid-cols-3 gap-6">
-        <div class="col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-            <h3 class="text-gray-400 text-xs font-bold uppercase mb-4">Total Balance</h3>
-            <div class="text-4xl font-bold mb-8">$124,592.00</div>
-            <div class="h-40 bg-blue-50 rounded-xl flex items-end p-4 gap-2">
-                <div class="flex-1 bg-blue-500 rounded-t h-[40%]"></div>
-                <div class="flex-1 bg-blue-500 rounded-t h-[60%]"></div>
-                <div class="flex-1 bg-blue-500 rounded-t h-[80%]"></div>
-                <div class="flex-1 bg-blue-500 rounded-t h-[70%]"></div>
+<body class="bg-black text-white p-8 font-sans overflow-hidden">
+    <div class="max-w-7xl mx-auto space-y-8">
+        <div class="flex justify-between items-end">
+            <div class="space-y-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping"></div>
+                    <span class="text-[10px] font-mono text-orange-500 uppercase tracking-[0.3em]">Network Active</span>
+                </div>
+                <h1 class="text-5xl font-bold tracking-tighter uppercase">Kinetic_Grid</h1>
+            </div>
+            <div class="text-right">
+                <div class="text-zinc-600 font-mono text-xs uppercase tracking-widest mb-1">Fleet Status</div>
+                <div class="text-3xl font-bold tracking-tighter">98.2<span class="text-zinc-700 text-lg ml-1">%</span></div>
             </div>
         </div>
-        <div class="bg-zinc-900 p-6 rounded-2xl text-white">
-            <h3 class="text-zinc-500 text-xs font-bold uppercase mb-4">Portfolio</h3>
+
+        <div class="grid grid-cols-4 gap-8">
+            <div class="col-span-3 aspect-[21/9] bg-zinc-900 border border-white/5 rounded-[40px] relative overflow-hidden flex items-center justify-center">
+                <div class="absolute inset-0 bg-[url('https://picsum.photos/seed/map/1200/500')] opacity-20 grayscale brightness-50"></div>
+                <!-- Logic Visualizers -->
+                <div class="relative z-10 w-full px-12 flex justify-between gap-12">
+                   <div class="flex-1 h-32 bg-orange-500/5 border border-orange-500/20 rounded-3xl backdrop-blur-md p-6">
+                       <div class="text-[8px] font-mono text-orange-500 uppercase mb-2">Transit Units</div>
+                       <div class="text-3xl font-bold italic">14,289</div>
+                   </div>
+                   <div class="flex-1 h-32 bg-blue-500/5 border border-blue-500/20 rounded-3xl backdrop-blur-md p-6">
+                       <div class="text-[8px] font-mono text-blue-500 uppercase mb-2">Efficiency Rating</div>
+                       <div class="text-3xl font-bold italic">86.4%</div>
+                   </div>
+                </div>
+            </div>
+
             <div class="space-y-4">
-                <div class="flex justify-between"><span>BTC</span><span class="font-mono text-emerald-400">+5.2%</span></div>
-                <div class="flex justify-between"><span>ETH</span><span class="font-mono text-emerald-400">+2.1%</span></div>
-                <div class="flex justify-between"><span>SOL</span><span class="font-mono text-red-400">-1.4%</span></div>
+                <div class="p-6 bg-zinc-900/50 border border-white/5 rounded-3xl">
+                    <h3 class="font-mono text-[10px] uppercase text-zinc-500 mb-4">Urgent Log</h3>
+                    <div class="space-y-2">
+                        <div class="text-[9px] font-mono p-2 bg-red-500/10 text-red-500 border border-red-500/20 rounded">UNIT_401 Slowing in Sector 4</div>
+                        <div class="text-[9px] font-mono p-2 bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 rounded">Arrival delay: Berlin Hub</div>
+                        <div class="text-[9px] font-mono p-2 bg-zinc-800 text-zinc-500 border border-white/5 rounded opacity-50">UNIT_102 docked safely</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -139,187 +223,68 @@ const DEFAULT_MARKETPLACE_ITEMS = [
 </html>`
     },
     icon: Layers,
-    color: 'text-purple-400',
-    bgColor: 'bg-purple-400/10'
-  },
-  {
-    id: 'item-4',
-    title: 'Programmatic SEO Engine',
-    description: 'Generate thousands of SEO-optimized landing pages dynamically based on a dataset.',
-    category: 'Growth System',
-    price: 9.9,
-    author: 'GrowthHackers',
-    metrics: { installs: 210, revenue: 20790, engagement: 88 },
-    files: {
-      'index.html': `<!DOCTYPE html>
-<html>
-<head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-white text-zinc-900 p-20">
-    <div class="max-w-2xl">
-        <div class="text-blue-600 font-bold mb-2">Category: Design Tools in New York</div>
-        <h1 class="text-5xl font-bold mb-6">Top 10 Design Agencies in New York (2026)</h1>
-        <p class="text-zinc-500 text-lg">Compare and hire the best designers in NY based on reviews, pricing, and portfolio.</p>
-    </div>
-</body>
-</html>`
-    },
-    icon: Rocket,
     color: 'text-orange-400',
     bgColor: 'bg-orange-400/10'
   },
   {
-    id: 'item-5',
-    title: 'Web3 DApp Boilerplate',
-    description: 'Connect wallets, interact with smart contracts, and build decentralized applications instantly.',
-    category: 'Template',
-    price: 0,
-    author: 'CryptoBuilders',
-    metrics: { installs: 560, revenue: 0, engagement: 85 },
-    files: {
-      'index.html': `<!DOCTYPE html>
-<html>
-<head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-[#0c0c0e] text-white h-screen flex items-center justify-center">
-    <div class="bg-[#141416] p-1 border border-zinc-800 rounded-3xl">
-        <button class="bg-[#3772ff] px-8 py-4 rounded-2xl font-bold hover:bg-blue-600 transition-all">Connect Wallet</button>
-    </div>
-</body>
-</html>`
-    },
-    icon: Zap,
-    color: 'text-yellow-400',
-    bgColor: 'bg-yellow-400/10'
-  },
-  {
-    id: 'item-6',
-    title: 'Newsletter CRM',
-    description: 'Manage subscribers, send broadcasts, and track open rates. A lightweight alternative to Mailchimp.',
-    category: 'System',
+    id: 'item-4',
+    title: 'Neural_Support Bot',
+    description: 'An autonomous customer support agent powered by Gemini. Resolves complex technical inquiries and manages multi-thread escalations.',
+    category: 'AI Workflow',
     price: -1, // Pro
     author: 'Yacht Labs',
-    metrics: { installs: 430, revenue: 0, engagement: 91 },
+    metrics: { installs: 2850, revenue: 0, engagement: 99 },
     files: {
       'index.html': `<!DOCTYPE html>
 <html>
 <head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-gray-50 flex">
-    <div class="w-64 bg-white h-screen border-r border-gray-200 p-6">
-        <div class="font-bold mb-8">CRM v1</div>
-        <div class="space-y-2 text-sm text-gray-500">
-            <div class="bg-blue-50 text-blue-600 p-2 rounded">Audience</div>
-            <div class="p-2">Campaigns</div>
-            <div class="p-2">Automation</div>
+<body class="bg-[#050505] text-white flex items-center justify-center min-h-screen p-8">
+    <div class="max-w-2xl w-full bg-zinc-900/50 border border-white/10 rounded-[48px] p-12 relative overflow-hidden">
+        <div class="absolute top-0 right-0 p-12 opacity-5 pointer-events-none">
+            <svg class="w-64 h-64" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
         </div>
-    </div>
-    <div class="flex-1 p-10">
-        <div class="flex justify-between items-center mb-10">
-            <h1 class="text-2xl font-bold">Audience Overview</h1>
-            <button class="bg-black text-white px-4 py-2 rounded-lg text-sm">Add Subscriber</button>
-        </div>
-        <div class="bg-white rounded-2xl border border-gray-200 p-8 h-64 flex items-center justify-center text-gray-400">
-            Chart: Engagement over time
+        
+        <div class="relative z-10 space-y-12">
+            <div class="flex items-center gap-6">
+                <div class="w-20 h-20 bg-blue-600 rounded-[32px] flex items-center justify-center shadow-xl shadow-blue-600/20">
+                    <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                </div>
+                <div>
+                    <h2 class="text-4xl font-bold tracking-tighter mb-1">Neural_Support v4</h2>
+                    <p class="text-blue-500 font-mono text-xs uppercase tracking-widest">Autonomous Logical Agent</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-8">
+                <div class="space-y-2">
+                    <div class="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Active Solutions Today</div>
+                    <div class="text-5xl font-bold tracking-tighter">1,204</div>
+                </div>
+                <div class="space-y-2">
+                    <div class="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Accuracy Rating</div>
+                    <div class="text-5xl font-bold tracking-tighter">99.8<span class="text-zinc-700 text-2xl">%</span></div>
+                </div>
+            </div>
+
+            <div class="pt-12 border-t border-white/5 flex gap-4">
+               <div class="px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Multi-lingual</div>
+               <div class="px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Sentiment Aware</div>
+               <div class="px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Self-Improving</div>
+            </div>
+
+            <button class="w-full h-16 bg-white text-black font-bold text-sm font-mono uppercase tracking-[0.3em] rounded-3xl hover:bg-zinc-200 transition-all hover:scale-[0.98]">Activate Interface</button>
         </div>
     </div>
 </body>
 </html>`
     },
-    icon: ShieldCheck,
-    color: 'text-rose-400',
-    bgColor: 'bg-rose-400/10'
-  },
-  {
-    id: 'item-7',
-    title: 'E-commerce Recommendation Engine',
-    description: 'Personalize product recommendations using AI and vector search.',
-    category: 'AI Workflow',
-    price: 14.9,
-    author: 'DataWizards',
-    metrics: { installs: 150, revenue: 22350, engagement: 96 },
-    files: {
-      'index.html': `<!DOCTYPE html>
-<html>
-<head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-white p-10">
-    <h3 class="font-bold mb-6">Recommended for You</h3>
-    <div class="grid grid-cols-4 gap-6">
-        <div class="bg-gray-100 aspect-square rounded-xl"></div>
-        <div class="bg-gray-100 aspect-square rounded-xl"></div>
-        <div class="bg-gray-100 aspect-square rounded-xl"></div>
-        <div class="bg-gray-100 aspect-square rounded-xl"></div>
-    </div>
-</body>
-</html>`
-    },
-    icon: Star,
-    color: 'text-cyan-400',
-    bgColor: 'bg-cyan-400/10'
-  },
-  {
-    id: 'item-8',
-    title: 'Internal Admin Panel',
-    description: 'A robust admin panel template with RBAC, data tables, and user management.',
-    category: 'Template',
-    price: 0,
-    author: 'Yacht Labs',
-    metrics: { installs: 1890, revenue: 0, engagement: 89 },
-    files: {
-      'index.html': `<!DOCTYPE html>
-<html>
-<head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-zinc-950 text-zinc-100 p-10">
-    <div class="flex gap-4 mb-10">
-        <div class="flex-1 bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-            <div class="text-zinc-500 text-xs mb-2">Total Users</div>
-            <div class="text-2xl font-bold">18,294</div>
-        </div>
-        <div class="flex-1 bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-            <div class="text-zinc-500 text-xs mb-2">Active Sessions</div>
-            <div class="text-2xl font-bold">452</div>
-        </div>
-    </div>
-    <table class="w-full text-left text-sm">
-        <tr class="text-zinc-500 border-b border-zinc-800"><th class="pb-4">User</th><th class="pb-4">Status</th><th class="pb-4">Email</th></tr>
-        <tr class="border-b border-zinc-900/50"><td class="py-4">Alex Rivera</td><td><span class="bg-emerald-500/10 text-emerald-500 px-2 py-0.5 rounded">Active</span></td><td>alex@test.com</td></tr>
-    </table>
-</body>
-</html>`
-    },
-    icon: Terminal,
-    color: 'text-zinc-400',
-    bgColor: 'bg-zinc-400/10'
-  },
-  {
-    id: 'item-9',
-    title: 'Voice AI Outbound Caller',
-    description: 'Set up an autonomous voice agent that qualifications leads and books meetings.',
-    category: 'AI Workflow',
-    price: 29.9,
-    author: 'FutureVoice',
-    metrics: { installs: 85, revenue: 25415, engagement: 99 },
-    files: {
-      'index.html': `<!DOCTYPE html>
-<html>
-<head><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-black flex items-center justify-center h-screen">
-    <div class="relative w-40 h-40">
-        <div class="absolute inset-0 bg-blue-500/20 rounded-full animate-ping"></div>
-        <div class="absolute inset-4 bg-blue-500/40 rounded-full animate-pulse"></div>
-        <div class="absolute inset-8 bg-blue-500 rounded-full flex items-center justify-center">
-            <div class="w-2 h-10 bg-white/20 rounded-full animate-bounce"></div>
-            <div class="w-2 h-16 bg-white/40 rounded-full animate-bounce mx-2" style="animation-delay: 0.1s"></div>
-            <div class="w-2 h-10 bg-white/20 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-        </div>
-    </div>
-</body>
-</html>`
-    },
-    icon: Zap,
-    color: 'text-red-400',
-    bgColor: 'bg-red-400/10'
+    icon: Cpu,
+    color: 'text-blue-400',
+    bgColor: 'bg-blue-400/10'
   }
 ];
 
-export default function Marketplace({ profile }: { profile?: any }) {
+export default function Marketplace({ profile, setLastBuild }: { profile?: any, setLastBuild?: any }) {
   const [items, setItems] = useState<any[]>(DEFAULT_MARKETPLACE_ITEMS);
   const [loading, setLoading] = useState(true);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
@@ -408,9 +373,17 @@ export default function Marketplace({ profile }: { profile?: any }) {
         });
       }
 
+      if (setLastBuild) {
+        setLastBuild({
+          brief: `Template: ${item.title}`,
+          files: item.files ? Object.entries(item.files).map(([name, content]: [string, any]) => ({ name, content })) : [{ name: 'Architecture.md', content: `# ${item.title}\n\nDeployed from Marketplace.` }],
+          docId: null
+        });
+      }
+
       toast.success(`${item.title} deployed successfully!`);
       setSelectedItem(null);
-      navigate(`/studio/build?project=${projectRef.id}`);
+      navigate(`/studio/edit?project=${projectRef.id}`);
     } catch (error: any) {
       console.error('Deployment error:', error);
       toast.error(`Failed to deploy: ${error.message}`);

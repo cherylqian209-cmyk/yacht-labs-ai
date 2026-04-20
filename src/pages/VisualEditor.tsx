@@ -95,6 +95,30 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
   const [prompt, setPrompt] = useState('');
   const [history, setHistory] = useState<{ role: 'user' | 'assistant', content: string, thoughts?: string[] }[]>([]);
   const [activeThoughts, setActiveThoughts] = useState<string[]>([]);
+  const [projectBuilds, setProjectBuilds] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(
+      collection(db, `projects/${projectId}/documents`),
+      orderBy('createdAt', 'desc'),
+      limit(10)
+    );
+    return onSnapshot(q, (snapshot) => {
+      const builds = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setProjectBuilds(builds);
+    });
+  }, [projectId]);
+
+  const handleSelectBuild = (build: any) => {
+    const files = parseFiles(build.content);
+    setLastBuild({
+      brief: build.brief || project?.name,
+      files: Object.entries(files).map(([name, content]: [string, any]) => ({ name, content })),
+      docId: build.id
+    });
+    toast.success(`Loaded build: ${build.id.slice(0, 8)}`);
+  };
 
   useEffect(() => {
     if (lastBuild?.files?.length) {
@@ -428,7 +452,24 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
               </button>
             </div>
             <div className="h-6 w-px bg-zinc-900" />
-            <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Selected Frame:</span><span className="text-[10px] font-mono text-white uppercase tracking-widest">{viewDevice}</span></div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Build Cache:</span>
+              <select 
+                onChange={(e) => {
+                  const b = projectBuilds.find(build => build.id === e.target.value);
+                  if (b) handleSelectBuild(b);
+                }}
+                value={lastBuild?.docId || ''}
+                className="bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-white px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
+              >
+                <option value="" disabled>Select Version</option>
+                {projectBuilds.map(b => (
+                  <option key={b.id} value={b.id}>
+                    {b.id.slice(0, 8)} - {new Date(b.createdAt?.seconds * 1000).toLocaleTimeString()}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </header>
 

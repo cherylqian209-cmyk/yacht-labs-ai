@@ -215,7 +215,6 @@ export default function LandingPage() {
         className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors flex items-center gap-1.5 py-4"
       >
         {title}
-        <ChevronDown size={10} className={`transition-transform duration-300 ${activeDropdown === title ? 'rotate-180' : ''}`} />
       </Link>
       
       <AnimatePresence>

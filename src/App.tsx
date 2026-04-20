@@ -378,7 +378,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
                       <Route path="edit" element={<VisualEditor profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
                       <Route path="outreach" element={<OutreachTracker profile={profile} />} />
                       <Route path="design" element={<DesignSystem profile={profile} lastBuild={lastBuild} setLastBuild={setLastBuild} />} />
-                      <Route path="marketplace" element={<Marketplace profile={profile} />} />
+                      <Route path="marketplace" element={<Marketplace profile={profile} setLastBuild={setLastBuild} />} />
                       <Route path="settings" element={<Settings profile={profile} />} />
                     </Routes>
                   </main>

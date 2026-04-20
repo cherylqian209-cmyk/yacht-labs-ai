@@ -31,7 +31,19 @@ import {
   Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { db, auth, doc, onSnapshot, updateDoc, serverTimestamp, collection, addDoc, getDoc } from '../firebase';
+import { 
+  collection, 
+  addDoc, 
+  updateDoc, 
+  doc, 
+  onSnapshot, 
+  query, 
+  orderBy, 
+  limit, 
+  serverTimestamp,
+  getDoc
+} from 'firebase/firestore';
+import { db, auth } from '../firebase';
 import { toast } from 'sonner';
 import { trackUserAction } from '../lib/events';
 import { handleFirestoreError } from '../lib/firebaseUtils';
@@ -162,6 +174,30 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [projectBuilds, setProjectBuilds] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(
+      collection(db, `projects/${projectId}/documents`),
+      orderBy('createdAt', 'desc'),
+      limit(10)
+    );
+    return onSnapshot(q, (snapshot) => {
+      const builds = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setProjectBuilds(builds);
+    });
+  }, [projectId]);
+
+  const handleSelectBuild = (build: any) => {
+    const files = parseFiles(build.content);
+    setLastBuild({
+      brief: build.brief || project?.name,
+      files: Object.entries(files).map(([name, content]: [string, any]) => ({ name, content })),
+      docId: build.id
+    });
+    toast.success(`Loaded build: ${build.id.slice(0, 8)}`);
+  };
   
   const [selectedElement, setSelectedElement] = useState<VisualElement | null>(null);
   const [editableContent, setEditableContent] = useState('');
@@ -419,6 +455,25 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
             <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={14} /></button>
             <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={14} /></button>
             <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={14} /></button>
+          </div>
+          <div className="h-6 w-px bg-zinc-900" />
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Build Cache:</span>
+            <select 
+              onChange={(e) => {
+                const b = projectBuilds.find(build => build.id === e.target.value);
+                if (b) handleSelectBuild(b);
+              }}
+              value={lastBuild?.docId || ''}
+              className="bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-white px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
+            >
+              <option value="" disabled>Select Version</option>
+              {projectBuilds.map(b => (
+                <option key={b.id} value={b.id}>
+                  {b.id.slice(0, 8)} - {new Date(b.createdAt?.seconds * 1000).toLocaleTimeString()}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
