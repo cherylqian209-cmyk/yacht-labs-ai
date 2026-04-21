@@ -4,26 +4,12 @@ import { Link } from 'react-router-dom';
 import { YachtLogo } from '../components/YachtLogo';
 import { Layers, Database, Shield, Zap, ArrowRight, Github, Mail } from 'lucide-react';
 
+import Navbar from '../components/Navbar';
+
 export default function Solutions() {
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-zinc-100 selection:text-black flex flex-col">
-      <nav className="fixed top-0 w-full z-50 px-8 py-6 grid grid-cols-3 items-center bg-[#050505]/80 backdrop-blur-md border-b border-zinc-900">
-        <Link to="/" className="flex items-center gap-4 justify-self-start">
-          <YachtLogo className="w-6 h-6" />
-          <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
-        </Link>
-        <div className="hidden md:flex items-center justify-center gap-8">
-          <Link to="/product" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
-          <Link to="/use-cases" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
-          <Link to="/solutions" className="text-[10px] font-mono uppercase tracking-widest text-white transition-colors">Solution</Link>
-          <Link to="/resources" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
-          <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
-          <Link to="/pricing" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
-        </div>
-        <div className="flex gap-4 justify-self-end">
-          <Link to="/studio" className="px-5 py-2.5 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-zinc-200 transition-all">Get Started</Link>
-        </div>
-      </nav>
+      <Navbar />
 
       <main className="flex-1">
         <section className="pt-48 pb-24 px-8">

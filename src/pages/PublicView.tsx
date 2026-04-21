@@ -131,18 +131,37 @@ export default function PublicView() {
   const trackEcho = async (eventType: string, metadata = {}) => {
     if (!deployment?.projectId || !id) return;
     try {
-      await addDoc(collection(db, 'acoustics_logs'), {
-        projectId: deployment.projectId,
-        deploymentId: id,
-        event: eventType,
-        data: metadata,
-        timestamp: new Date().toISOString(),
-        location: 'Global Edge',
-        userAgent: navigator.userAgent,
-        path: window.location.pathname
-      });
+      // We only use the API endpoint for tracking to ensure it's handled 
+      // by the server with elevated privileges, bypassing client-side rule restrictions.
+      fetch('/api/acoustics/echo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: deployment.projectId,
+          event: eventType,
+          data: {
+            ...metadata,
+            screenWidth: window.innerWidth,
+            screenHeight: window.innerHeight,
+            userAgent: navigator.userAgent,
+            path: window.location.pathname
+          },
+          timestamp: new Date().toISOString()
+        })
+      }).catch(err => console.debug('Echo suppressed:', err));
+
+      // Send pulse to parent for real-time dashboard updates if in iframe
+      if (window.parent !== window) {
+        window.parent.postMessage({
+          type: 'ACOUSTICS_PULSE',
+          event: eventType,
+          deploymentId: id,
+          timestamp: new Date().toISOString()
+        }, '*');
+      }
     } catch (error) {
-      console.error('Echo failed:', error);
+      // Silently fail telemetry - don't disrupt user experience
+      console.debug('Echo failed:', error);
     }
   };
 
@@ -163,7 +182,6 @@ export default function PublicView() {
       if (type === 'mouseenter') eventName = 'hover';
       if (type === 'wheel' || type === 'scroll') eventName = 'scroll';
       if (type === 'touchstart' || type === 'touchmove' || type === 'touchend') {
-        // Simple swipe detection could go here, but for now we track raw touch
         eventName = 'touch_interaction';
       }
 
@@ -178,18 +196,8 @@ export default function PublicView() {
         x: e.clientX,
         y: e.clientY,
         pageX: e.pageX,
-        pageY: e.pageY,
-        screenWidth: window.innerWidth,
-        screenHeight: window.innerHeight
+        pageY: e.pageY
       });
-
-      // Send pulse to parent for real-time dashboard updates
-      window.parent.postMessage({
-        type: 'ACOUSTICS_PULSE',
-        event: eventName,
-        deploymentId: id,
-        timestamp: new Date().toISOString()
-      }, '*');
     };
 
     const events = [
@@ -323,17 +331,8 @@ export default function PublicView() {
           const parsed = parseFiles(data.content);
           setFiles(parsed);
           
-          // Track page load
-          fetch('/api/acoustics/echo', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              project_id: data.projectId,
-              event: 'page_load',
-              data: { url: window.location.href },
-              timestamp: new Date().toISOString()
-            })
-          }).catch(console.error);
+          // Track page load using the unified trackEcho helper
+          trackEcho('page_load', { url: window.location.href });
         }
       } catch (error) {
         console.error('Error fetching deployment:', error);

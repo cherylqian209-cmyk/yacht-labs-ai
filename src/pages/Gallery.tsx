@@ -7,6 +7,8 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { YachtLogo } from '../components/YachtLogo';
 
+import Navbar from '../components/Navbar';
+
 export default function Gallery() {
   const [deployments, setDeployments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,18 +55,7 @@ export default function Gallery() {
 
   return (
     <div className="min-h-screen bg-black text-zinc-100 font-sans selection:bg-zinc-800 selection:text-white flex flex-col">
-      {/* Navigation */}
-      <nav className="sticky top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-black/80 backdrop-blur-md border-b border-zinc-900">
-        <div className="flex items-center gap-4">
-          <Link to="/" className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors">
-            <ArrowLeft size={16} />
-            <span className="text-xs font-mono uppercase tracking-widest">Back</span>
-          </Link>
-          <div className="w-px h-4 bg-zinc-800 mx-2" />
-          <YachtLogo className="w-5 h-5" />
-          <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
-        </div>
-      </nav>
+      <Navbar />
 
       {/* Header */}
       <header className="px-8 py-24 border-b border-zinc-900 bg-zinc-950/50">

@@ -4,12 +4,18 @@ import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
 import Stripe from "stripe";
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, addDoc, setDoc, query, where, getDocs, updateDoc } from 'firebase/firestore';
+import admin from "firebase-admin";
+import { getFirestore } from "firebase-admin/firestore";
 import firebaseConfig from './firebase-applet-config.json';
 
-const firebaseApp = initializeApp(firebaseConfig);
-const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+// Initialize Firebase Admin with elevated privileges (bypasses security rules)
+if (!admin.apps.length) {
+  admin.initializeApp({
+    projectId: firebaseConfig.projectId
+  });
+}
+
+const db = getFirestore(firebaseConfig.firestoreDatabaseId || '(default)');
 
 let stripeClient: Stripe | null = null;
 
@@ -58,7 +64,7 @@ async function startServer() {
         const plan = isFounder ? 'founder' : 'pro';
 
         if (userId) {
-          await setDoc(doc(db, 'users', userId), {
+          await db.collection('users').doc(userId).set({
             plan: plan,
             isPro: true,
             isFounder: isFounder,
@@ -73,13 +79,11 @@ async function startServer() {
         const customerId = subscription.customer as string;
         
         // Find user by customerId
-        const usersRef = collection(db, 'users');
-        const q = query(usersRef, where('stripeCustomerId', '==', customerId));
-        const snapshot = await getDocs(q);
+        const snapshot = await db.collection('users').where('stripeCustomerId', '==', customerId).get();
         
         if (!snapshot.empty) {
           const userDoc = snapshot.docs[0];
-          await updateDoc(doc(db, 'users', userDoc.id), {
+          await userDoc.ref.update({
             isPro: false,
             isFounder: false,
             plan: 'free',
@@ -148,7 +152,7 @@ async function startServer() {
     }
 
     try {
-      const userDoc = await getDoc(doc(db, "users", userId));
+      const userDoc = await db.collection("users").doc(userId).get();
       const userData = userDoc.data();
       const customerId = userData?.stripeCustomerId;
 
@@ -191,20 +195,24 @@ async function startServer() {
 
     try {
       // 1. Get Project Owner
-      const projectDoc = await getDoc(doc(db, "projects", project_id));
-      if (!projectDoc.exists()) {
+      const projectDoc = await db.collection("projects").doc(project_id).get();
+      if (!projectDoc.exists) {
         return res.status(404).json({ error: "Project not found" });
       }
-      const ownerId = projectDoc.data().ownerId;
+      const ownerId = projectDoc.data()?.ownerId;
+
+      if (!ownerId) {
+        return res.status(400).json({ error: "Project has no owner" });
+      }
 
       // 2. Check if Owner is Pro/Founder
-      const userDoc = await getDoc(doc(db, "users", ownerId));
+      const userDoc = await db.collection("users").doc(ownerId).get();
       const userData = userDoc.data();
       const isPro = userData?.isPro || userData?.isFounder;
 
       if (isPro) {
         // 3. Save to acoustics_logs
-        await addDoc(collection(db, "acoustics_logs"), {
+        await db.collection("acoustics_logs").add({
           projectId: project_id,
           event,
           data: data || {},

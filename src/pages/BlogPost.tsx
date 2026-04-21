@@ -5,6 +5,8 @@ import { auth, googleProvider, signInWithPopup } from '../firebase';
 import { BLOG_DATA } from '../lib/blogData';
 import { YachtLogo } from '../components/YachtLogo';
 
+import Navbar from '../components/Navbar';
+
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -43,26 +45,7 @@ export default function BlogPost() {
 
   return (
     <div className="min-h-screen bg-[#050505] text-white">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <YachtLogo className="w-5 h-5" />
-            <span className="font-mono text-xl tracking-tighter uppercase hidden sm:inline-block">Yacht Labs</span>
-          </Link>
-          <div className="flex items-center gap-4 hidden md:flex">
-            <Link to="/product" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
-            <Link to="/about" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
-            <Link to="/pricing" className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
-            <button 
-              onClick={handleGetStarted}
-              className="px-4 py-2 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-colors ml-4"
-            >
-              Get Started
-            </button>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       <main className="pt-32 pb-24 px-6">
         <article className="max-w-3xl mx-auto">

@@ -10,6 +10,7 @@ import { collection, query, getDocs, addDoc, serverTimestamp, orderBy } from 'fi
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { YachtLogo } from '../components/YachtLogo';
+import Navbar from '../components/Navbar';
 
 // --- SEED DATA ---
 const DEFAULT_MARKETPLACE_ITEMS = [
@@ -400,23 +401,7 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
 
   return (
     <div className={`min-h-screen bg-[#050505] text-white ${!profile ? 'pt-24' : ''}`}>
-      {/* Public Header (if not in studio) */}
-      {!profile && (
-        <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
-          <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-              <YachtLogo className="w-5 h-5" />
-              <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
-            </div>
-            <button 
-              onClick={() => navigate('/#auth')}
-              className="px-4 py-2 bg-white text-black text-xs font-mono uppercase tracking-widest font-bold hover:bg-zinc-200 transition-colors"
-            >
-              Sign In
-            </button>
-          </div>
-        </header>
-      )}
+      {!profile && <Navbar />}
 
       <div className="max-w-7xl mx-auto px-6 py-12">
         {/* Header Section */}

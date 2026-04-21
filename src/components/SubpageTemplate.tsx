@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Rocket, Zap, Layers, Sparkles, ArrowRight, Shield, Globe, Terminal } from 'lucide-react';
 import { YachtLogo } from '../components/YachtLogo';
 import { motion } from 'framer-motion';
+import Navbar from './Navbar';
 
 export default function Subpage({ 
   title, 
@@ -19,15 +20,7 @@ export default function Subpage({
 }) {
   return (
     <div className="min-h-screen bg-[#050505] text-white flex flex-col">
-      <nav className="px-8 py-6 flex items-center justify-between border-b border-white/5 bg-black/20 backdrop-blur-xl sticky top-0 z-50">
-        <Link to="/" className="flex items-center gap-3">
-          <YachtLogo className="w-6 h-6" />
-          <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap">Yacht Labs</span>
-        </Link>
-        <Link to="/" className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 hover:text-white flex items-center gap-2">
-          <ArrowLeft size={12} /> Back Home
-        </Link>
-      </nav>
+      <Navbar />
 
       <main className="flex-1">
         {/* Hero */}

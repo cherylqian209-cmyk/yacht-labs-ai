@@ -3,21 +3,19 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { YachtLogo } from '../components/YachtLogo';
 
+import Navbar from '../components/Navbar';
+
 export default function Terms() {
   return (
-    <div className="min-h-screen bg-black text-white font-sans selection:bg-zinc-100 selection:text-black p-8 md:p-24">
-      <nav className="mb-16">
-        <Link to="/" className="font-mono text-2xl tracking-tighter uppercase flex items-center gap-4">
-          <YachtLogo className="w-6 h-6" />
-          Yacht Labs
-        </Link>
-      </nav>
-
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-3xl mx-auto space-y-12"
-      >
+    <div className="min-h-screen bg-black text-white font-sans selection:bg-zinc-100 selection:text-black">
+      <Navbar />
+      
+      <div className="p-8 md:p-24 pt-32">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-3xl mx-auto space-y-12"
+        >
         <h1 className="text-6xl font-mono uppercase tracking-tighter">Terms of Service</h1>
         
         <section className="space-y-4">
@@ -52,6 +50,7 @@ export default function Terms() {
           Last Updated: April 2, 2026
         </footer>
       </motion.div>
+      </div>
     </div>
   );
 }

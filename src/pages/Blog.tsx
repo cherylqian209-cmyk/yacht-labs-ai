@@ -5,6 +5,8 @@ import { auth, googleProvider, signInWithPopup } from '../firebase';
 import { BLOG_DATA } from '../lib/blogData';
 import { YachtLogo } from '../components/YachtLogo';
 
+import Navbar from '../components/Navbar';
+
 export default function Blog() {
   const navigate = useNavigate();
 
@@ -28,21 +30,7 @@ export default function Blog() {
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-zinc-100 selection:text-black flex flex-col">
-      {/* Navigation */}
-      <nav className="fixed top-0 w-full z-50 px-8 py-6 flex justify-between items-center bg-[#050505]/80 backdrop-blur-md border-b border-[#222222]">
-        <Link to="/" className="flex items-center gap-4">
-          <YachtLogo className="w-6 h-6" />
-          <span className="font-mono text-xl tracking-tighter uppercase">Yacht Labs</span>
-        </Link>
-        <div className="hidden md:flex items-center gap-6">
-          <Link to="/product" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
-          <Link to="/use-cases" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
-          <Link to="/solutions" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Solution</Link>
-          <Link to="/resources" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
-          <Link to="/about" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
-          <Link to="/pricing" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
-        </div>
-      </nav>
+      <Navbar />
 
       {/* Main Content */}
       <main className="flex-1 pt-32 pb-24 px-8 max-w-5xl mx-auto w-full">

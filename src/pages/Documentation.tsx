@@ -4,26 +4,12 @@ import { Terminal, Zap, Layers, Rocket, Palette, Brush, Settings } from 'lucide-
 import { motion } from 'framer-motion';
 import { YachtLogo } from '../components/YachtLogo';
 
+import Navbar from '../components/Navbar';
+
 const Documentation: React.FC = () => {
   return (
     <div className="min-h-screen bg-black text-white selection:bg-blue-500/30">
-      {/* Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-black/50 backdrop-blur-xl border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3 group">
-            <YachtLogo className="w-8 h-8 group-hover:scale-105 transition-transform" />
-            <span className="font-mono font-bold tracking-widest uppercase text-sm">Yacht Labs</span>
-          </Link>
-          <div className="hidden md:flex items-center gap-6">
-            <Link to="/product" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Product</Link>
-            <Link to="/use-cases" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Use Cases</Link>
-            <Link to="/solutions" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Solution</Link>
-            <Link to="/resources" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Resources</Link>
-            <Link to="/about" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Company</Link>
-            <Link to="/pricing" className="text-xs font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors">Pricing</Link>
-          </div>
-        </div>
-      </nav>
+      <Navbar />
 
       {/* Content */}
       <main className="pt-32 pb-24 px-6 max-w-4xl mx-auto">
