@@ -119,7 +119,8 @@ export default function Navbar() {
           subitems={[
             { name: "Learning", to: "/resources/learning", description: "Tutorials & Guides" },
             { name: "API Docs", to: "/resources/api-reference", description: "Reference & SDKs" },
-            { name: "Blueprints", to: "/resources/blueprints", description: "Community Templates" }
+            { name: "Blueprints", to: "/resources/blueprints", description: "Community Templates" },
+            { name: "Support", to: "/#support", description: "Get Help from our Crew" }
           ]} 
         />
         <NavItem 

@@ -9,6 +9,7 @@ import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
 import { YachtLogo } from '../components/YachtLogo';
 import Navbar from '../components/Navbar';
+import SupportForm from '../components/SupportForm';
 
 export default function LandingPage() {
   const [showEmailForm, setShowEmailForm] = useState(false);
@@ -36,13 +37,16 @@ export default function LandingPage() {
   const location = useLocation();
 
   useEffect(() => {
-    if (location.hash === '#auth') {
-      const element = document.getElementById('auth');
+    if (location.hash) {
+      const id = location.hash.replace('#', '');
+      const element = document.getElementById(id);
       if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
       }
     }
-  }, [location]);
+  }, [location.hash]);
 
   useEffect(() => {
     const fetchDeployments = async () => {
@@ -716,17 +720,21 @@ export default function LandingPage() {
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,116,217,0.1),transparent_50%)]" />
             <div className="relative z-10">
               <h4 className="text-3xl font-mono uppercase tracking-tighter text-white mb-6">Stop reading. Start shipping.</h4>
-              <button 
-                onClick={() => {
-                  if (!auth.currentUser) handleGoogleLogin();
-                  else window.location.href = '/studio';
-                }}
+              <Link 
+                to="/signup"
                 className="px-8 py-4 bg-white text-black rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:bg-zinc-200 hover:scale-[1.02] transition-all inline-flex items-center gap-2"
               >
                 Get Started <ArrowRight size={16} />
-              </button>
+              </Link>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Support Section */}
+      <section id="support" className="px-8 py-32 bg-black">
+        <div className="max-w-6xl mx-auto">
+          <SupportForm />
         </div>
       </section>
 
@@ -775,7 +783,7 @@ export default function LandingPage() {
               <div className="flex flex-col gap-2">
                 <Link to="/resources/learning" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Learning Center</Link>
                 <Link to="/resources/api-reference" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">API Reference</Link>
-                <Link to="/resources/blueprints" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Community Blueprints</Link>
+                <Link to="/#support" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">Support Center</Link>
                 <Link to="/blog" className="text-[9px] font-mono text-zinc-500 hover:text-white uppercase tracking-widest">The Logbook</Link>
               </div>
             </div>

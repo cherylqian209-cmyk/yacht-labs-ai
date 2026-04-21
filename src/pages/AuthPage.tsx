@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link, useLocation } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, handleGoogleLogin } from '../firebase';
 import { YachtLogo } from '../components/YachtLogo';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,8 +8,9 @@ import { toast, Toaster } from 'sonner';
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
-  const isSignUp = searchParams.get('mode') === 'signup';
+  const isSignUp = searchParams.get('mode') === 'signup' || location.pathname === '/signup';
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
