@@ -73,20 +73,25 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
   const fetchInstallations = async () => {
     try {
       const token = await auth.currentUser?.getIdToken();
-      if (!token) return;
+      if (!token) {
+        console.warn('[GitHub] Not fetching installations: No auth token');
+        return;
+      }
       
+      console.log('[GitHub] Fetching installations from API...');
       const res = await fetch('/api/github/installations', {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
       if (Array.isArray(data)) {
+        console.log(`[GitHub] Successfully loaded ${data.length} installations`);
         setInstallations(data);
       } else {
-        console.error('Installations data is not an array:', data);
+        console.error('[GitHub] Installations data is not an array:', data);
         setInstallations([]);
       }
     } catch (error) {
-      console.error('Failed to fetch installations', error);
+      console.error('[GitHub] Failed to fetch installations', error);
       setInstallations([]);
     }
   };
@@ -102,8 +107,11 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
       // Validate origin
       if (!event.origin.endsWith('.run.app') && !event.origin.includes('localhost')) return;
 
+      console.log('[GitHub] Message received in parent', event.data);
+
       if (event.data?.type === 'GITHUB_INSTALL_SUCCESS') {
         const instId = event.data.installation_id;
+        console.log('[GitHub] Installation successful, linking...', instId);
         handleLinkInstallation(instId);
       }
     };
@@ -134,7 +142,10 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
   };
 
   const handleConnect = () => {
-    const url = '/api/github/install/start';
+    const userId = auth.currentUser?.uid;
+    const url = `/api/github/install/start?projectId=${projectId}${userId ? '&userId=' + userId : ''}`;
+    console.log('[GitHub] Opening installation popup', { url, userId, projectId });
+    
     const width = 600;
     const height = 700;
     const left = window.screen.width / 2 - width / 2;
@@ -585,9 +596,15 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
   const projectId = searchParams.get('project');
 
   useEffect(() => {
+    // If we land back from a non-popup flow with success params, refresh.
+    if (searchParams.get('github_setup') === 'success') {
+      console.log('[GitHub] Found success param in URL, refreshing installations');
+      fetchInstallations();
+    }
+    
     // Analytics
     trackEvent('page_view_kinetics', { projectId });
-  }, []);
+  }, [searchParams]);
 
   const [launchPackage, setLaunchPackage] = useState<any>(null);
   const [launchKit, setLaunchKit] = useState<any>(null);

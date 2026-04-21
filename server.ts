@@ -133,17 +133,72 @@ async function startServer() {
 
   // 1) Redirect to GitHub App installation
   app.get("/api/github/install/start", (req, res) => {
+    const { projectId, userId } = req.query;
+    console.log(`[GitHub] Starting installation flow. User: ${userId}, Project: ${projectId}`);
+
     const githubAppName = process.env.GITHUB_APP_NAME || "Yacht Labs";
     const slug = githubAppName.toLowerCase().replace(/\s+/g, '-');
-    res.redirect(`https://github.com/apps/${slug}/installations/new`);
+    
+    // Pass context in state
+    const state = Buffer.from(JSON.stringify({ userId, projectId })).toString('base64');
+    res.redirect(`https://github.com/apps/${slug}/installations/new?state=${state}`);
   });
 
   // 2) Post-install landing route
   app.get("/api/github/setup", async (req, res) => {
-    const { installation_id, setup_action } = req.query;
+    const { installation_id, setup_action, state } = req.query;
+    console.log(`[GitHub] Setup URL landed. ID: ${installation_id}, Action: ${setup_action}, State: ${state}`);
     
     if (!installation_id) {
       return res.status(400).send("Installation ID is missing");
+    }
+
+    let userId = null;
+    let projectId = null;
+
+    if (state) {
+      try {
+        const decoded = JSON.parse(Buffer.from(state as string, 'base64').toString());
+        userId = decoded.userId;
+        projectId = decoded.projectId;
+      } catch (e) {
+        console.error('[GitHub] Failed to parse state:', e);
+      }
+    }
+
+    try {
+      // Fetch metadata from GitHub using App JWT
+      const appJwt = createGithubAppJwt();
+      const appOctokit = new Octokit({ auth: appJwt });
+      const { data: installation } = await appOctokit.rest.apps.getInstallation({
+        installation_id: parseInt(installation_id as string)
+      });
+
+      console.log(`[GitHub] Installation metadata fetched for account: ${installation.account?.login}`);
+
+      // Upsert installation record
+      const installationData: any = {
+        githubInstallationId: parseInt(installation_id as string),
+        githubAccountLogin: installation.account?.login || 'unknown',
+        githubAccountType: installation.account?.type || 'User',
+        isActive: true,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (userId) {
+        installationData.userId = userId;
+      }
+      
+      // If it's a new installation, set createdAt
+      const instDoc = await db.collection('github_installations').doc(installation_id.toString()).get();
+      if (!instDoc.exists) {
+        installationData.createdAt = new Date().toISOString();
+      }
+
+      await db.collection('github_installations').doc(installation_id.toString()).set(installationData, { merge: true });
+      console.log(`[GitHub] Installation ${installation_id} persisted to DB for userId: ${userId}`);
+    } catch (error) {
+      console.error('[GitHub] Error persisting installation in setup flow:', error);
     }
 
     // Send success message to parent window and close popup
@@ -152,6 +207,7 @@ async function startServer() {
         <body>
           <script>
             if (window.opener) {
+              console.log('[GitHub] Sending message to opener');
               window.opener.postMessage({ 
                 type: 'GITHUB_INSTALL_SUCCESS', 
                 installation_id: '${installation_id}' 
@@ -159,13 +215,14 @@ async function startServer() {
               window.close();
             } else {
               // Fallback for non-popup flows
-              const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '';
-              window.location.href = \`\${origin}/studio/ship?github_setup=success&installation_id=\${installation_id}\`;
+              const origin = window.location.origin;
+              const redirectUrl = \`\${origin}/studio/ship?github_setup=success&installation_id=\${installation_id}\${'${projectId}' ? '&project=' + '${projectId}' : ''}\`;
+              window.location.href = redirectUrl;
             }
           </script>
-          <div style="font-family: sans-serif; text-align: center; padding-top: 50px;">
+          <div style="font-family: sans-serif; text-align: center; padding-top: 50px; background: #000; color: #fff; height: 100vh;">
             <h2>Installation Successful</h2>
-            <p>You can close this window now.</p>
+            <p>Syncing with Yacht Labs...</p>
           </div>
         </body>
       </html>
@@ -222,10 +279,8 @@ async function startServer() {
 
   // 5) List Installations for current user
   app.get("/api/github/installations", checkAuth, async (req: any, res) => {
+    console.log(`[GitHub] Listing installations for user: ${req.user.uid}`);
     try {
-      // Note: In a real app, you'd filter by userId. 
-      // For this demo, we'll return all active installations or try to match based on some metadata.
-      // Ideally, the setup route or a deliberate 'link' action associates them.
       const snapshot = await db.collection('github_installations')
         .where('isActive', '==', true)
         .where('userId', '==', req.user.uid)
@@ -236,9 +291,10 @@ async function startServer() {
         ...doc.data()
       }));
       
-      // Fallback: If no dedicated link exists, we might show "Add GitHub Account"
+      console.log(`[GitHub] Found ${installations.length} installations for user ${req.user.uid}`);
       res.json(installations);
     } catch (error: any) {
+      console.error('[GitHub] Error listing installations:', error);
       res.status(500).json({ error: error.message });
     }
   });
@@ -246,6 +302,7 @@ async function startServer() {
   // Helper to link installation to user if it exists but isn't linked
   app.post("/api/github/installations/link", checkAuth, async (req: any, res) => {
     const { githubInstallationId } = req.body;
+    console.log(`[GitHub] Linking installation ${githubInstallationId} to user ${req.user.uid}`);
     try {
       await db.collection('github_installations').doc(githubInstallationId.toString()).set({
         userId: req.user.uid,
@@ -254,6 +311,7 @@ async function startServer() {
       }, { merge: true });
       res.json({ success: true });
     } catch (error: any) {
+      console.error('[GitHub] Error linking installation:', error);
       res.status(500).json({ error: error.message });
     }
   });
