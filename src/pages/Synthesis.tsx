@@ -174,9 +174,21 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       orderBy('createdAt', 'desc')
     );
     const unsubscribe = onSnapshot(q, (snap) => {
-      const builds = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const builds = snap.docs.map(d => ({ id: d.id, ...d.data() as any }));
       setPreviousBuilds(builds);
       setBuildCount(builds.length);
+
+      // Auto-select most recent or active build if none is selected
+      if (builds.length > 0 && !lastBuild && !isGenerating) {
+        // Favor the project's activeBuildId if it exists, otherwise use the most recent
+        const targetBuild = builds.find(b => projectData?.activeBuildId === b.id) || builds[0];
+        setLastBuild({
+          brief: targetBuild.content,
+          files: parseFiles(targetBuild.content),
+          docId: targetBuild.id,
+          title: targetBuild.title || targetBuild.id.slice(0, 8)
+        });
+      }
     });
     return unsubscribe;
   }, [projectId]);

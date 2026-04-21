@@ -282,6 +282,146 @@ const DEFAULT_MARKETPLACE_ITEMS = [
     icon: Cpu,
     color: 'text-blue-400',
     bgColor: 'bg-blue-400/10'
+  },
+  {
+    id: 'item-5',
+    title: 'Aesthetics_Studio Portfolio',
+    description: 'An ultra-minimalist, editorial-grade portfolio for creative professionals. Features smooth locomotion, high-fidelity image optimizations, and a custom typography system.',
+    category: 'UI Kit',
+    price: 0,
+    author: 'Yacht Labs',
+    metrics: { installs: 2150, revenue: 0, engagement: 97 },
+    files: {
+      'index.html': `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Outfit', sans-serif; }</style>
+</head>
+<body class="bg-white text-black scroll-smooth">
+    <div class="fixed top-0 left-0 w-full h-1 bg-black z-[100] origin-left scale-x-0 transition-transform duration-500 hover:scale-x-100"></div>
+    
+    <header class="h-screen flex flex-col justify-center px-12 md:px-24">
+        <nav class="absolute top-12 left-0 w-full px-12 md:px-24 flex justify-between items-center text-[10px] font-bold uppercase tracking-widest">
+            <div>The Agency / 2026</div>
+            <div class="flex gap-8">
+                <a href="#" class="hover:line-through transition-all">Work</a>
+                <a href="#" class="hover:line-through transition-all">About</a>
+                <a href="#" class="hover:line-through transition-all">Journal</a>
+            </div>
+        </nav>
+        <h1 class="text-[12vw] font-bold tracking-tighter leading-[0.85] uppercase">Pure<br/>Visuals.</h1>
+        <div class="mt-12 flex justify-between items-end">
+            <p class="max-w-xs text-sm leading-relaxed">Designing digital experiences for brands that prioritize aesthetic integrity and structural performance.</p>
+            <div class="text-[10px] font-bold uppercase tracking-widest border-b-2 border-black pb-1 cursor-pointer">Explore Archive ↓</div>
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 px-1 mt-24">
+        <div class="aspect-square bg-zinc-100 group overflow-hidden relative">
+            <img src="https://picsum.photos/seed/design1/800/800" class="w-full h-full object-cover grayscale brightness-95 group-hover:grayscale-0 transition-all duration-700 hover:scale-110" />
+            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <span class="text-white font-bold uppercase tracking-widest text-xs">Project Alpha</span>
+            </div>
+        </div>
+        <div class="aspect-square bg-zinc-200 group overflow-hidden relative">
+             <img src="https://picsum.photos/seed/design2/800/800" class="w-full h-full object-cover grayscale brightness-95 group-hover:grayscale-0 transition-all duration-700 hover:scale-110" />
+             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <span class="text-white font-bold uppercase tracking-widest text-xs">Project Beta</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>`
+    },
+    icon: LayoutTemplate,
+    color: 'text-zinc-600',
+    bgColor: 'bg-zinc-600/10'
+  },
+  {
+    id: 'item-6',
+    title: 'Cloud_Sentry Monitor',
+    description: 'Enterprise-grade infrastructure monitoring dashboard. Real-time telemetry, anomaly detection, and automated incident response workflows.',
+    category: 'System',
+    price: -1, // Pro
+    author: 'Yacht Labs',
+    metrics: { installs: 890, revenue: 0, engagement: 99 },
+    files: {
+      'index.html': `<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
+</head>
+<body class="bg-[#020202] text-zinc-300 font-mono text-[10px] p-6 lg:p-12 overflow-hidden h-screen flex flex-col">
+    <div class="flex justify-between items-center mb-12 shrink-0">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-[#FF0055] rounded-xl flex items-center justify-center text-white shadow-[0_0_30px_rgba(255,0,85,0.4)]">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-widest text-white uppercase">Cloud_Sentry</h1>
+                <p class="text-zinc-600 uppercase tracking-[0.3em] text-[8px]">Global Deployment Node: HK-01</p>
+            </div>
+        </div>
+        <div class="flex gap-8">
+            <div class="text-right">
+                <p class="text-zinc-600 uppercase mb-1">Response Time</p>
+                <p class="text-white text-lg font-bold">14<span class="text-[10px] ml-1">ms</span></p>
+            </div>
+            <div class="text-right">
+                <p class="text-zinc-600 uppercase mb-1">Health Score</p>
+                <p class="text-emerald-500 text-lg font-bold">99.2%</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex-1 grid grid-cols-6 grid-rows-6 gap-6">
+        <div class="col-span-4 row-span-4 bg-zinc-900/30 border border-zinc-800 rounded-3xl p-8 flex flex-col overflow-hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-white">Global Telemetry</h2>
+                <div class="flex gap-2">
+                    <div class="px-3 py-1 bg-zinc-800 rounded text-zinc-400">Hour</div>
+                    <div class="px-3 py-1 bg-white/10 text-white rounded">Live</div>
+                </div>
+            </div>
+            <div class="flex-1 border-b border-zinc-800/50 flex items-end gap-1 pb-4">
+                ${Array.from({length: 40}).map(() => `
+                    <div class="flex-1 bg-[#FF0055]/30 hover:bg-[#FF0055] transition-all cursor-pointer" style="height: ${Math.random() * 100}%"></div>
+                `).join('')}
+            </div>
+        </div>
+        <div class="col-span-2 row-span-2 bg-[#FF0055]/5 border border-[#FF0055]/20 rounded-3xl p-8">
+            <h2 class="text-sm font-bold uppercase tracking-widest text-[#FF0055] mb-4">Anomalies Detected</h2>
+            <div class="space-y-3">
+                <div class="flex justify-between border-b border-white/5 pb-2">
+                    <span class="text-zinc-500">Latency Spike</span>
+                    <span class="text-white">US-EAST-1</span>
+                </div>
+                <div class="flex justify-between border-b border-white/5 pb-2">
+                    <span class="text-zinc-500">CPU Overhead</span>
+                    <span class="text-white">DB-CLUSTER-04</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-span-2 row-span-4 bg-zinc-900/50 border border-zinc-800 rounded-3xl p-8">
+            <h2 class="text-sm font-bold uppercase tracking-widest text-white mb-6">Incident Logs</h2>
+            <div class="space-y-4 font-mono text-[9px] opacity-60">
+                <p>> Authenticating session... [OK]</p>
+                <p>> Fetching node status... [HK-01, SG-02]</p>
+                <p class="text-[#FF0055]">> WARNING: Ingress bypass detected on /api/v2</p>
+                <p>> Initiating sub-protocol firewall...</p>
+                <p class="text-emerald-500">> Threat neutralized. System stable.</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>`
+    },
+    icon: ShieldCheck,
+    color: 'text-pink-500',
+    bgColor: 'bg-pink-500/10'
   }
 ];
 

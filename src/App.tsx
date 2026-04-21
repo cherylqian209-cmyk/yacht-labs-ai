@@ -5,9 +5,10 @@ import {
   Route, 
   Navigate, 
   useLocation,
-  Link
+  Link,
+  useSearchParams
 } from 'react-router-dom';
-import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs } from './firebase';
+import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, limit, orderBy } from './firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import LandingPage from './pages/LandingPage';
 import Studio from './pages/Studio';
@@ -77,6 +78,7 @@ import { motion, AnimatePresence } from 'motion/react';
 
 import { YachtLogo } from './components/YachtLogo';
 import { TaskProvider, useTasks } from './contexts/TaskContext';
+import { parseFiles } from './lib/parser';
 
 const Sidebar = ({ user }: { user: any }) => {
   const location = useLocation();
@@ -298,13 +300,66 @@ function BackgroundTaskTracker() {
 
 function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { tasks } = useTasks();
-  const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null } | null>(null);
+  const [lastBuild, setLastBuild] = useState<{ brief: string | null, files: { name: string, content: string }[], docId: string | null, title?: string } | null>(null);
+
+  const projectId = searchParams.get('project');
 
   // Track page views
   useEffect(() => {
     trackEvent('page_view', { path: location.pathname });
   }, [location.pathname]);
+
+  // Auto-select latest project and build when signed in
+  useEffect(() => {
+    if (!user || projectId || !profile?.onboarded || !location.pathname.startsWith('/studio')) return;
+
+    const autoSelect = async () => {
+      try {
+        // 1. Fetch latest project
+        const qProjects = query(
+          collection(db, 'projects'),
+          where('ownerId', '==', user.uid),
+          orderBy('updatedAt', 'desc'),
+          limit(1)
+        );
+        const projectsSnap = await getDocs(qProjects);
+        
+        if (!projectsSnap.empty) {
+          const latestProject = projectsSnap.docs[0];
+          const latestProjectId = latestProject.id;
+          
+          // Update URL params
+          setSearchParams({ project: latestProjectId });
+
+          // 2. Fetch latest build for this project to pre-populate workbench
+          const qBuilds = query(
+            collection(db, `projects/${latestProjectId}/documents`),
+            orderBy('createdAt', 'desc'),
+            limit(1)
+          );
+          const buildsSnap = await getDocs(qBuilds);
+          if (!buildsSnap.empty) {
+            const latestBuildDoc = buildsSnap.docs[0];
+            const buildData = latestBuildDoc.data();
+            const files = parseFiles(buildData.content);
+            
+            setLastBuild({
+              brief: buildData.content,
+              files: Object.entries(files).map(([name, content]: [string, any]) => ({ name, content })),
+              docId: latestBuildDoc.id,
+              title: buildData.title
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Auto-select failed:", err);
+      }
+    };
+
+    autoSelect();
+  }, [user, projectId, profile?.onboarded, location.pathname]);
 
   return (
     <>
