@@ -147,7 +147,8 @@ export const chatWithGemini = async (
 export const generateDesignPrompt = async (
   target: 'app' | 'landing' | 'custom' | 'deck' | 'brand' | 'bait' | 'landing_gen' | 'scaffolder',
   context: string,
-  files?: { data: string, type: string }[]
+  files?: { data: string, type: string }[],
+  designSystem?: any
 ) => {
   const apiKey = getGeminiKey();
   if (!apiKey) throw new Error("Gemini API key is missing.");
@@ -158,6 +159,25 @@ export const generateDesignPrompt = async (
     target === 'landing' ? 'landing page' : 
     'Project Brief';
 
+  const designContext = designSystem ? `
+    DESIGN IDENTITY SYSTEM (Inherit these tokens strictly):
+    - Theme Category: ${designSystem.theme}
+    - Primary Color: ${designSystem.tokens?.primary}
+    - Background Color: ${designSystem.tokens?.background}
+    - Text Color: ${designSystem.tokens?.text}
+    - Typography: Headings use ${designSystem.typography?.heading}, Body uses ${designSystem.typography?.body}
+    - Density: ${designSystem.density} layout
+    - Style Primitives: Corner Radius: ${designSystem.componentStyle?.radius}, Shadows: ${designSystem.componentStyle?.shadow}, Component Style: ${designSystem.componentStyle?.style}
+    
+    ACCESSIBILITY & CONTRAST RULES:
+    1. NEVER hardcode "text-white" or "bg-white" for primary content. Use CSS variables: var(--text), var(--background), var(--surface).
+    2. Ensure text contrast ratio of at least 4.5:1. If the theme is Brutalist (White background), all text must be Black.
+    3. Use var(--primary) for accents and CTA buttons.
+    4. Maintain hierarchy using font weight and size, not just color shifts.
+    
+    Ensure all Tailwind classes and custom CSS reflect this precise identity.
+  ` : '';
+
   const specificInstructions = 
     target === 'app' ? `
       Focus on:
@@ -166,6 +186,7 @@ export const generateDesignPrompt = async (
       3. User Authentication flows
       4. Database Schema representation
       5. Complex interactive components
+      ${designContext}
     ` : 
     target === 'landing' ? `
       Focus on:
@@ -173,8 +194,10 @@ export const generateDesignPrompt = async (
       2. Problem/Solution Framework
       3. Feature Breakdown
       4. Conversion-focused Copy
+      ${designContext}
     ` : `
       Focus on overall project vision and architecture.
+      ${designContext}
     `;
 
   const parts: any[] = [

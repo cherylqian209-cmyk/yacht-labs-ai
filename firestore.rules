@@ -1,210 +1,138 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ===============================================================
-    // Assumed Data Model
-    // ===============================================================
-    // Collection: users
-    // Document ID: {uid}
-    // Fields: uid, displayName, email, photoURL, createdAt
-    
-    // Collection: projects
-    // Document ID: {projectId}
-    // Fields: id, name, description, ownerId, autopilot, isLaunched, visualLayout, designSystem, activeBuildId, createdAt, updatedAt
-    
-    // Collection: projects/{projectId}/tasks
-    // Fields: id, projectId, title, status, priority, ownerId, createdAt
-    
-    // Collection: projects/{projectId}/documents
-    // Fields: id, projectId, title, content, ownerId, createdAt, updatedAt
-    
-    // Collection: projects/{projectId}/chats
-    // Fields: id, projectId, role, content, timestamp
-
-    // Collection: deployments
-    // Fields: projectId, documentId, title, content, status, region, deployedAt, url, liveUrl
-
-    // Collection: outreach
-    // Fields: projectId, target, platform, status, createdAt
-
-    // Collection: blueprints
-    // Fields: id, title, content, ownerId, isPublic, createdAt
-
-    // Collection: builds
-    // Fields: id, projectId, title, description, createdAt
 
     // ===============================================================
-    // Helper Functions
+    // Global Safety Net (Deny by default)
     // ===============================================================
-    function isAuthenticated() {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Primitives & Helpers
+    // ===============================================================
+    function isSignedIn() {
       return request.auth != null;
     }
-    
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
     }
-    
+
+    function isAdmin() {
+      return isSignedIn() && 
+             (request.auth.token.email == "cheryl.q731@gmail.com" && request.auth.token.email_verified == true);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
     function isProjectOwner(projectId) {
-      return isAuthenticated() && 
-             projectId != null && 
-             projectId != "" && 
+      return isSignedIn() && 
              exists(/databases/$(database)/documents/projects/$(projectId)) &&
              get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
     }
 
-    function isAdmin() {
-      return isAuthenticated() &&
-        ((request.auth.token.email == "cheryl.q731@gmail.com" && request.auth.token.email_verified == true) ||
-         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
-    }
-
-    function isValidString(val, min, max) {
-      return val is string && val.size() >= min && val.size() <= max;
-    }
-
-    // Domain Validators
-    function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'email']) &&
-             data.uid == request.auth.uid &&
-             data.email is string && data.email.size() < 100;
-    }
+    // ===============================================================
+    // Validation Blueprints
+    // ===============================================================
 
     function isValidProject(data) {
       return data.keys().hasAll(['name', 'ownerId']) &&
-             isValidString(data.name, 1, 100) &&
-             data.ownerId == request.auth.uid &&
-             (!('visualLayout' in data) || data.visualLayout is list) &&
-             (!('designSystem' in data) || data.designSystem is map) &&
-             (!('activeBuildId' in data) || data.activeBuildId is string);
-    }
-
-    function isValidDocument(data) {
-      return data.keys().hasAll(['title', 'content', 'projectId', 'ownerId']) &&
-             isValidString(data.title, 1, 100) &&
-             data.content is string && data.content.size() < 1000000 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
              data.ownerId == request.auth.uid;
     }
 
-    function isValidDeployment(data) {
-      return data.keys().hasAll(['projectId', 'title', 'content', 'status']) &&
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'projectId', 'ownerId', 'status']) &&
+             data.title is string && data.title.size() <= 500 &&
              data.projectId is string &&
-             isValidString(data.title, 1, 100) &&
-             data.content is string &&
-             data.status in ['Live', 'Draft', 'Archived'];
+             data.ownerId == request.auth.uid;
     }
 
     // ===============================================================
-    // Rules
+    // Collection Rules
     // ===============================================================
 
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid) && isValidUser(request.resource.data);
-      allow update: if (isOwner(uid) || isAdmin()) && 
-                    isValidUser(request.resource.data) &&
-                    (isAdmin() || !('role' in resource.data) || request.resource.data.role == resource.data.role);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) && (incoming().role == existing().role || isAdmin());
     }
 
     match /projects/{projectId} {
-      allow read: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && isValidProject(request.resource.data);
-      allow update: if (resource.data.ownerId == request.auth.uid || isAdmin()) && isValidProject(request.resource.data);
-      allow delete: if resource.data.ownerId == request.auth.uid || isAdmin();
+      allow get: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidProject(incoming());
+      allow update: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
 
       match /tasks/{taskId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
-      
       match /documents/{docId} {
-        allow read: if isProjectOwner(projectId) || isAdmin();
-        allow create: if (isProjectOwner(projectId) || isAdmin()) && isValidDocument(request.resource.data);
-        allow update: if (isProjectOwner(projectId) || isAdmin()) && isValidDocument(request.resource.data) && 
-                      (!('ownerId' in request.resource.data) || request.resource.data.ownerId == resource.data.ownerId);
-        allow delete: if isProjectOwner(projectId) || isAdmin();
+        allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
-      
       match /chats/{chatId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
-
       match /missions/{missionId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
     }
-    
+
     match /deployments/{depId} {
       allow read: if true;
-      allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId) && isValidDeployment(request.resource.data);
-      allow update: if isAuthenticated() && (isProjectOwner(resource.data.projectId) || isAdmin()) && isValidDeployment(request.resource.data) &&
-                    (!('projectId' in request.resource.data) || request.resource.data.projectId == resource.data.projectId);
-      allow delete: if isAuthenticated() && (isProjectOwner(resource.data.projectId) || isAdmin());
-    }
-
-    match /user_events/{eventId} {
-      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() && isProjectOwner(incoming().projectId);
+      allow update: if isSignedIn() && (isProjectOwner(existing().projectId) || isAdmin());
       allow delete: if isAdmin();
     }
 
-    match /support_tickets/{ticketId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if true; // Allow landing page submissions
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+    match /github_installations/{id} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && incoming().userId == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
-    match /test/connection {
-      allow read: if true;
-    }
-
-    match /outreach/{outreachId} {
-      allow read: if isAuthenticated() && (isAdmin() || isProjectOwner(resource.data.projectId));
-      allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId);
-      allow update, delete: if isAuthenticated() && isProjectOwner(resource.data.projectId);
-    }
-
-    match /feedback/{feedbackId} {
-      allow read: if isAuthenticated() && (isAdmin() || (resource.data.projectId != null && isProjectOwner(resource.data.projectId)));
-      allow create: if isAuthenticated();
-    }
-
-    match /surveys/{surveyId} {
-      allow read: if isAuthenticated() && (isAdmin() || (resource.data.projectId != null && isProjectOwner(resource.data.projectId)));
-      allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId);
+    match /github_repo_connections/{id} {
+      allow read: if isSignedIn() && (isProjectOwner(resource.data.projectId) || isAdmin());
+      allow create: if isSignedIn() && isProjectOwner(incoming().projectId);
+      allow update, delete: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if isAuthenticated() && (isAdmin() || (resource.data.projectId != null && isProjectOwner(resource.data.projectId)));
+      allow create: if true; // Allow anonymous and auth analytics
+      allow read: if isAdmin();
+    }
+
+    match /user_events/{eventId} {
+      allow create: if isSignedIn() && incoming().uid == request.auth.uid;
+      allow read: if isOwner(resource.data.uid) || isAdmin();
+    }
+
+    match /support_tickets/{ticketId} {
       allow create: if true;
+      allow read: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
     }
 
-    match /acoustics_logs/{logId} {
-      allow read: if isAuthenticated() && (isAdmin() || (resource.data.projectId != null && isProjectOwner(resource.data.projectId)));
-      allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId);
+    match /feedback/{feedbackId} {
+      allow create: if true;
+      allow read: if isAdmin();
     }
 
-    match /mission_chatter/{chatterId} {
-      allow read: if true;
-      allow create: if isAuthenticated();
-      allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-    }
-
-    match /blueprints/{blueprintId} {
-      allow read: if resource.data.isPublic == true || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && 
-                      request.resource.data.keys().hasAll(['content', 'ownerId', 'createdAt']) &&
-                      request.resource.data.content is string && request.resource.data.content.size() < 100000;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && 
-                      request.resource.data.ownerId == request.auth.uid &&
-                      request.resource.data.content is string && request.resource.data.content.size() < 100000;
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-    }
-
-    match /folders/{folderId} {
-      allow read: if isAuthenticated() && isProjectOwner(resource.data.projectId);
-      allow create: if isAuthenticated() && isProjectOwner(request.resource.data.projectId);
-      allow update, delete: if isAuthenticated() && isProjectOwner(resource.data.projectId);
+    match /surveys/{surveyId} {
+      allow create: if true;
+      allow read: if isAdmin();
     }
 
     match /marketplace/{itemId} {
@@ -213,8 +141,31 @@ service cloud.firestore {
     }
 
     match /users/{uid}/ownership/{ownershipId} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow write: if isOwner(uid) || isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
+    }
+
+    match /mission_chatter/{chatterId} {
+      allow read: if true;
+      allow create: if true;
+    }
+
+    match /acoustics_logs/{logId} {
+      allow create: if true;
+      allow read: if isAdmin();
+    }
+
+    match /blueprints/{blueprintId} {
+      allow read: if resource.data.isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isSignedIn() && incoming().ownerId == request.auth.uid;
+      allow update, delete: if isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    match /folders/{folderId} {
+      allow read, write: if isProjectOwner(resource.data.projectId) || isAdmin();
+    }
+
+    match /test/connection {
+      allow read: if true;
     }
   }
 }

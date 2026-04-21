@@ -411,7 +411,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     
     try {
         // 1. Run AI generation
-        let designPrompt = await generateDesignPrompt(targetOutput, prompt);
+        let designPrompt = await generateDesignPrompt(targetOutput, prompt, [], projectData?.designConfig);
         
         if (controller.signal.aborted) return;
 

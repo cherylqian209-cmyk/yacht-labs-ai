@@ -7,6 +7,10 @@ import Stripe from "stripe";
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
 import firebaseConfig from './firebase-applet-config.json';
+import crypto from 'crypto';
+import { Octokit } from '@octokit/rest';
+import { getInstallationAccessToken, createGithubAppJwt, listInstallationRepos, getRepoMetadata, createRepoFromInstallation, pushProjectFilesToRepo } from './src/lib/github-auth.js';
+import { parseFiles } from './src/lib/parser.js';
 
 // Initialize Firebase Admin with elevated privileges (bypasses security rules)
 if (!admin.apps.length) {
@@ -16,6 +20,24 @@ if (!admin.apps.length) {
 }
 
 const db = getFirestore(firebaseConfig.firestoreDatabaseId || '(default)');
+
+// Middleware to verify Firebase Auth Token
+async function checkAuth(req: any, res: any, next: any) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Unauthorized: Missing token' });
+  }
+
+  const token = authHeader.split('Bearer ')[1];
+  try {
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    req.user = decodedToken;
+    next();
+  } catch (error) {
+    console.error('Auth verification failed:', error);
+    res.status(401).json({ error: 'Unauthorized: Invalid token' });
+  }
+}
 
 let stripeClient: Stripe | null = null;
 
@@ -107,6 +129,285 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  // --- GitHub App Integration Routes ---
+
+  // 1) Redirect to GitHub App installation
+  app.get("/api/github/install/start", (req, res) => {
+    const githubAppName = process.env.GITHUB_APP_NAME || "Yacht Labs";
+    const slug = githubAppName.toLowerCase().replace(/\s+/g, '-');
+    res.redirect(`https://github.com/apps/${slug}/installations/new`);
+  });
+
+  // 2) Post-install landing route
+  app.get("/api/github/setup", async (req, res) => {
+    const { installation_id, setup_action } = req.query;
+    
+    if (!installation_id) {
+      return res.status(400).send("Installation ID is missing");
+    }
+
+    // Send success message to parent window and close popup
+    res.send(`
+      <html>
+        <body>
+          <script>
+            if (window.opener) {
+              window.opener.postMessage({ 
+                type: 'GITHUB_INSTALL_SUCCESS', 
+                installation_id: '${installation_id}' 
+              }, '*');
+              window.close();
+            } else {
+              // Fallback for non-popup flows
+              const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '';
+              window.location.href = \`\${origin}/studio/ship?github_setup=success&installation_id=\${installation_id}\`;
+            }
+          </script>
+          <div style="font-family: sans-serif; text-align: center; padding-top: 50px;">
+            <h2>Installation Successful</h2>
+            <p>You can close this window now.</p>
+          </div>
+        </body>
+      </html>
+    `);
+  });
+
+  // 3) User Auth callback (Optional/Placeholder)
+  app.get("/api/github/callback", (req, res) => {
+    const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || `http://localhost:${PORT}`;
+    res.redirect(`${origin}/studio/ship?github_auth=success`);
+  });
+
+  // 4) Webhook Handling
+  app.post("/api/github/webhooks", express.json(), async (req, res) => {
+    const signature = req.headers['x-hub-signature-256'] as string;
+    const secret = process.env.GITHUB_WEBHOOK_SECRET;
+
+    if (secret && signature) {
+      const hmac = crypto.createHmac('sha256', secret);
+      const digest = 'sha256=' + hmac.update(JSON.stringify(req.body)).digest('hex');
+      if (signature !== digest) {
+        return res.status(401).send('Invalid signature');
+      }
+    }
+
+    const event = req.headers['x-github-event'];
+    const payload = req.body;
+
+    try {
+      if (event === 'installation' || event === 'installation_repositories') {
+        const { action, installation, repositories_added, repositories_removed } = payload;
+        
+        if (action === 'created' || action === 'new_permissions_accepted') {
+          await db.collection('github_installations').doc(installation.id.toString()).set({
+            githubInstallationId: installation.id,
+            githubAccountLogin: installation.account.login,
+            githubAccountType: installation.account.type,
+            isActive: true,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } else if (action === 'deleted' || action === 'suspend') {
+          await db.collection('github_installations').doc(installation.id.toString()).update({
+            isActive: false,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Webhook processing error:', error);
+    }
+
+    res.status(200).send('OK');
+  });
+
+  // 5) List Installations for current user
+  app.get("/api/github/installations", checkAuth, async (req: any, res) => {
+    try {
+      // Note: In a real app, you'd filter by userId. 
+      // For this demo, we'll return all active installations or try to match based on some metadata.
+      // Ideally, the setup route or a deliberate 'link' action associates them.
+      const snapshot = await db.collection('github_installations')
+        .where('isActive', '==', true)
+        .where('userId', '==', req.user.uid)
+        .get();
+      
+      const installations = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      
+      // Fallback: If no dedicated link exists, we might show "Add GitHub Account"
+      res.json(installations);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Helper to link installation to user if it exists but isn't linked
+  app.post("/api/github/installations/link", checkAuth, async (req: any, res) => {
+    const { githubInstallationId } = req.body;
+    try {
+      await db.collection('github_installations').doc(githubInstallationId.toString()).set({
+        userId: req.user.uid,
+        isActive: true,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 6) List repositories for an installation
+  app.get("/api/github/installations/:installationId/repos", checkAuth, async (req: any, res) => {
+    const { installationId } = req.params;
+    try {
+      const repos = await listInstallationRepos(parseInt(installationId));
+      
+      res.json(repos.map(repo => ({
+        name: repo.name,
+        owner: repo.owner.login,
+        full_name: repo.full_name,
+        private: repo.private,
+        default_branch: repo.default_branch,
+        html_url: repo.html_url
+      })));
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 7) Create new repo
+  app.post("/api/github/repos/create", checkAuth, async (req: any, res) => {
+    const { installationId, repoName, description, private: isPrivate, projectId } = req.body;
+    try {
+      const repo = await createRepoFromInstallation(parseInt(installationId), repoName, description, isPrivate);
+      
+      // Auto-link if projectId is provided
+      if (projectId) {
+        const connectionId = `${projectId}_${installationId}`;
+        await db.collection('github_repo_connections').doc(connectionId).set({
+          projectId,
+          installationId: installationId.toString(),
+          owner: repo.owner.login,
+          repo: repo.name,
+          fullName: repo.full_name,
+          defaultBranch: repo.default_branch,
+          mode: 'created_by_yacht',
+          updatedAt: new Date().toISOString(),
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      res.json(repo);
+    } catch (error: any) {
+      console.error('Repo creation error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // 8) Link project to repo
+  app.post("/api/github/repos/link", checkAuth, async (req: any, res) => {
+    const { projectId, installationId, owner, repo } = req.body;
+    try {
+      const metadata = await getRepoMetadata(parseInt(installationId), owner, repo);
+      
+      const connectionId = `${projectId}_${installationId}`;
+      const connection = {
+        projectId,
+        installationId: installationId.toString(),
+        owner,
+        repo,
+        fullName: metadata.full_name,
+        defaultBranch: metadata.default_branch,
+        mode: 'linked_existing',
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString()
+      };
+      
+      await db.collection('github_repo_connections').doc(connectionId).set(connection);
+      res.json(connection);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  async function getGeneratedProjectFiles(projectId: string) {
+    const projectDoc = await db.collection('projects').doc(projectId).get();
+    if (!projectDoc.exists) throw new Error('Project not found');
+    
+    const projectData = projectDoc.data();
+    let buildData;
+    
+    if (projectData?.activeBuildId) {
+      const doc = await db.collection('projects').doc(projectId).collection('documents').doc(projectData.activeBuildId).get();
+      if (doc.exists) buildData = doc.data();
+    }
+    
+    if (!buildData) {
+      const docs = await db.collection('projects').doc(projectId).collection('documents')
+        .where('type', '==', 'launch_package')
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .get();
+      
+      if (!docs.empty) buildData = docs.docs[0].data();
+    }
+    
+    if (!buildData?.content) return [];
+    
+    const record = parseFiles(buildData.content);
+    return Object.entries(record).map(([path, content]) => ({ path, content }));
+  }
+
+  // 9) Push files to repo
+  app.post("/api/github/projects/:projectId/push", checkAuth, async (req: any, res) => {
+    const { projectId } = req.params;
+    const { commitMessage, branchMode, branchName } = req.body;
+    
+    try {
+      const connections = await db.collection('github_repo_connections')
+        .where('projectId', '==', projectId)
+        .limit(1)
+        .get();
+      
+      if (connections.empty) {
+        return res.status(404).json({ error: 'No GitHub connection found for this project' });
+      }
+      
+      const conn = connections.docs[0].data();
+      const { installationId, owner, repo, defaultBranch } = conn;
+      const targetBranch = (branchMode === 'new-branch' && branchName) ? branchName : defaultBranch;
+
+      const files = await getGeneratedProjectFiles(projectId);
+      if (files.length === 0) {
+        return res.status(400).json({ error: 'No generated files found to push' });
+      }
+
+      await pushProjectFilesToRepo(
+        parseInt(installationId),
+        owner,
+        repo,
+        files,
+        commitMessage || `Yacht Labs Export - ${new Date().toISOString()}`,
+        targetBranch
+      );
+
+      await connections.docs[0].ref.update({
+        lastPushAt: new Date().toISOString()
+      });
+
+      res.json({
+        success: true,
+        pushedFiles: files.length,
+        repoUrl: `https://github.com/${owner}/${repo}`,
+        branch: targetBranch
+      });
+    } catch (error: any) {
+      console.error('GitHub Push Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
   app.post("/api/create-checkout-session", async (req, res) => {
     const { priceId, userId, plan } = req.body;
     

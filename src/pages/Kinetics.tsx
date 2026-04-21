@@ -22,7 +22,13 @@ import {
   ChevronRight,
   Monitor,
   X,
-  Layers
+  Layers,
+  Github,
+  Plus,
+  GitBranch,
+  History,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleGenAI } from "@google/genai";
@@ -32,6 +38,511 @@ import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { useTasks } from '../contexts/TaskContext';
+
+const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile: any }) => {
+  const [installations, setInstallations] = useState<any[]>([]);
+  const [selectedInstId, setSelectedInstId] = useState<string>('');
+  const [repos, setRepos] = useState<any[]>([]);
+  const [selectedRepo, setSelectedRepo] = useState<any>(null);
+  const [connection, setConnection] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isPushing, setIsPushing] = useState(false);
+  const [mode, setMode] = useState<'create' | 'link' | 'none'>('none');
+  const [newRepoName, setNewRepoName] = useState('');
+  const [isPrivate, setIsPrivate] = useState(true);
+  const [commitMessage, setCommitMessage] = useState('');
+  const [branchMode, setBranchMode] = useState<'default' | 'new-branch'>('default');
+  const [newBranchName, setNewBranchName] = useState('');
+
+  useEffect(() => {
+    if (!projectId) return;
+    const q = query(
+      collection(db, 'github_repo_connections'),
+      where('projectId', '==', projectId),
+      limit(1)
+    );
+    return onSnapshot(q, (snap) => {
+      if (!snap.empty) {
+        setConnection(snap.docs[0].data());
+      } else {
+        setConnection(null);
+      }
+    });
+  }, [projectId]);
+
+  const fetchInstallations = async () => {
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) return;
+      
+      const res = await fetch('/api/github/installations', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setInstallations(data);
+      } else {
+        console.error('Installations data is not an array:', data);
+        setInstallations([]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch installations', error);
+      setInstallations([]);
+    }
+  };
+
+  useEffect(() => {
+    if (auth.currentUser) {
+      fetchInstallations();
+    }
+  }, [auth.currentUser]);
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // Validate origin
+      if (!event.origin.endsWith('.run.app') && !event.origin.includes('localhost')) return;
+
+      if (event.data?.type === 'GITHUB_INSTALL_SUCCESS') {
+        const instId = event.data.installation_id;
+        handleLinkInstallation(instId);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  const handleLinkInstallation = async (githubInstallationId: string) => {
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) return;
+      const res = await fetch('/api/github/installations/link', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({ githubInstallationId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success("GitHub Account connected successfully");
+        fetchInstallations();
+      }
+    } catch (error) {
+      console.error("Link failed", error);
+    }
+  };
+
+  const handleConnect = () => {
+    const url = '/api/github/install/start';
+    const width = 600;
+    const height = 700;
+    const left = window.screen.width / 2 - width / 2;
+    const top = window.screen.height / 2 - height / 2;
+    
+    window.open(
+      url, 
+      'github_install', 
+      `width=${width},height=${height},left=${left},top=${top}`
+    );
+  };
+
+  useEffect(() => {
+    if (selectedInstId && selectedInstId !== 'new') {
+      const fetchRepos = async () => {
+        setIsLoading(true);
+        try {
+          const token = await auth.currentUser?.getIdToken();
+          const res = await fetch(`/api/github/installations/${selectedInstId}/repos`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            setRepos(data);
+          } else {
+            console.error('Repos data is not an array:', data);
+            setRepos([]);
+          }
+        } catch (error) {
+          console.error('Failed to fetch repos', error);
+          setRepos([]);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      fetchRepos();
+    } else if (selectedInstId === 'new') {
+      handleConnect();
+      setSelectedInstId('');
+    }
+  }, [selectedInstId]);
+
+  const handleCreateRepo = async () => {
+    if (!selectedInstId || !newRepoName) return;
+    setIsLoading(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/github/repos/create', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          installationId: selectedInstId,
+          repoName: newRepoName,
+          private: isPrivate,
+          description: 'Generated by Yacht Labs'
+        })
+      });
+      const repo = await res.json();
+      if (repo.error) throw new Error(repo.error);
+
+      // Link it
+      await handleLinkRepo(repo.name, repo.owner.login, repo.full_name, repo.default_branch);
+      toast.success("GitHub repository created and linked");
+      setMode('none');
+    } catch (error: any) {
+      toast.error(`Creation failed: ${error.message}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLinkRepo = async (name?: string, owner?: string, fullName?: string, defaultBranch?: string) => {
+    const r = selectedRepo || { name, owner, full_name: fullName, default_branch: defaultBranch };
+    if (!r) return;
+    
+    setIsLoading(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/github/repos/link', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          projectId,
+          installationId: selectedInstId,
+          owner: r.owner,
+          repo: r.name,
+          fullName: r.full_name,
+          defaultBranch: r.default_branch
+        })
+      });
+      await res.json();
+      toast.success("GitHub repository linked");
+      setMode('none');
+    } catch (error) {
+      toast.error("Linking failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePush = async () => {
+    setIsPushing(true);
+    const toastId = toast.loading("Pushing latest build to GitHub...");
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch(`/api/github/projects/${projectId}/push`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+          commitMessage: commitMessage || 'Yacht Labs Export',
+          branchMode,
+          branchName: newBranchName
+        })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      
+      toast.success("Successfully pushed to GitHub", {
+        id: toastId,
+        description: `Exported ${data.pushedFiles} files to ${data.branch}`
+      });
+      setCommitMessage('');
+      setBranchMode('default');
+      setNewBranchName('');
+    } catch (error: any) {
+      toast.error(`Push failed: ${error.message}`, { id: toastId });
+    } finally {
+      setIsPushing(false);
+    }
+  };
+
+  return (
+    <div className="tech-panel p-8 space-y-8">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-white">
+            <Github size={20} />
+          </div>
+          <div>
+            <h3 className="tech-label text-white text-lg">GitHub Integration</h3>
+            <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">Connect and export source code</p>
+          </div>
+        </div>
+        
+        {connection && (
+          <div className="flex items-center gap-2 px-3 py-1 bg-[#2ECC40]/10 border border-[#2ECC40]/20 rounded text-[#2ECC40] text-[10px] font-mono uppercase tracking-widest">
+            <CheckCircle2 size={12} />
+            Connected
+          </div>
+        )}
+      </div>
+
+      {!connection ? (
+        <div className="space-y-6">
+          {installations.length === 0 ? (
+            <div className="flex flex-col items-center text-center py-12 border border-dashed border-[#222222] rounded-lg space-y-6">
+              <Github size={48} className="text-[#222222]" />
+              <div className="space-y-2">
+                <p className="text-sm text-white">No GitHub installations found</p>
+                <p className="text-xs text-[#555555]">Install the Yacht Labs GitHub App to get started</p>
+              </div>
+              <button 
+                onClick={handleConnect}
+                className="tech-button inline-flex items-center gap-2 px-8 py-3"
+              >
+                Connect GitHub <Plus size={16} />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <label className="tech-label text-[#555555]">Select GitHub Account</label>
+                <select 
+                  className="tech-input w-full"
+                  value={selectedInstId}
+                  onChange={(e) => setSelectedInstId(e.target.value)}
+                >
+                  <option value="">Choose an account...</option>
+                  {Array.isArray(installations) && installations.map(inst => (
+                    <option key={inst.githubInstallationId} value={inst.githubInstallationId}>
+                      {inst.githubAccountLogin} ({inst.githubAccountType})
+                    </option>
+                  ))}
+                  <option value="new">+ Add Another Account</option>
+                </select>
+              </div>
+
+              {selectedInstId && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <button 
+                    onClick={() => setMode('create')}
+                    className={`p-6 border rounded-lg text-left transition-all ${mode === 'create' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                  >
+                    <Plus className="text-[#0074D9] mb-4" size={24} />
+                    <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Create New</h4>
+                    <p className="text-[10px] text-[#555555]">Spin up a fresh repository for this project</p>
+                  </button>
+                  <button 
+                    onClick={() => setMode('link')}
+                    className={`p-6 border rounded-lg text-left transition-all ${mode === 'link' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                  >
+                    <LinkIcon className="text-[#0074D9] mb-4" size={24} />
+                    <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Connect Existing</h4>
+                    <p className="text-[10px] text-[#555555]">Push to a repository you already own</p>
+                  </button>
+                </div>
+              )}
+
+              {mode === 'create' && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-[#0A0A0A] border border-[#222222] rounded-lg space-y-6">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="tech-label text-[#555555]">Repository Name</label>
+                      <input 
+                        type="text" 
+                        value={newRepoName}
+                        onChange={(e) => setNewRepoName(e.target.value)}
+                        placeholder="project-name"
+                        className="tech-input w-full"
+                      />
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <label className="flex items-center gap-2 cursor-pointer group">
+                        <input 
+                          type="radio" 
+                          name="privacy" 
+                          checked={isPrivate} 
+                          onChange={() => setIsPrivate(true)}
+                          className="hidden" 
+                        />
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${isPrivate ? 'border-[#0074D9]' : 'border-[#333333]'}`}>
+                          {isPrivate && <div className="w-2 h-2 bg-[#0074D9] rounded-full" />}
+                        </div>
+                        <span className={`text-[10px] font-mono uppercase tracking-widest ${isPrivate ? 'text-white' : 'text-[#555555]'}`}>Private</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer group">
+                        <input 
+                          type="radio" 
+                          name="privacy" 
+                          checked={!isPrivate} 
+                          onChange={() => setIsPrivate(false)}
+                          className="hidden" 
+                        />
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${!isPrivate ? 'border-[#0074D9]' : 'border-[#333333]'}`}>
+                          {!isPrivate && <div className="w-2 h-2 bg-[#0074D9] rounded-full" />}
+                        </div>
+                        <span className={`text-[10px] font-mono uppercase tracking-widest ${!isPrivate ? 'text-white' : 'text-[#555555]'}`}>Public</span>
+                      </label>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={handleCreateRepo}
+                    disabled={isLoading || !newRepoName}
+                    className="tech-button w-full py-4 text-xs"
+                  >
+                    {isLoading ? <Loader2 className="animate-spin mx-auto" size={18} /> : 'Create Repository and Connect'}
+                  </button>
+                </motion.div>
+              )}
+
+              {mode === 'link' && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-[#0A0A0A] border border-[#222222] rounded-lg space-y-6">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="tech-label text-[#555555]">Select Repository</label>
+                      <select 
+                        className="tech-input w-full"
+                        value={selectedRepo?.full_name || ''}
+                        onChange={(e) => setSelectedRepo(repos.find((r: any) => r.full_name === e.target.value))}
+                      >
+                        <option value="">Choose a repo...</option>
+                        {Array.isArray(repos) && repos.map((r: any) => (
+                          <option key={r.full_name} value={r.full_name}>{r.full_name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => handleLinkRepo()}
+                    disabled={isLoading || !selectedRepo}
+                    className="tech-button w-full py-4 text-xs"
+                  >
+                    {isLoading ? <Loader2 className="animate-spin mx-auto" size={18} /> : 'Connect Existing Repository'}
+                  </button>
+                </motion.div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-8">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 ring-1 ring-[#222222] p-8 rounded-lg bg-[#050505]">
+             <div className="space-y-6">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Connected Repository</p>
+                  <a 
+                    href={connection.html_url || `https://github.com/${connection.fullName}`}
+                    target="_blank"
+                    className="text-lg text-white hover:text-[#0074D9] transition-colors flex items-center gap-2"
+                  >
+                    {connection.fullName} <ExternalLink size={14} />
+                  </a>
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-2">
+                    <GitBranch size={14} className="text-[#555555]" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">{connection.defaultBranch}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <History size={14} className="text-[#555555]" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">
+                      {connection.lastPushAt ? `Last push: ${formatDate({ seconds: new Date(connection.lastPushAt).getTime() / 1000 })}` : 'Not pushed yet'}
+                    </span>
+                  </div>
+                </div>
+             </div>
+             <div className="flex flex-col justify-center gap-6">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="tech-label text-[#555555]">Commit Message</label>
+                    <input 
+                      type="text"
+                      placeholder="Yacht Labs Export"
+                      value={commitMessage}
+                      onChange={(e) => setCommitMessage(e.target.value)}
+                      className="tech-input w-full"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="tech-label text-[#555555]">Destination Branch</label>
+                    <div className="flex gap-4">
+                      <button 
+                        onClick={() => setBranchMode('default')}
+                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'default' ? 'border-[#0074D9] text-white bg-[#0074D9]/10' : 'border-[#222222] text-[#555555] hover:border-[#333333]'}`}
+                      >
+                        Default ({connection.defaultBranch})
+                      </button>
+                      <button 
+                        onClick={() => setBranchMode('new-branch')}
+                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'new-branch' ? 'border-[#0074D9] text-white bg-[#0074D9]/10' : 'border-[#222222] text-[#555555] hover:border-[#333333]'}`}
+                      >
+                        New Branch
+                      </button>
+                    </div>
+                  </div>
+                  {branchMode === 'new-branch' && (
+                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+                      <input 
+                        type="text"
+                        placeholder="branch-name"
+                        value={newBranchName}
+                        onChange={(e) => setNewBranchName(e.target.value)}
+                        className="tech-input w-full"
+                      />
+                    </motion.div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <button 
+                    onClick={handlePush}
+                    disabled={isPushing || (branchMode === 'new-branch' && !newBranchName)}
+                    className="tech-button w-full py-4 text-xs flex items-center justify-center gap-2"
+                  >
+                    {isPushing ? (
+                      <>
+                        <Loader2 className="animate-spin" size={18} />
+                        Pushing...
+                      </>
+                    ) : (
+                      <>
+                        Push Latest Build <Send size={14} />
+                      </>
+                    )}
+                  </button>
+                  <button 
+                    onClick={() => setConnection(null)}
+                    className="w-full text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-[#FF4444] transition-colors py-2"
+                  >
+                      Disconnect Repository
+                  </button>
+                </div>
+             </div>
+           </div>
+
+           <div className="bg-[#111111]/50 border border-[#222222] border-dashed rounded p-6 flex items-start gap-4">
+              <AlertCircle size={18} className="text-[#0074D9] shrink-0" />
+              <div>
+                <p className="text-xs text-white mb-1">Auto-Deploy Enabled</p>
+                <p className="text-[10px] text-[#555555] leading-relaxed">
+                  Every time you push from Yacht Labs, we create a clean commit with your latest generated files. GitHub Actions can be configured to pick up these changes automatically.
+                </p>
+              </div>
+           </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content: string, icon: any }) => {
   const [copied, setCopied] = useState(false);
@@ -72,7 +583,12 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
-  
+
+  useEffect(() => {
+    // Analytics
+    trackEvent('page_view_kinetics', { projectId });
+  }, []);
+
   const [launchPackage, setLaunchPackage] = useState<any>(null);
   const [launchKit, setLaunchKit] = useState<any>(null);
   const isGenerating = launchKitTask.status === 'running';
@@ -439,6 +955,11 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
               </div>
             </section>
           )}
+
+          {/* GitHub Integration */}
+          <section className="pt-12 border-t border-[#222222]">
+            <GitHubIntegration projectId={projectId} profile={profile} />
+          </section>
 
           {/* Hero Section */}
           <section className="pt-12 border-t border-[#222222]">

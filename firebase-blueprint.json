@@ -285,9 +285,52 @@
         "purchasedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "itemId", "purchasedAt"]
+    },
+    "githubInstallation": {
+      "title": "GitHub Installation",
+      "description": "Stores GitHub App installation details associated with a Yacht Labs user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "githubInstallationId": { "type": "number" },
+        "githubAccountLogin": { "type": "string" },
+        "githubAccountType": { "type": "string", "enum": ["User", "Organization"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "githubInstallationId", "githubAccountLogin"]
+    },
+    "githubRepoConnection": {
+      "title": "GitHub Repo Connection",
+      "description": "Links a Yacht Labs project to a GitHub repository.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "projectId": { "type": "string" },
+        "installationId": { "type": "string" },
+        "owner": { "type": "string" },
+        "repo": { "type": "string" },
+        "fullName": { "type": "string" },
+        "defaultBranch": { "type": "string" },
+        "mode": { "type": "string", "enum": ["created_by_yacht", "linked_existing"] },
+        "lastPushAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "installationId", "owner", "repo"]
     }
   },
   "firestore": {
+    "/github_installations/{id}": {
+      "schema": "githubInstallation",
+      "description": "GitHub App installations."
+    },
+    "/github_repo_connections/{id}": {
+      "schema": "githubRepoConnection",
+      "description": "GitHub repository connections for projects."
+    },
     "/marketplace/{itemId}": {
       "schema": "marketplaceItem",
       "description": "Marketplace listings."
