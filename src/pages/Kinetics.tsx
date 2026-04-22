@@ -103,15 +103,38 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
   }, [auth.currentUser]);
 
   useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      // Validate origin
-      if (!event.origin.endsWith('.run.app') && !event.origin.includes('localhost')) return;
+    // If we land back from a non-popup flow with success params, refresh and ensure link.
+    const searchParams = new URLSearchParams(window.location.search);
+    const success = searchParams.get('github_setup');
+    const instId = searchParams.get('installation_id');
+    
+    if (success === 'success' && instId) {
+      console.log('[GitHub] Found success param and installation_id in URL, ensuring sync...', instId);
+      handleLinkInstallation(instId);
+    } else if (success === 'success') {
+      console.log('[GitHub] Found success param in URL, refreshing installations');
+      fetchInstallations();
+    }
+  }, [auth.currentUser]);
 
-      console.log('[GitHub] Message received in parent', event.data);
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // Validate origin - be more lenient in dev but still safe
+      const isAllowedOrigin = 
+        event.origin.endsWith('.run.app') || 
+        event.origin.includes('localhost') || 
+        event.origin.includes('127.0.0.1');
+
+      if (!isAllowedOrigin) {
+        console.warn('[GitHub] Ignored message from untrusted origin:', event.origin);
+        return;
+      }
+
+      console.log('[GitHub] Message received in parent', { origin: event.origin, data: event.data });
 
       if (event.data?.type === 'GITHUB_INSTALL_SUCCESS') {
         const instId = event.data.installation_id;
-        console.log('[GitHub] Installation successful, linking...', instId);
+        console.log('[GitHub] Installation successful from popup, linking...', instId);
         handleLinkInstallation(instId);
       }
     };
@@ -596,12 +619,6 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
   const projectId = searchParams.get('project');
 
   useEffect(() => {
-    // If we land back from a non-popup flow with success params, refresh.
-    if (searchParams.get('github_setup') === 'success') {
-      console.log('[GitHub] Found success param in URL, refreshing installations');
-      fetchInstallations();
-    }
-    
     // Analytics
     trackEvent('page_view_kinetics', { projectId });
   }, [searchParams]);

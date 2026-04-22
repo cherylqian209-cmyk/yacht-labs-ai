@@ -47,6 +47,10 @@ export function handleFirestoreError(error: unknown, operationType: FirestoreErr
   if (message.includes('insufficient permissions') || message.includes('permission-denied')) {
      return "Missing or insufficient permissions. Please check security rules.";
   }
+
+  if (message.includes('quota-exceeded') || message.includes('resource-exhausted') || message.includes('Quota limit exceeded')) {
+    return "The system has reached its daily database capacity (Firestore Quota Exceeded). This limit resets every 24 hours at midnight US Central Time (06:00 UTC).";
+  }
   
   return message;
 }

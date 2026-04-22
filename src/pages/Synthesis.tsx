@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
-import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2 } from 'lucide-react';
+import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2, Github, Loader2 } from 'lucide-react';
 import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
-import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc } from '../firebase';
+import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc, limit } from '../firebase';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
@@ -13,6 +13,8 @@ import { useTasks } from '../contexts/TaskContext';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction } from '../lib/events';
+import { handleFirestoreError } from '../lib/firebaseUtils';
+import { listInstallationRepos } from '../lib/github-auth';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -84,6 +86,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('preview');
   const [isValidating, setIsValidating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [githubConnection, setGithubConnection] = useState<any>(null);
+  const [isPushingToGithub, setIsPushingToGithub] = useState(false);
 
   const handleUpdateBuildMetadata = async (buildId: string) => {
     const toastId = toast.loading("Updating build metadata...");
@@ -120,7 +124,24 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         setProjectData({ id: doc.id, ...doc.data() });
       }
     });
-    return unsubscribe;
+
+    const qGithub = query(
+      collection(db, 'github_repo_connections'),
+      where('projectId', '==', projectId),
+      limit(1)
+    );
+    const unsubGithub = onSnapshot(qGithub, (snap) => {
+      if (!snap.empty) {
+        setGithubConnection(snap.docs[0].data());
+      } else {
+        setGithubConnection(null);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      unsubGithub();
+    };
   }, [projectId]);
 
   useEffect(() => {
@@ -241,6 +262,54 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       });
     } finally {
       setIsPublishing(false);
+    }
+  };
+
+  const handlePushToGithub = async () => {
+    if (!projectId || !generatedFiles.length || !githubConnection || isPushingToGithub) return;
+
+    setIsPushingToGithub(true);
+    const toastId = toast.loading(`Pushing build to GitHub: ${githubConnection.repoName}...`);
+
+    try {
+      const { token } = await auth.currentUser?.getIdTokenResult() || {};
+      const res = await fetch('/api/github/repos/push', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${await auth.currentUser?.getIdToken()}`
+        },
+        body: JSON.stringify({
+          installationId: githubConnection.githubInstallationId,
+          owner: githubConnection.repoOwner,
+          repo: githubConnection.repoName,
+          files: generatedFiles.map((f: any) => ({
+            path: f.name,
+            content: f.content
+          })),
+          commitMessage: `Synthesized build: ${lastBuild?.title || 'Auto-generated'}`,
+          branch: githubConnection.branch || 'main'
+        })
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        toast.success("GitHub Synchronized", {
+          description: "Latest synthesis files pushed to repository.",
+          id: toastId
+        });
+        trackEvent('github_push_synthesis', { projectId, repo: githubConnection.repoName });
+      } else {
+        throw new Error(data.error || "GitHub push failed");
+      }
+    } catch (error: any) {
+      console.error("GitHub sync failed:", error);
+      toast.error("Sync Failed", {
+        description: error.message,
+        id: toastId
+      });
+    } finally {
+      setIsPushingToGithub(false);
     }
   };
 
@@ -501,9 +570,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         failTask('synthesis', 'Generation cancelled');
       } else {
         console.error('Generation failed:', error);
-        const errorMsg = error.message || "An unexpected error occurred.";
-        failTask('synthesis', errorMsg);
-        toast.error("Synthesis Failed", { description: errorMsg, id: toastId });
+        const userFriendlyMsg = handleFirestoreError(error, 'write', `projects/${projectId}/documents`);
+        failTask('synthesis', userFriendlyMsg);
+        toast.error("Synthesis Failed", { description: userFriendlyMsg, id: toastId });
       }
     } finally {
       clearInterval(progressInterval);
@@ -921,14 +990,26 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
                       <div className="h-8 w-px bg-[#222222] mx-1" />
 
-                      <button 
-                        onClick={handlePublish}
-                        disabled={isPublishing}
-                        className="tech-button flex items-center gap-2 px-4 py-2"
-                      >
-                        {isPublishing ? <RefreshCcw size={14} className="animate-spin" /> : <Rocket size={14} />}
-                        Publish to Ship
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {githubConnection && (
+                          <button 
+                            onClick={handlePushToGithub}
+                            disabled={isPushingToGithub}
+                            title={`Sync to ${githubConnection.repoName}`}
+                            className="bg-[#111111] border border-[#222222] text-[#888888] hover:text-[#0074D9] hover:border-[#0074D9]/50 p-2 rounded-lg transition-all disabled:opacity-50"
+                          >
+                            {isPushingToGithub ? <Loader2 size={16} className="animate-spin" /> : <Github size={16} />}
+                          </button>
+                        )}
+                        <button 
+                          onClick={handlePublish}
+                          disabled={isPublishing}
+                          className="tech-button flex items-center gap-2 px-4 py-2"
+                        >
+                          {isPublishing ? <RefreshCcw size={14} className="animate-spin" /> : <Ship size={14} />}
+                          Publish to Ship
+                        </button>
+                      </div>
                       <div className="h-8 w-px bg-[#222222] mx-1" />
                       <button 
                         onClick={() => setLastBuild(null)}

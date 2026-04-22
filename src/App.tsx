@@ -9,6 +9,7 @@ import {
   useSearchParams
 } from 'react-router-dom';
 import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, limit, orderBy } from './firebase';
+import { handleFirestoreError } from './lib/firebaseUtils';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import LandingPage from './pages/LandingPage';
 import Studio from './pages/Studio';
@@ -72,7 +73,8 @@ import {
   Menu,
   X,
   Settings as SettingsIcon,
-  Store
+  Store,
+  AlertCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -165,6 +167,7 @@ export default function App() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
+  const [isQuotaExceeded, setIsQuotaExceeded] = useState(false);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
@@ -206,8 +209,11 @@ export default function App() {
             projectId: overdueDeployment.data().projectId
           });
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error checking surveys:", error);
+        if (error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded')) {
+          setIsQuotaExceeded(true);
+        }
       }
     };
 
@@ -221,6 +227,12 @@ export default function App() {
           setProfile(snap.data());
         } else {
           setProfile({ onboarded: false });
+        }
+        setLoading(false);
+      }, (error: any) => {
+        console.error("Profile sync failed:", error);
+        if (error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded')) {
+          setIsQuotaExceeded(true);
         }
         setLoading(false);
       });
@@ -242,6 +254,13 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+      {isQuotaExceeded && (
+        <div className="bg-red-900/90 text-white px-4 py-2 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-4 text-center sticky top-0 z-[9999] backdrop-blur-md border-b border-red-500/30">
+          <AlertCircle size={14} className="text-red-400" />
+          <span>System Capacity Reached: Daily Firestore Quota Exhausted. Updates may be delayed until midnight UTC.</span>
+          <AlertCircle size={14} className="text-red-400" />
+        </div>
+      )}
       <TaskProvider>
         <Router>
           <AppContent 

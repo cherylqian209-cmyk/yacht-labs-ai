@@ -59,9 +59,9 @@ export async function createRepoFromInstallation(installationId: number, repoNam
   const appOctokit = new Octokit({ auth: createGithubAppJwt() });
   const { data: installation } = await appOctokit.rest.apps.getInstallation({ installation_id: installationId });
   
-  if (installation.account?.type === 'Organization') {
+  if ((installation.account as any)?.type === 'Organization') {
      const { data } = await octokit.rest.repos.createInOrg({
-       org: installation.account.login,
+       org: (installation.account as any).login,
        name: repoName,
        description,
        private: isPrivate,

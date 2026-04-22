@@ -13,13 +13,10 @@ import { getInstallationAccessToken, createGithubAppJwt, listInstallationRepos, 
 import { parseFiles } from './src/lib/parser.js';
 
 // Initialize Firebase Admin with elevated privileges (bypasses security rules)
-if (!admin.apps.length) {
-  admin.initializeApp({
-    projectId: firebaseConfig.projectId
-  });
-}
-
-const db = getFirestore(firebaseConfig.firestoreDatabaseId || '(default)');
+const app = admin.apps.length ? admin.app() : admin.initializeApp({
+  projectId: firebaseConfig.projectId
+});
+const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
 
 // Middleware to verify Firebase Auth Token
 async function checkAuth(req: any, res: any, next: any) {
@@ -29,8 +26,12 @@ async function checkAuth(req: any, res: any, next: any) {
   }
 
   const token = authHeader.split('Bearer ')[1];
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized: Empty token' });
+  }
+
   try {
-    const decodedToken = await admin.auth().verifyIdToken(token);
+    const decodedToken = await app.auth().verifyIdToken(token);
     req.user = decodedToken;
     next();
   } catch (error) {
@@ -150,6 +151,7 @@ async function startServer() {
     console.log(`[GitHub] Setup URL landed. ID: ${installation_id}, Action: ${setup_action}, State: ${state}`);
     
     if (!installation_id) {
+      console.error('[GitHub] Setup landed without installation_id');
       return res.status(400).send("Installation ID is missing");
     }
 
@@ -161,6 +163,7 @@ async function startServer() {
         const decoded = JSON.parse(Buffer.from(state as string, 'base64').toString());
         userId = decoded.userId;
         projectId = decoded.projectId;
+        console.log(`[GitHub] Decoded setup state: userId=${userId}, projectId=${projectId}`);
       } catch (e) {
         console.error('[GitHub] Failed to parse state:', e);
       }
@@ -174,19 +177,22 @@ async function startServer() {
         installation_id: parseInt(installation_id as string)
       });
 
-      console.log(`[GitHub] Installation metadata fetched for account: ${installation.account?.login}`);
+      console.log(`[GitHub] Metadata for ${installation_id} account: ${(installation.account as any)?.login} (${(installation.account as any)?.type})`);
 
       // Upsert installation record
       const installationData: any = {
         githubInstallationId: parseInt(installation_id as string),
-        githubAccountLogin: installation.account?.login || 'unknown',
-        githubAccountType: installation.account?.type || 'User',
+        githubAccountLogin: (installation.account as any)?.login || 'unknown',
+        githubAccountType: (installation.account as any)?.type || 'User',
         isActive: true,
         updatedAt: new Date().toISOString()
       };
 
       if (userId) {
         installationData.userId = userId;
+        console.log(`[GitHub] Associating installation ${installation_id} with user ${userId}`);
+      } else {
+        console.warn(`[GitHub] No userId in setup flow for installation ${installation_id}. Association must happen via UI link.`);
       }
       
       // If it's a new installation, set createdAt
@@ -196,7 +202,7 @@ async function startServer() {
       }
 
       await db.collection('github_installations').doc(installation_id.toString()).set(installationData, { merge: true });
-      console.log(`[GitHub] Installation ${installation_id} persisted to DB for userId: ${userId}`);
+      console.log(`[GitHub] Installation ${installation_id} record upserted successfully`);
     } catch (error) {
       console.error('[GitHub] Error persisting installation in setup flow:', error);
     }
@@ -279,11 +285,12 @@ async function startServer() {
 
   // 5) List Installations for current user
   app.get("/api/github/installations", checkAuth, async (req: any, res) => {
-    console.log(`[GitHub] Listing installations for user: ${req.user.uid}`);
+    const userId = req.user.uid;
+    console.log(`[GitHub] Listing installations for user: ${userId}`);
     try {
       const snapshot = await db.collection('github_installations')
         .where('isActive', '==', true)
-        .where('userId', '==', req.user.uid)
+        .where('userId', '==', userId)
         .get();
       
       const installations = snapshot.docs.map(doc => ({
@@ -291,7 +298,7 @@ async function startServer() {
         ...doc.data()
       }));
       
-      console.log(`[GitHub] Found ${installations.length} installations for user ${req.user.uid}`);
+      console.log(`[GitHub] Found ${installations.length} active installations for user ${userId}`);
       res.json(installations);
     } catch (error: any) {
       console.error('[GitHub] Error listing installations:', error);
