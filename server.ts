@@ -134,14 +134,14 @@ async function startServer() {
 
   // 1) Redirect to GitHub App installation
   app.get("/api/github/install/start", (req, res) => {
-    const { projectId, userId } = req.query;
-    console.log(`[GitHub] Starting installation flow. User: ${userId}, Project: ${projectId}`);
+    const { projectId, userId, returnPath } = req.query;
+    console.log(`[GitHub] Starting installation flow. User: ${userId}, Project: ${projectId}, ReturnPath: ${returnPath}`);
 
     const githubAppName = process.env.GITHUB_APP_NAME || "Yacht Labs";
     const slug = githubAppName.toLowerCase().replace(/\s+/g, '-');
     
     // Pass context in state
-    const state = Buffer.from(JSON.stringify({ userId, projectId })).toString('base64');
+    const state = Buffer.from(JSON.stringify({ userId, projectId, returnPath: returnPath || '/studio/ship' })).toString('base64');
     res.redirect(`https://github.com/apps/${slug}/installations/new?state=${state}`);
   });
 
@@ -157,13 +157,15 @@ async function startServer() {
 
     let userId = null;
     let projectId = null;
+    let returnPath = '/studio/ship'; // Default to ship
 
     if (state) {
       try {
         const decoded = JSON.parse(Buffer.from(state as string, 'base64').toString());
         userId = decoded.userId;
         projectId = decoded.projectId;
-        console.log(`[GitHub] Decoded setup state: userId=${userId}, projectId=${projectId}`);
+        returnPath = decoded.returnPath || '/studio/ship';
+        console.log(`[GitHub] Decoded setup state: userId=${userId}, projectId=${projectId}, returnPath=${returnPath}`);
       } catch (e) {
         console.error('[GitHub] Failed to parse state:', e);
       }
@@ -222,7 +224,7 @@ async function startServer() {
             } else {
               // Fallback for non-popup flows
               const origin = window.location.origin;
-              const redirectUrl = \`\${origin}/studio/ship?github_setup=success&installation_id=\${installation_id}\${'${projectId}' ? '&project=' + '${projectId}' : ''}\`;
+              const redirectUrl = \`\${origin}${returnPath}?github_setup=success&installation_id=\${installation_id}\${'${projectId}' ? '&project=' + '${projectId}' : ''}\`;
               window.location.href = redirectUrl;
             }
           </script>

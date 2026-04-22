@@ -374,6 +374,40 @@ export default function PublicView() {
     return false;
   };
 
+  const assembleHtml = (mainFile: ParsedFile, allFiles: ParsedFile[]) => {
+    if (!isHtml(mainFile.name, mainFile.content)) return mainFile.content;
+
+    let assembed = mainFile.content;
+
+    // Inline CSS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.css')) {
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+        if (linkTag.test(assembed)) {
+          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+        } else {
+          // Fallback: append if not explicitly linked but exists
+          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+        }
+      }
+    });
+
+    // Inline JS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.js')) {
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+        if (scriptTag.test(assembed)) {
+          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+        } else {
+          // Fallback: append to body if not explicitly scripted but exists
+          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+        }
+      }
+    });
+
+    return assembed;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
@@ -581,10 +615,14 @@ export default function PublicView() {
                   >
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={assembleHtml(files[activeFileIndex], files)}
                         className="w-full h-full bg-white border-none"
                         title="Prototype Preview"
-                        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
+                        onLoad={(e) => {
+                          const iframe = e.target as HTMLIFrameElement;
+                          iframe.contentWindow?.focus();
+                        }}
                       />
                     ) : (
                       <div className="p-8 md:p-12 bg-zinc-950 min-h-full prose prose-invert prose-zinc max-w-none">
@@ -623,10 +661,14 @@ export default function PublicView() {
                   <div className="flex-1 bg-white">
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <iframe
-                        srcDoc={files[activeFileIndex]?.content}
+                        srcDoc={assembleHtml(files[activeFileIndex], files)}
                         className="w-full h-full border-none"
                         title="Prototype Presentation"
-                        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
+                        onLoad={(e) => {
+                          const iframe = e.target as HTMLIFrameElement;
+                          iframe.contentWindow?.focus();
+                        }}
                       />
                     ) : (
                       <div className="w-full h-full bg-zinc-950 overflow-auto p-12 md:p-24 prose prose-invert prose-zinc max-w-none">

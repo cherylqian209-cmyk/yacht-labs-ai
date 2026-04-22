@@ -190,6 +190,40 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
     setSourceCode(newCode);
   };
 
+  const assembleHtml = (mainCode: string, allFiles: any[]) => {
+    if (!mainCode.trim().toLowerCase().startsWith('<!doctype html>') && !mainCode.trim().toLowerCase().startsWith('<html')) {
+        return mainCode;
+    }
+
+    let assembed = mainCode;
+
+    // Inline CSS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.css')) {
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+        if (linkTag.test(assembed)) {
+          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+        } else {
+          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+        }
+      }
+    });
+
+    // Inline JS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.js')) {
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+        if (scriptTag.test(assembed)) {
+          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+        } else {
+          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+        }
+      }
+    });
+
+    return assembed;
+  };
+
   const handleUndo = () => {
     if (historyIndex > 0) {
       const prevIndex = historyIndex - 1;
@@ -498,10 +532,14 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
           ) : (
             <div className={`h-full transition-all duration-300 shadow-2xl bg-white overflow-hidden ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[375px]'}`}>
               <iframe 
-                srcDoc={sourceCode}
+                srcDoc={assembleHtml(sourceCode, lastBuild?.files || [])}
                 title="Editor Preview"
                 className="w-full h-full border-none"
-                sandbox="allow-scripts allow-forms allow-popups"
+                sandbox="allow-scripts allow-forms allow-popups allow-pointer-lock allow-same-origin"
+                onLoad={(e) => {
+                  const iframe = e.target as HTMLIFrameElement;
+                  iframe.contentWindow?.focus();
+                }}
               />
             </div>
           )}

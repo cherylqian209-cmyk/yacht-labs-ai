@@ -40,6 +40,7 @@ import { trackEvent } from '../lib/analytics';
 import { useTasks } from '../contexts/TaskContext';
 
 const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile: any }) => {
+  const [searchParams] = useSearchParams();
   const [installations, setInstallations] = useState<any[]>([]);
   const [selectedInstId, setSelectedInstId] = useState<string>('');
   const [repos, setRepos] = useState<any[]>([]);
@@ -69,6 +70,12 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
       }
     });
   }, [projectId]);
+
+  useEffect(() => {
+    if (installations.length === 1 && !selectedInstId) {
+      setSelectedInstId(installations[0].githubInstallationId.toString());
+    }
+  }, [installations]);
 
   const fetchInstallations = async () => {
     try {
@@ -104,7 +111,6 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
 
   useEffect(() => {
     // If we land back from a non-popup flow with success params, refresh and ensure link.
-    const searchParams = new URLSearchParams(window.location.search);
     const success = searchParams.get('github_setup');
     const instId = searchParams.get('installation_id');
     
@@ -115,7 +121,7 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
       console.log('[GitHub] Found success param in URL, refreshing installations');
       fetchInstallations();
     }
-  }, [auth.currentUser]);
+  }, [searchParams, auth.currentUser]);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -166,11 +172,12 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
 
   const handleConnect = () => {
     const userId = auth.currentUser?.uid;
-    const url = `/api/github/install/start?projectId=${projectId}${userId ? '&userId=' + userId : ''}`;
+    const currentPath = window.location.pathname;
+    const url = `/api/github/install/start?projectId=${projectId}${userId ? '&userId=' + userId : ''}&returnPath=${encodeURIComponent(currentPath)}`;
     console.log('[GitHub] Opening installation popup', { url, userId, projectId });
     
     const width = 600;
-    const height = 700;
+    const height = 800;
     const left = window.screen.width / 2 - width / 2;
     const top = window.screen.height / 2 - height / 2;
     
@@ -348,24 +355,36 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
             </div>
           ) : (
             <div className="space-y-6">
-              <div className="space-y-2">
-                <label className="tech-label text-[#555555]">Select GitHub Account</label>
-                <select 
-                  className="tech-input w-full"
-                  value={selectedInstId}
-                  onChange={(e) => setSelectedInstId(e.target.value)}
-                >
-                  <option value="">Choose an account...</option>
-                  {Array.isArray(installations) && installations.map(inst => (
-                    <option key={inst.githubInstallationId} value={inst.githubInstallationId}>
-                      {inst.githubAccountLogin} ({inst.githubAccountType})
-                    </option>
-                  ))}
-                  <option value="new">+ Add Another Account</option>
-                </select>
+              <div className="bg-[#0A0A0A] border border-[#222222] rounded-lg p-6 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-zinc-900 border border-zinc-800 rounded-full flex items-center justify-center text-zinc-500">
+                    <History size={16} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-mono uppercase tracking-widest text-white">Repository Setup</h4>
+                    <p className="text-[10px] text-zinc-600">Select an account to initialize or connect your repository.</p>
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="tech-label text-[#555555]">Select GitHub Account</label>
+                  <select 
+                    className="tech-input w-full"
+                    value={selectedInstId}
+                    onChange={(e) => setSelectedInstId(e.target.value)}
+                  >
+                    <option value="">Choose an account...</option>
+                    {Array.isArray(installations) && installations.map(inst => (
+                      <option key={inst.githubInstallationId} value={inst.githubInstallationId}>
+                        {inst.githubAccountLogin} ({inst.githubAccountType})
+                      </option>
+                    ))}
+                    <option value="new">+ Add Another Account</option>
+                  </select>
+                </div>
               </div>
 
-              {selectedInstId && (
+              {selectedInstId && selectedInstId !== 'new' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <button 
                     onClick={() => setMode('create')}
@@ -614,6 +633,41 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
 export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
   const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
   const launchKitTask = tasks.launchKit;
+
+  const assembleHtml = (mainFile: any, allFiles: any[]) => {
+    if (!mainFile?.name?.toLowerCase().endsWith('.html') && !mainFile?.content?.trim().toLowerCase().startsWith('<!doctype html>')) {
+      return mainFile?.content || '';
+    }
+
+    let assembed = mainFile?.content || '';
+
+    // Inline CSS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.css')) {
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+        if (linkTag.test(assembed)) {
+          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+        } else {
+          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+        }
+      }
+    });
+
+    // Inline JS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.js')) {
+        // Handle both <script src="..."> and <script src="..." defer> variant
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+        if (scriptTag.test(assembed)) {
+          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+        } else {
+          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+        }
+      }
+    });
+
+    return assembed;
+  };
 
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('project');
@@ -970,12 +1024,17 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                   const isHtml = activeFile?.name?.toLowerCase().endsWith('.html') || activeFile?.content?.trim().toLowerCase().startsWith('<!doctype html>');
                   
                   if (isHtml) {
+                    const allFiles = selectedDeployment.files || [{ name: 'index.html', content: selectedDeployment.content }];
                     return (
                       <iframe 
-                        srcDoc={activeFile.content}
+                        srcDoc={assembleHtml(activeFile, allFiles)}
                         className="w-full h-[600px] border-none relative z-0"
                         title="Deployment Preview"
-                        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
+                        onLoad={(e) => {
+                          const iframe = e.target as HTMLIFrameElement;
+                          iframe.contentWindow?.focus();
+                        }}
                       />
                     );
                   } else {

@@ -402,6 +402,40 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       });
   };
 
+  const assembleHtml = (mainFile: any, allFiles: any[]) => {
+    if (!mainFile?.name?.toLowerCase().endsWith('.html') && !mainFile?.content?.trim().toLowerCase().startsWith('<!doctype html>')) {
+      return mainFile?.content || '';
+    }
+
+    let assembed = mainFile?.content || '';
+
+    // Inline CSS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.css')) {
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+        if (linkTag.test(assembed)) {
+          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+        } else {
+          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+        }
+      }
+    });
+
+    // Inline JS
+    allFiles.forEach(file => {
+      if (file.name.endsWith('.js')) {
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+        if (scriptTag.test(assembed)) {
+          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+        } else {
+          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+        }
+      }
+    });
+
+    return assembed;
+  };
+
   const isHtml = (filename: string, content: string = '') => {
     if (filename.toLowerCase().endsWith('.html')) {
       // If extension says it's HTML, but it's just raw text (maybe a brief), 
@@ -1125,10 +1159,14 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           >
                             {isHtml(generatedFiles[activeFileIndex]?.name || '', generatedFiles[activeFileIndex]?.content || '') ? (
                               <iframe
-                                srcDoc={generatedFiles[activeFileIndex]?.content}
+                                srcDoc={assembleHtml(generatedFiles[activeFileIndex], generatedFiles)}
                                 className="w-full h-full border-none"
                                 title="Prototype Preview"
-                                sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                                sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
+                                onLoad={(e) => {
+                                  const iframe = e.target as HTMLIFrameElement;
+                                  iframe.contentWindow?.focus();
+                                }}
                               />
                             ) : (
                               <div className="p-8 md:p-12 bg-[#050505] h-full overflow-y-auto prose prose-invert prose-zinc max-w-none no-scrollbar">
