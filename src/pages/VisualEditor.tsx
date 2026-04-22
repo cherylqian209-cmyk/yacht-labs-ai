@@ -47,7 +47,8 @@ import {
   orderBy, 
   limit, 
   serverTimestamp,
-  getDoc
+  getDoc,
+  setDoc
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { toast } from 'sonner';
@@ -261,19 +262,34 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
     setIsPublishing(true);
     const toastId = toast.loading("Synthesizing release for Ship engine...");
     try {
-      await addDoc(collection(db, 'deployments'), {
+      // Create a unique deployment ID
+      const deploymentId = `${projectId}_build_${Date.now().toString().slice(-6)}`;
+      const liveUrl = `${window.location.origin}/pub/${deploymentId}`;
+
+      // Parse files from sourceCode
+      const parsedFilesDict = parseFiles(sourceCode);
+      const fileArray = Object.entries(parsedFilesDict).map(([name, content]) => ({ name, content }));
+      
+      // Find the main entry point (usually index.html)
+      const indexPage = fileArray.find(f => f.name.toLowerCase() === 'index.html') || fileArray[0];
+
+      await setDoc(doc(db, 'deployments', deploymentId), {
         projectId,
         ownerId: auth.currentUser?.uid,
         title: `${project?.name} - Refined Release`,
-        content: sourceCode,
+        content: indexPage.content,
+        files: fileArray,
         status: 'Live',
-        deployedAt: serverTimestamp()
+        deployedAt: serverTimestamp(),
+        url: liveUrl,
+        liveUrl: liveUrl
       });
       toast.success("Build pushed to Ship engine.");
       setTimeout(() => {
         navigate(`/studio/build?project=${projectId}`);
       }, 1500);
     } catch (error) {
+      console.error("Publishing Failed:", error);
       toast.error("Publishing Failed");
     } finally {
       setIsPublishing(false);

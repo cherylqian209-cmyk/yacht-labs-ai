@@ -53,6 +53,42 @@ export default function Gallery() {
     fetchDeployments();
   }, []);
 
+  const assembleHtml = (mainContent: string, allFiles: any[]) => {
+    if (!mainContent || !mainContent.trim().toLowerCase().startsWith('<!doctype html>') && !mainContent.trim().toLowerCase().startsWith('<html')) {
+      return mainContent || '';
+    }
+
+    let assembed = mainContent;
+
+    if (Array.isArray(allFiles)) {
+      // Inline CSS
+      allFiles.forEach(file => {
+        if (file.name.endsWith('.css')) {
+          const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+          if (linkTag.test(assembed)) {
+            assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+          } else {
+            assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+          }
+        }
+      });
+
+      // Inline JS
+      allFiles.forEach(file => {
+        if (file.name.endsWith('.js')) {
+          const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+          if (scriptTag.test(assembed)) {
+            assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+          } else {
+            assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+          }
+        }
+      });
+    }
+
+    return assembed;
+  };
+
   return (
     <div className="min-h-screen bg-black text-zinc-100 font-sans selection:bg-zinc-800 selection:text-white flex flex-col">
       <Navbar />
@@ -108,11 +144,18 @@ export default function Gallery() {
                   className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
                 >
                   <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
-                    {deployment.content ? (
+                    {deployment.coverImageUrl ? (
+                      <img 
+                        src={deployment.coverImageUrl} 
+                        alt={deployment.title}
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : deployment.content ? (
                       <iframe
-                        srcDoc={deployment.content}
+                        srcDoc={assembleHtml(deployment.content, deployment.files)}
                         title={deployment.title}
-                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-white"
+                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-zinc-950 transition-opacity duration-700"
                         sandbox="allow-scripts"
                         tabIndex={-1}
                         loading="lazy"
