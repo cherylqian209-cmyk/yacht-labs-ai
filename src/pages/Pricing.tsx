@@ -42,7 +42,7 @@ export default function Pricing() {
              <motion.h1 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-7xl md:text-8xl font-mono uppercase tracking-tighter mb-8"
+              className="text-7xl md:text-8xl font-sans font-semibold tracking-tighter mb-8"
             >
               Ship your first app today.
             </motion.h1>
@@ -61,10 +61,10 @@ export default function Pricing() {
                 </div>
                 <p className="text-text-secondary font-light text-sm leading-relaxed mb-10">Essential synthesis for curious builders and personal exploration.</p>
                 <ul className="space-y-4 mb-12">
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> 1 Active Project</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> 5 AI Generations</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-muted"><X size={12} className="text-text-muted" /> No Deployment</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> Session-only history</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> 1 Active Project</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> 5 AI Generations</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-muted"><X size={12} className="text-text-muted shrink-0" /> No Deployment</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> Session-only history</li>
                 </ul>
               </div>
               <Link to="/studio" className="w-full py-4 bg-surface-hover text-text-secondary rounded-2xl font-mono uppercase text-[10px] tracking-widest font-bold hover:text-text-primary transition-all text-center border border-border">
@@ -73,20 +73,20 @@ export default function Pricing() {
             </div>
 
             {/* Founder Tier */}
-            <div className="p-10 border-2 border-accent bg-accent/5 rounded-[40px] flex flex-col relative scale-[1.02] shadow-[0_0_80px_rgba(0,116,217,0.1)]">
-              <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-accent text-white text-[10px] font-mono uppercase tracking-[0.2em] font-bold rounded-full border-4 border-bg">Most builders start here</div>
+            <div className="p-10 border border-white/20 bg-white/[0.03] rounded-[40px] flex flex-col relative scale-[1.02] shadow-xl">
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-white/10 text-white/80 text-[10px] font-mono uppercase tracking-[0.2em] font-bold rounded-full border border-white/20 backdrop-blur-sm">Most builders start here</div>
               <div className="flex-1">
-                <h3 className="tech-label text-accent mb-6">Founder</h3>
+                <h3 className="tech-label text-text-primary mb-6">Founder</h3>
                 <div className="flex items-baseline gap-2 mb-8">
                   <span className="text-5xl font-mono text-text-primary">$29</span>
                   <span className="text-text-muted font-mono text-[10px] uppercase tracking-widest">/ first month</span>
                 </div>
                 <p className="text-text-secondary font-light text-sm leading-relaxed mb-10">Best for shipping your first real app. Unlimited generations, zero friction.</p>
                 <ul className="space-y-4 mb-12">
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-primary font-bold"><Check size={12} className="text-accent" /> Unlimited generations</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-primary font-bold"><Check size={12} className="text-accent" /> up to 3 Active Projects</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-primary font-bold"><Check size={12} className="text-accent" /> Deploy apps live</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-primary font-bold"><Check size={12} className="text-accent" /> Yacht Labs badge included</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-primary font-semibold"><Check size={12} className="text-text-muted shrink-0" /> Unlimited generations</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-primary font-semibold"><Check size={12} className="text-text-muted shrink-0" /> Up to 3 active projects</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-primary font-semibold"><Check size={12} className="text-text-muted shrink-0" /> Deploy apps live</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-primary font-semibold"><Check size={12} className="text-text-muted shrink-0" /> Yacht Labs badge included</li>
                 </ul>
               </div>
               <button 
@@ -109,10 +109,10 @@ export default function Pricing() {
                 </div>
                 <p className="text-text-secondary font-light text-sm leading-relaxed mb-10">Advanced capabilities for serious builders and scaling teams.</p>
                 <ul className="space-y-4 mb-12">
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> Unlimited Everything</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> No Yacht Labs Branding</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> Priority build speed</li>
-                  <li className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-text-secondary"><Check size={12} className="text-accent" /> Advanced engine features</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> Unlimited everything</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> No Yacht Labs branding</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> Priority build speed</li>
+                  <li className="flex items-center gap-3 text-xs font-sans text-text-secondary"><Check size={12} className="text-text-muted shrink-0" /> Advanced engine features</li>
                 </ul>
               </div>
               <button 
@@ -127,21 +127,21 @@ export default function Pricing() {
 
           <div className="mt-32 pt-16 border-t border-border grid grid-cols-1 md:grid-cols-3 gap-12">
             <div className="flex flex-col items-center text-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-text-primary">
                 <ShieldCheck size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Founder Guarantee</h5>
               <p className="text-[9px] text-text-muted uppercase tracking-widest leading-relaxed">Not impressed? 100% refund within 7 days. No questions.</p>
             </div>
             <div className="flex flex-col items-center text-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-text-primary">
                 <Zap size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Safe & Secure</h5>
               <p className="text-[9px] text-text-muted uppercase tracking-widest leading-relaxed">Payments processed securely via Stripe. Data encrypted at rest.</p>
             </div>
             <div className="flex flex-col items-center text-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-text-primary">
                 <Layers size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Clean Architecture</h5>

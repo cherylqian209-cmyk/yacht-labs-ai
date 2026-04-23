@@ -235,7 +235,7 @@ export default function LandingPage() {
       <Hero />
 
       {/* Social Proof Bar */}
-      <section className="px-8 py-12 bg-bg border-y border-border">
+      <section className="px-8 py-16 bg-bg border-y border-border">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8 opacity-60 grayscale hover:grayscale-0 transition-all">
           <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-text-muted">Architecture trusted by founders at</span>
           <div className="flex flex-wrap justify-center items-center gap-12 md:gap-16">
@@ -260,11 +260,11 @@ export default function LandingPage() {
       </section>
 
       {/* Community Gallery Section */}
-      <section id="gallery" className="px-8 py-32 bg-surface/30 border-y border-border">
+      <section id="gallery" className="px-8 py-40 bg-surface/30 border-y border-border">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-4">Community</h2>
-            <h3 className="text-4xl font-mono uppercase tracking-tighter text-text-primary">Ship Gallery</h3>
+            <h3 className="text-4xl font-sans font-semibold tracking-tight text-text-primary">Ship Gallery</h3>
             <p className="text-text-secondary font-light max-w-2xl mx-auto mt-6">
               Explore the latest synthesized applications and components deployed by the Yacht Labs community.
             </p>
@@ -288,7 +288,7 @@ export default function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.5, delay: index * 0.05 }}
-                  className="group relative bg-surface/50 border border-border rounded-2xl overflow-hidden hover:border-accent/40 transition-all flex flex-col"
+                  className="group relative bg-surface/50 border border-border rounded-2xl overflow-hidden hover:border-white/20 transition-all flex flex-col"
                 >
                   <div className="aspect-video bg-bg border-b border-border relative overflow-hidden">
                     {deployment.coverImageUrl ? (
@@ -320,7 +320,7 @@ export default function LandingPage() {
                   
                   <div className="p-6 flex-1 flex flex-col">
                     <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4 text-text-primary">
+                      <h3 className="text-lg font-sans font-medium tracking-tight truncate pr-4 text-text-primary">
                         {deployment.title || 'Untitled Build'}
                       </h3>
                       <a 
@@ -334,14 +334,14 @@ export default function LandingPage() {
                     </div>
                     
                     <p className="text-sm text-text-muted font-light line-clamp-2 mb-6 flex-1">
-                      {deployment.description || 'No description provided for this build.'}
+                      {deployment.description || 'A synthesized product built with Yacht Labs.'}
                     </p>
                     
                     <div className="flex items-center justify-between mt-auto pt-4 border-t border-border/50">
                       <span className="text-[10px] font-mono uppercase tracking-widest text-text-muted/60">
                         {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
                       </span>
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-accent/70 bg-accent/10 px-2 py-1 rounded-full">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-white/50 bg-white/5 px-2 py-1 rounded-full">
                         {deployment.status || 'Live'}
                       </span>
                     </div>
@@ -363,9 +363,9 @@ export default function LandingPage() {
             >
               View All Published Builds <ArrowRight size={16} />
             </Link>
-            <Link 
+            <Link
               to="/marketplace"
-              className="inline-flex items-center justify-center gap-2 text-sm font-mono uppercase tracking-widest text-[#0074D9] hover:text-[#3399FF] transition-colors"
+              className="inline-flex items-center justify-center gap-2 text-sm font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors"
             >
               Browse Marketplace <Store size={16} />
             </Link>
@@ -374,20 +374,20 @@ export default function LandingPage() {
       </section>
 
       {/* Free Samples Section */}
-      <section className="px-8 py-32 bg-surface border-y border-border">
+      <section className="px-8 py-40 bg-surface border-y border-border">
         <div className="max-w-6xl mx-auto">
           <div className="mb-16">
-            <h2 className="text-[10px] font-mono uppercase tracking-[0.3em] text-accent mb-4 font-bold">Free Samples</h2>
-            <h3 className="text-4xl font-sans font-medium uppercase tracking-tighter text-text-primary">Synthesis Lead Magnets</h3>
+            <h2 className="text-[10px] font-mono uppercase tracking-[0.3em] text-white/70 mb-4 font-bold">Free Samples</h2>
+            <h3 className="text-4xl font-sans font-medium tracking-tighter text-text-primary">Synthesis Lead Magnets</h3>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-bg/50 border border-border p-12 rounded-[48px] flex flex-col justify-between group hover:border-accent/30 transition-all shadow-xl">
+            <div className="bg-bg/50 border border-border p-12 rounded-[48px] flex flex-col justify-between group hover:border-white/20 transition-all shadow-xl">
               <div>
                 <div className="w-16 h-16 bg-surface border border-border rounded-2xl flex items-center justify-center mb-8 group-hover:bg-bg transition-colors">
-                  <Layers className="text-accent" size={32} />
+                  <Layers className="text-text-muted" size={32} />
                 </div>
-                <h4 className="text-2xl font-sans font-medium uppercase mb-4 text-text-primary">SaaS Landing Page Generator</h4>
+                <h4 className="text-2xl font-sans font-medium mb-4 text-text-primary">SaaS Landing Page Generator</h4>
                 <p className="text-text-muted font-light leading-relaxed mb-8">
                   Generate a high-conversion landing page brief and structure for your next SaaS idea in seconds.
                 </p>
@@ -400,12 +400,12 @@ export default function LandingPage() {
               </button>
             </div>
 
-            <div className="bg-bg/50 border border-border p-12 rounded-[48px] flex flex-col justify-between group hover:border-accent/30 transition-all shadow-xl">
+            <div className="bg-bg/50 border border-border p-12 rounded-[48px] flex flex-col justify-between group hover:border-white/20 transition-all shadow-xl">
               <div>
                 <div className="w-16 h-16 bg-surface border border-border rounded-2xl flex items-center justify-center mb-8 group-hover:bg-bg transition-colors">
-                  <Zap className="text-accent" size={32} />
+                  <Zap className="text-text-muted" size={32} />
                 </div>
-                <h4 className="text-2xl font-sans font-medium uppercase mb-4 text-text-primary">Project Scaffolder</h4>
+                <h4 className="text-2xl font-sans font-medium mb-4 text-text-primary">Project Scaffolder</h4>
                 <p className="text-text-muted font-light leading-relaxed mb-8">
                   Instantly generate a project roadmap, tech stack recommendation, and initial task list.
                 </p>
@@ -434,13 +434,13 @@ export default function LandingPage() {
               <Sparkles className="text-accent" size={40} />
             </div>
             <div className="space-y-2">
-              <h3 className="text-2xl font-sans font-medium uppercase tracking-tighter text-text-primary">Sign up to use the {activeMagnet}</h3>
+              <h3 className="text-2xl font-sans font-medium tracking-tighter text-text-primary">Sign up to use the {activeMagnet}</h3>
               <p className="text-text-muted font-light text-sm">Join Yacht Labs to access our suite of synthesis tools and start building your vision today.</p>
             </div>
             <div className="space-y-4">
               <button
                 onClick={handleGoogleLogin}
-                className="w-full flex items-center justify-center gap-3 px-8 py-4 bg-accent text-bg rounded-xl text-sm font-bold uppercase tracking-widest transition-all hover:scale-[1.02] shadow-lg shadow-accent/20"
+                className="w-full flex items-center justify-center gap-3 px-8 py-4 bg-white text-black rounded-xl text-sm font-bold uppercase tracking-widest transition-all hover:scale-[1.02] shadow-lg"
               >
                 Continue with Google
               </button>
@@ -462,7 +462,7 @@ export default function LandingPage() {
       )}
 
       {/* Features Grid */}
-      <section className="px-8 py-32 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-800">
+      <section className="px-8 py-40 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-800">
         {[
           { title: 'Think', desc: 'AI-driven task management and document synthesis. Plan your next move with intelligence.', icon: Sparkles },
           { title: 'Build', desc: 'The Assembler. Turn raw, messy research into investor decks or landing pages.', icon: Layers },
@@ -473,23 +473,23 @@ export default function LandingPage() {
         ].map((f, i) => (
           <div key={i} className="bg-black p-12 hover:bg-zinc-950 transition-colors group cursor-default">
             <f.icon className="mb-8 opacity-40 group-hover:opacity-100 transition-opacity" size={32} />
-            <h3 className="text-2xl font-mono uppercase mb-4">{f.title}</h3>
+            <h3 className="text-2xl font-sans font-semibold mb-4">{f.title}</h3>
             <p className="text-zinc-500 font-light leading-relaxed">{f.desc}</p>
           </div>
         ))}
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="px-8 py-32 bg-black">
+      <section id="pricing" className="px-8 py-40 bg-black">
         <div className="max-w-6xl mx-auto text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">The Lab Access</h2>
-          <h3 className="text-5xl font-mono uppercase tracking-tighter mb-16">Choose Your Velocity</h3>
+          <h3 className="text-5xl font-sans font-semibold tracking-tighter mb-16">Choose Your Velocity</h3>
           
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {/* Free Tier */}
             <div className="bg-zinc-900/30 border border-zinc-800 p-8 md:p-10 rounded-[40px] text-left flex flex-col justify-between">
               <div>
-                <h4 className="text-lg font-mono uppercase mb-2">Free Tier</h4>
+                <h4 className="text-lg font-sans font-semibold mb-2">Free Tier</h4>
                 <p className="text-3xl font-mono mb-6">$0 <span className="text-sm text-zinc-600">/ forever</span></p>
                 <ul className="space-y-3 mb-8 text-xs text-zinc-400 font-light">
                   <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> 1 Active Project</li>
@@ -507,18 +507,18 @@ export default function LandingPage() {
             </div>
 
             {/* Founder Access (Limited) */}
-            <div className="bg-[#0074D9] text-white p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between shadow-[0_0_50px_rgba(0,116,217,0.2)]">
-              <div className="absolute -top-4 -right-4 opacity-10">
+            <div className="bg-white/[0.04] text-text-primary border border-white/20 p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between shadow-xl">
+              <div className="absolute -top-4 -right-4 opacity-5">
                 <Anchor size={120} />
               </div>
               <div className="relative z-10">
                 <div className="flex items-center gap-2 mb-2">
-                  <h4 className="text-lg font-mono uppercase">Founder Batch 01</h4>
-                  <span className="px-2 py-0.5 bg-white/20 rounded text-[8px] font-mono uppercase tracking-widest font-bold">42 Seats Left</span>
+                  <h4 className="text-lg font-sans font-semibold">Founder Batch 01</h4>
+                  <span className="px-2 py-0.5 bg-zinc-800/80 text-zinc-300 rounded text-[8px] font-mono uppercase tracking-widest font-bold">42 Seats Left</span>
                 </div>
-                <p className="text-3xl font-mono mb-2">$29 <span className="text-sm opacity-60">/ first month</span></p>
-                <p className="text-[10px] font-mono uppercase tracking-widest text-white/60 mb-6">Claim your founders discount. $70 off your first month of Pro.</p>
-                <ul className="space-y-3 mb-8 text-xs font-medium">
+                <p className="text-3xl font-mono mb-2">$29 <span className="text-sm text-text-muted">/ first month</span></p>
+                <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted mb-6">Claim your founders discount. $70 off your first month of Pro.</p>
+                <ul className="space-y-3 mb-8 text-xs font-sans text-text-secondary">
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Unlimited MVP Synthesis</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Early Access to Architecture Engine</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Custom Founder Certificate (.svg)</li>
@@ -526,17 +526,17 @@ export default function LandingPage() {
                 </ul>
               </div>
               <div className="space-y-4 relative z-10">
-                <button 
+                <button
                   onClick={() => {
                     if (!auth.currentUser) handleGoogleLogin();
                     else handleUpgrade('founder');
                   }}
                   disabled={isUpgrading}
-                  className="w-full py-4 bg-white text-[#0074D9] rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-zinc-100 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-text-primary text-bg rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : 'Secure My Entry'}
                 </button>
-                <div className="flex items-center justify-center gap-2 opacity-60">
+                <div className="flex items-center justify-center gap-2 text-text-muted">
                    <ShieldCheck size={10} />
                    <span className="text-[8px] font-mono uppercase tracking-widest">7-Day Refund Policy / Secure via Stripe</span>
                 </div>
@@ -544,29 +544,29 @@ export default function LandingPage() {
             </div>
 
             {/* Pro Tier */}
-            <div className="bg-zinc-100 text-black p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between border-4 border-[#0074D9]/20">
+            <div className="bg-zinc-100 text-black p-8 md:p-10 rounded-[40px] text-left relative overflow-hidden flex flex-col justify-between border border-zinc-300">
               <div>
                 <div className="flex justify-between items-start mb-2">
-                  <h4 className="text-lg font-mono uppercase">Pro Lab</h4>
-                  <span className="bg-[#0074D9] text-white text-[8px] font-mono px-2 py-1 rounded">MOST POPULAR</span>
+                  <h4 className="text-lg font-sans font-semibold">Pro Lab</h4>
+                  <span className="bg-zinc-800 text-zinc-200 text-[8px] font-mono px-2 py-1 rounded">MOST POPULAR</span>
                 </div>
                 <p className="text-3xl font-mono mb-6">$99 <span className="text-sm opacity-50">/ month</span></p>
-                <ul className="space-y-3 mb-8 text-xs font-medium">
-                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-[#0074D9]" /> UNLIMITED Projects & Hosting</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> 1,000 AI Synthesis Builds /mo</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> 5,000 Visual Logic Edits /mo</li>
-                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-[#0074D9]" /> ALL Marketplace Assets FREE</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> Advanced Autopilot Engine</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> Real-time Mission Control</li>
+                <ul className="space-y-3 mb-8 text-xs font-sans font-medium">
+                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-zinc-600" /> Unlimited Projects & Hosting</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> 1,000 AI Synthesis Builds /mo</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> 5,000 Visual Logic Edits /mo</li>
+                  <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-zinc-600" /> All Marketplace Assets Free</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> Advanced Autopilot Engine</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> Real-time Mission Control</li>
                 </ul>
               </div>
-              <button 
+              <button
                 onClick={() => {
                   if (!auth.currentUser) handleGoogleLogin();
                   else handleUpgrade('pro');
                 }}
                 disabled={isUpgrading}
-                className="w-full py-4 bg-[#0074D9] text-white rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-[#0074D9]/90 transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-4 bg-black text-white rounded-xl font-mono uppercase text-[10px] tracking-widest font-bold hover:bg-zinc-900 transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : 'Scale to Pro'}
               </button>
@@ -576,21 +576,21 @@ export default function LandingPage() {
           {/* Trust Assets */}
           <div className="mt-16 pt-16 border-t border-zinc-900 grid grid-cols-1 md:grid-cols-3 gap-12">
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-zinc-800 flex items-center justify-center text-white">
                 <Zap size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest">Instant Fulfillment</h5>
               <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Synthesis begins immediately upon authentication.</p>
             </div>
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-zinc-800 flex items-center justify-center text-white">
                 <ShieldCheck size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest">Founder Guarantee</h5>
               <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Not impressed? 100% refund within 7 days. No questions.</p>
             </div>
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-zinc-800 flex items-center justify-center text-white">
                 <Layers size={20} />
               </div>
               <h5 className="text-[10px] font-mono uppercase tracking-widest">Clean Architecture</h5>
@@ -601,10 +601,10 @@ export default function LandingPage() {
       </section>
 
       {/* Vision Section / About */}
-      <section id="vision" className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
+      <section id="vision" className="px-8 py-40 bg-zinc-950 border-t border-zinc-900">
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
-          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900 shadow-[0_0_20px_rgba(0,116,217,0.3)]">
+          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-white/30 mb-8 bg-zinc-900 shadow-lg">
             <img 
               src="/headshot.jpg" 
               alt="Cheryl Qian" 
@@ -616,30 +616,30 @@ export default function LandingPage() {
               referrerPolicy="no-referrer"
             />
           </div>
-          <h3 className="text-3xl font-mono uppercase tracking-tight mb-8">Building for the Builders</h3>
+          <h3 className="text-3xl font-sans font-semibold tracking-tight mb-8">Building for the Builders</h3>
           <p className="text-zinc-400 font-light leading-relaxed text-lg mb-12 italic">
             "Software creation shouldn't be a privilege of the few or a friction-filled journey for the many. Yacht Labs exists to democratize 'dangerous' developer capability—shortening the loop from intent to existence until there's no friction left between having an idea and having a product."
           </p>
           <div className="flex flex-col items-center">
             <span className="font-mono text-xs uppercase tracking-widest text-white">Cheryl Qian</span>
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#0074D9] mt-1">Founder & CEO</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 mt-1">Founder & CEO</span>
           </div>
         </div>
       </section>
 
       {/* Blog Section */}
-      <section className="px-8 py-32 bg-[#050505] border-t border-zinc-900">
+      <section className="px-8 py-40 bg-[#050505] border-t border-zinc-900">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-[#0074D9] mb-4">Insights for Builders</h2>
-            <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter text-white mb-4">
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">Insights for Builders</h2>
+            <h3 className="text-4xl md:text-5xl font-sans font-semibold tracking-tighter text-white mb-4">
               Tactical breakdowns on building,<br className="hidden md:block" /> shipping, and scaling products fast.
             </h3>
           </div>
 
           {/* Featured Post */}
           <div className="mb-8">
-            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
+            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-white/30 transition-all">
               <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
               <img 
                 src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1200&h=600" 
@@ -649,18 +649,18 @@ export default function LandingPage() {
               />
               <div className="absolute bottom-0 left-0 right-0 p-8 md:p-12 z-20">
                 <div className="flex items-center gap-4 mb-4">
-                  <span className="px-3 py-1 bg-[#0074D9]/20 text-[#0074D9] border border-[#0074D9]/30 rounded-full text-[10px] font-mono uppercase tracking-widest">
+                  <span className="px-3 py-1 bg-zinc-800/60 text-zinc-300 border border-zinc-700/50 rounded-full text-[10px] font-mono uppercase tracking-widest">
                     Build in Public
                   </span>
                   <span className="text-xs font-mono text-zinc-400">4 min read</span>
                 </div>
-                <h4 className="text-3xl md:text-4xl font-mono uppercase tracking-tight text-white mb-4 group-hover:text-[#0074D9] transition-colors">
+                <h4 className="text-3xl md:text-4xl font-sans font-semibold tracking-tight text-white mb-4 group-hover:text-zinc-300 transition-colors">
                   How I Built a SaaS in 2 Hours Using Yacht Labs
                 </h4>
                 <p className="text-zinc-400 font-light max-w-2xl mb-6 text-lg">
                   Most people spend weeks planning a product. I built one in 2 hours. Here's exactly how it worked.
                 </p>
-                <div className="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-widest text-white group-hover:text-[#0074D9] transition-colors">
+                <div className="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-widest text-white group-hover:text-zinc-300 transition-colors">
                   Read Case Study <ArrowRight size={16} />
                 </div>
               </div>
@@ -687,7 +687,7 @@ export default function LandingPage() {
                   </span>
                   <span className="text-[10px] font-mono text-zinc-500">3 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-sans font-semibold tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
                   From Idea to Live Product in One Afternoon
                 </h4>
                 <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
@@ -717,7 +717,7 @@ export default function LandingPage() {
                   </span>
                   <span className="text-[10px] font-mono text-zinc-500">5 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-sans font-semibold tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
                   The Fastest Way to Validate a Startup in 2026
                 </h4>
                 <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
@@ -747,7 +747,7 @@ export default function LandingPage() {
                   </span>
                   <span className="text-[10px] font-mono text-zinc-500">3 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-sans font-semibold tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
                   Why Most Builders Never Ship (And How to Fix It)
                 </h4>
                 <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
@@ -764,10 +764,10 @@ export default function LandingPage() {
           <div className="text-center bg-surface border border-border rounded-[32px] p-12 relative overflow-hidden shadow-2xl">
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(var(--accent-rgb),0.1),transparent_50%)]" />
             <div className="relative z-10">
-              <h4 className="text-3xl font-sans font-medium uppercase tracking-tighter text-text-primary mb-6">Stop reading. <span className="text-accent underline decoration-accent/30 underline-offset-8">Start shipping.</span></h4>
-              <Link 
+              <h4 className="text-3xl font-sans font-medium tracking-tighter text-text-primary mb-6">Stop reading. <span className="text-text-primary underline decoration-text-muted/40 underline-offset-8">Start shipping.</span></h4>
+              <Link
                 to="/signup"
-                className="px-8 py-4 bg-accent text-bg rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:scale-[1.02] transition-all inline-flex items-center gap-2 shadow-lg shadow-accent/20"
+                className="px-8 py-4 bg-text-primary text-bg rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:scale-[1.02] transition-all inline-flex items-center gap-2 shadow-lg"
               >
                 Get Started <ArrowRight size={16} />
               </Link>
@@ -777,14 +777,14 @@ export default function LandingPage() {
       </section>
 
       {/* Support Section */}
-      <section id="support" className="px-8 py-32 bg-bg transition-colors duration-300">
+      <section id="support" className="px-8 py-40 bg-bg transition-colors duration-300">
         <div className="max-w-6xl mx-auto">
           <SupportForm />
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="p-12 border-t border-border bg-bg">
+      <footer className="p-16 border-t border-border bg-bg">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start gap-12">
           <div className="space-y-6 max-w-xs">
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
@@ -795,10 +795,10 @@ export default function LandingPage() {
               Synthesizing the future of digital architecture. Build fast. Ship faster.
             </p>
             <div className="flex gap-4">
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="p-2 border border-border rounded-lg text-text-muted hover:text-accent hover:border-accent/50 transition-all">
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="p-2 border border-border rounded-lg text-text-muted hover:text-white hover:border-white/30 transition-all">
                 <Github size={16} />
               </a>
-              <a href="mailto:hello@yacht-labs.com" className="p-2 border border-border rounded-lg text-text-muted hover:text-accent hover:border-accent/50 transition-all">
+              <a href="mailto:hello@yacht-labs.com" className="p-2 border border-border rounded-lg text-text-muted hover:text-white hover:border-white/30 transition-all">
                 <Mail size={16} />
               </a>
             </div>
@@ -808,7 +808,7 @@ export default function LandingPage() {
             <div className="space-y-4">
               <h5 className="text-[10px] font-mono uppercase tracking-[0.2em] text-text-primary font-bold">Product</h5>
               <div className="flex flex-col gap-2">
-                <Link to="/product" className="text-[10px] font-mono text-text-muted hover:text-text-primary transition-colors">Synthesis Engine</Link>
+                <Link to="/product" className="text-[10px] font-mono text-text-muted hover:text-text-primary transition-colors">Engine</Link>
                 <Link to="/use-cases" className="text-[10px] font-mono text-text-muted hover:text-text-primary transition-colors">Use Cases</Link>
                 <Link to="/solutions" className="text-[10px] font-mono text-text-muted hover:text-text-primary transition-colors">Solutions</Link>
                 <Link to="/pricing" className="text-[10px] font-mono text-text-muted hover:text-text-primary transition-colors">Pricing</Link>

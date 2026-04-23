@@ -94,7 +94,7 @@ export default function Gallery() {
       <Navbar />
 
       {/* Header */}
-      <header className="px-8 py-24 border-b border-border bg-surface/50">
+      <header className="px-8 py-32 border-b border-border bg-surface/50">
         <div className="max-w-6xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -105,7 +105,7 @@ export default function Gallery() {
               <Sparkles className="text-text-muted" size={24} />
               <h1 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted">Ship Gallery</h1>
             </div>
-            <h2 className="text-5xl md:text-7xl font-mono uppercase tracking-tighter mb-6 text-text-primary">
+            <h2 className="text-5xl md:text-7xl font-sans font-semibold tracking-tighter mb-6 text-text-primary">
               Published Builds
             </h2>
             <p className="text-xl text-text-secondary font-light max-w-2xl leading-relaxed">
@@ -116,7 +116,7 @@ export default function Gallery() {
       </header>
 
       {/* Gallery Grid */}
-      <main className="flex-1 px-8 py-24">
+      <main className="flex-1 px-8 py-32">
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
             <div className="flex justify-center items-center h-64">
@@ -141,7 +141,7 @@ export default function Gallery() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.05 }}
-                  className="group relative bg-surface border border-border rounded-2xl overflow-hidden hover:border-accent/40 transition-all flex flex-col"
+                  className="group relative bg-surface border border-border rounded-2xl overflow-hidden hover:border-white/20 transition-all flex flex-col"
                 >
                   <div className="aspect-video bg-bg border-b border-border relative overflow-hidden">
                     {deployment.coverImageUrl ? (
@@ -173,7 +173,7 @@ export default function Gallery() {
                   
                   <div className="p-6 flex-1 flex flex-col">
                     <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4 text-text-primary">
+                      <h3 className="text-lg font-sans font-medium tracking-tight truncate pr-4 text-text-primary">
                         {deployment.title || 'Untitled Build'}
                       </h3>
                       <a 
@@ -187,14 +187,14 @@ export default function Gallery() {
                     </div>
                     
                     <p className="text-sm text-text-muted font-light line-clamp-2 mb-6 flex-1">
-                      {deployment.description || 'No description provided for this build.'}
+                      {deployment.description || 'A synthesized product built with Yacht Labs.'}
                     </p>
                     
                     <div className="flex items-center justify-between mt-auto pt-4 border-t border-border/50">
                       <span className="text-[10px] font-mono uppercase tracking-widest text-text-muted/60">
                         {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
                       </span>
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-accent/70 bg-accent/10 px-2 py-1 rounded-full">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-white/50 bg-white/5 px-2 py-1 rounded-full">
                         {deployment.status || 'Live'}
                       </span>
                     </div>

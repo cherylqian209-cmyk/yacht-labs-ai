@@ -81,16 +81,16 @@ export default function Hero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-5xl md:text-7xl font-mono leading-[1.1] tracking-tighter uppercase mb-6"
+          className="text-5xl md:text-7xl font-sans font-semibold leading-[1.1] tracking-tighter mb-6"
         >
           Ship your next product in minutes.
         </motion.h1>
 
-        <motion.p 
+        <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.6 }}
-          className="text-lg md:text-xl font-light text-text-secondary mb-12 font-mono tracking-tight"
+          className="text-lg md:text-xl font-light text-text-secondary mb-12 font-sans tracking-normal"
         >
           From idea → landing page → live app → launch content.
         </motion.p>
@@ -120,7 +120,7 @@ export default function Hero() {
               <button
                 type="submit"
                 disabled={isGenerating || (!inputValue.trim() && !displayText)}
-                className="w-full sm:w-auto px-8 py-4 bg-text-primary text-bg rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group whitespace-nowrap"
+                className="w-full sm:w-auto px-8 py-4 bg-text-primary text-bg rounded-xl font-mono text-sm tracking-widest font-bold hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group whitespace-nowrap"
               >
                 {isGenerating ? (
                   <>
@@ -129,7 +129,7 @@ export default function Hero() {
                   </>
                 ) : (
                   <>
-                    Generate my product
+                    Generate My Product
                     <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                   </>
                 )}

@@ -5,7 +5,7 @@ import { Sparkles, Zap, Layers, Cpu, Code2, Rocket } from 'lucide-react';
 export default function ProductSynthesis() {
   return (
     <SubpageTemplate 
-      title="Synthesis Engine"
+      title="Engine"
       subtitle="The heart of Yacht Labs"
       description="Our proprietary AI core that transforms fuzzy ideas into production-ready project architectures. Not just a code generator, but a technical architect in a box."
       icon={Sparkles}

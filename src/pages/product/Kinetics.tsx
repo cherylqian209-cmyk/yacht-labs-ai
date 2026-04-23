@@ -5,7 +5,7 @@ import { Rocket, Globe, Zap, Shield, Terminal, Share2 } from 'lucide-react';
 export default function ProductKinetics() {
   return (
     <SubpageTemplate 
-      title="Kinetics Distribution"
+      title="Distribution"
       subtitle="Real-time deployment"
       description="Ship with confidence. Kinetics handles the global edge distribution, automated social assets, and webhook relays to power your GTM from day zero."
       icon={Rocket}

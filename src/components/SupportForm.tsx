@@ -69,9 +69,9 @@ export default function SupportForm() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
         <div className="space-y-8">
           <div className="tech-label">Crew Support</div>
-          <h2 className="text-5xl font-mono uppercase tracking-tighter leading-[0.9] text-white">
+          <h2 className="text-5xl font-sans font-semibold tracking-tight leading-[0.9] text-white">
             Access the <br/>
-            <span className="text-[#0074D9]">Command Center.</span>
+            <span className="text-white">Command Center.</span>
           </h2>
           <p className="text-zinc-500 text-lg font-light leading-relaxed">
             Need technical assistance, higher synthesis limits, or enterprise-grade deployment consulting? Our crew is standing by.
@@ -79,13 +79,13 @@ export default function SupportForm() {
           
           <div className="space-y-6 pt-4">
             <div className="flex items-center gap-4 text-zinc-400 group cursor-default">
-              <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-center group-hover:border-[#0074D9]/50 transition-colors">
+              <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-center group-hover:border-white/30 transition-colors">
                 <Mail size={18} />
               </div>
               <span className="font-mono text-xs uppercase tracking-widest">support@yachtlabs.com</span>
             </div>
             <div className="flex items-center gap-4 text-zinc-400 group cursor-default">
-              <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-center group-hover:border-[#0074D9]/50 transition-colors">
+              <div className="w-10 h-10 bg-zinc-900 border border-zinc-800 rounded-xl flex items-center justify-center group-hover:border-white/30 transition-colors">
                 <MessageSquare size={18} />
               </div>
               <span className="font-mono text-xs uppercase tracking-widest">Community Discord</span>
@@ -100,7 +100,7 @@ export default function SupportForm() {
           className="bg-[#0A0A0A] border border-white/5 rounded-[32px] p-8 md:p-10 shadow-2xl backdrop-blur-xl relative"
         >
           {/* Subtle glow */}
-          <div className="absolute -top-24 -right-24 w-48 h-48 bg-[#0074D9]/10 rounded-full blur-[80px] pointer-events-none" />
+          <div className="absolute -top-24 -right-24 w-48 h-48 bg-white/5 rounded-full blur-[80px] pointer-events-none" />
           
           <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -114,7 +114,7 @@ export default function SupportForm() {
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                     placeholder="Commander Name"
-                    className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-[#0074D9] transition-all text-white placeholder:text-zinc-800"
+                    className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-white/30 transition-all text-white placeholder:text-zinc-800"
                   />
                 </div>
               </div>
@@ -128,7 +128,7 @@ export default function SupportForm() {
                     value={formData.email}
                     onChange={(e) => setFormData({...formData, email: e.target.value})}
                     placeholder="email@base.com"
-                    className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-[#0074D9] transition-all text-white placeholder:text-zinc-800"
+                    className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-white/30 transition-all text-white placeholder:text-zinc-800"
                   />
                 </div>
               </div>
@@ -141,7 +141,7 @@ export default function SupportForm() {
                 <select 
                   value={formData.subject}
                   onChange={(e) => setFormData({...formData, subject: e.target.value})}
-                  className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-[#0074D9] transition-all text-white appearance-none cursor-pointer"
+                  className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-white/30 transition-all text-white appearance-none cursor-pointer"
                 >
                   <option>General Inquiry</option>
                   <option>Technical Support</option>
@@ -153,14 +153,14 @@ export default function SupportForm() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 ml-1">Message Payload</label>
+              <label className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 ml-1">Message</label>
               <textarea 
                 required
                 value={formData.message}
                 onChange={(e) => setFormData({...formData, message: e.target.value})}
                 placeholder="Transmitting creative intent or technical blockers..."
                 rows={4}
-                className="w-full bg-black border border-white/5 rounded-xl p-6 text-sm focus:outline-none focus:border-[#0074D9] transition-all text-white placeholder:text-zinc-800 resize-none"
+                className="w-full bg-black border border-white/5 rounded-xl p-6 text-sm focus:outline-none focus:border-white/30 transition-all text-white placeholder:text-zinc-800 resize-none"
               />
             </div>
 
@@ -172,11 +172,11 @@ export default function SupportForm() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="animate-spin" size={16} />
-                  Transmitting...
+                  Sending...
                 </>
               ) : (
                 <>
-                  Transmit Request
+                  Send Message
                   <Send size={14} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                 </>
               )}
