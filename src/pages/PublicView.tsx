@@ -4,6 +4,7 @@ import { db, doc, getDoc, collection, query, where, orderBy, limit, getDocs, add
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { YachtLogo } from '../components/YachtLogo';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Zap, Layers, Share2, Copy, Check, FileText, ChevronRight, MessageSquare, Send, User, Download, Eye, Code, Smartphone, Tablet, Monitor, Layout, Maximize2, X as CloseIcon, Activity, AlertCircle, ShieldAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
@@ -614,16 +615,31 @@ export default function PublicView() {
                     className="bg-white shadow-2xl transition-all duration-300 overflow-hidden rounded-2xl shrink-0"
                   >
                     {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
-                      <iframe
-                        srcDoc={assembleHtml(files[activeFileIndex], files)}
-                        className="w-full h-full bg-white border-none"
-                        title="Prototype Preview"
-                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
-                        onLoad={(e) => {
-                          const iframe = e.target as HTMLIFrameElement;
-                          iframe.contentWindow?.focus();
-                        }}
-                      />
+                      <div className="relative w-full h-full">
+                        <iframe
+                          srcDoc={assembleHtml(files[activeFileIndex], files)}
+                          className="w-full h-full bg-white border-none"
+                          title="Prototype Preview"
+                          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
+                          onLoad={(e) => {
+                            const iframe = e.target as HTMLIFrameElement;
+                            iframe.contentWindow?.focus();
+                          }}
+                        />
+                        {deployment.ownerPlan !== 'pro' && (
+                          <div className="absolute bottom-4 right-4 z-50">
+                            <a 
+                              href={window.location.origin} 
+                              target="_blank" 
+                              rel="noreferrer"
+                              className="flex items-center gap-2 px-3 py-2 bg-white/90 backdrop-blur-sm border border-zinc-200 rounded-lg shadow-sm hover:bg-white transition-all group"
+                            >
+                              <YachtLogo className="w-4 h-4 text-[#0074D9]" />
+                              <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-900 font-bold">Built with Yacht Labs</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <div className="p-8 md:p-12 bg-zinc-950 min-h-full prose prose-invert prose-zinc max-w-none">
                         <Markdown remarkPlugins={[remarkGfm]}>

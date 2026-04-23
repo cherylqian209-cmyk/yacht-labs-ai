@@ -13,8 +13,11 @@ import { useTasks } from '../contexts/TaskContext';
 import { triggerSyntheticFeedback } from '../lib/feedback';
 import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction } from '../lib/events';
-import { handleFirestoreError } from '../lib/firebaseUtils';
+import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
+import { incrementGenerationUsage } from '../lib/usage';
+import { UpgradeModal } from '../components/UpgradeModal';
 import { listInstallationRepos } from '../lib/github-auth';
+import { handleFirestoreError } from '../lib/firebaseUtils';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -192,7 +195,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     if (!projectId) return;
     const q = query(
       collection(db, `projects/${projectId}/documents`),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(20) // Optimization: don't listen to everything, just recent history
     );
     const unsubscribe = onSnapshot(q, (snap) => {
       const builds = snap.docs.map(d => ({ id: d.id, ...d.data() as any }));
@@ -217,6 +221,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const handlePublish = async () => {
     if (!projectId || !generatedFiles.length || isPublishing) return;
     
+    // Check deploy permission
+    const trigger = getUpgradeTrigger(plan.id, usage, 'deploy');
+    if (trigger) {
+      setUpgradeTrigger(trigger);
+      return;
+    }
+
     setIsPublishing(true);
     const toastId = toast.loading(`Publishing build to Ship...`);
 
@@ -231,6 +242,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       await setDoc(doc(db, 'deployments', deploymentId), {
         projectId,
         ownerId: auth.currentUser?.uid,
+        ownerPlan: plan.id,
         documentId: lastGeneratedDocId || deploymentId, // Link to the source document if available
         title: lastBuild?.title || generatedFiles[0].name, // Use the generated title if available
         content: indexFile.content, // Main preview content
@@ -473,6 +485,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
   const [abortController, setAbortController] = useState<AbortController | null>(null);
 
+  const [upgradeTrigger, setUpgradeTrigger] = useState<UpgradeTriggerStore>(null);
+
+  const plan = getPlanConfig(profile?.plan);
+  const usage = {
+    generationsUsed: profile?.generationsUsed || 0,
+    activeProjects: profile?.projectCount || 1,
+    hasAttemptedDeploy: false
+  };
+
   const handleGenerate = async () => {
     if (!prompt.trim()) {
       toast.error("Input Required", {
@@ -487,16 +508,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       return;
     }
     
-    // Check plan limits
-    const limit = profile?.isPro ? 10 : 3;
-    if (buildCount >= limit) {
-      toast.error('Build Limit Reached', {
-        description: `Your ${profile?.isPro ? 'Pro' : 'Free'} plan is limited to ${limit} builds.`,
-        action: !profile?.isPro ? {
-          label: "Upgrade",
-          onClick: handleUpgrade
-        } : undefined
-      });
+    // Check pricing limits
+    const trigger = getUpgradeTrigger(plan.id, usage, 'generate');
+    if (trigger) {
+      setUpgradeTrigger(trigger);
       return;
     }
 
@@ -581,6 +596,11 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         // Set to 100% immediately when done
         clearInterval(progressInterval);
         completeTask('synthesis', buildResult);
+
+        // Increment usage
+        if (auth.currentUser) {
+          incrementGenerationUsage(auth.currentUser.uid);
+        }
 
         toast.success("Synthesis Complete", {
             description: `Your ${targetOutput} design build has been generated and saved.`,

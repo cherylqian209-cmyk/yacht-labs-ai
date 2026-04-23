@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
-import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy } from '../firebase';
+import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy, limit } from '../firebase';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff, FileText, ShoppingBag, Edit3, X, Save } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,8 @@ import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction, subscribeToUserEvents, UserEvent } from '../lib/events';
 import { YachtLogo } from '../components/YachtLogo';
 
+import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
+import { UpgradeModal } from '../components/UpgradeModal';
 import { handleFirestoreError } from '../lib/firebaseUtils';
 
 enum OperationType {
@@ -199,18 +201,15 @@ export default function Studio({ profile }: { profile: any }) {
 
     const q = query(
       collection(db, 'projects'),
-      where('ownerId', '==', auth.currentUser.uid)
+      where('ownerId', '==', auth.currentUser.uid),
+      orderBy('updatedAt', 'desc'),
+      limit(50) // Optimization: limit background reads
     );
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
         const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
-        // Sort projects by updatedAt descending to pind the most recent
-        const sortedProjects = [...p].sort((a, b) => {
-          const timeA = a.updatedAt?.seconds || 0;
-          const timeB = b.updatedAt?.seconds || 0;
-          return timeB - timeA;
-        });
+        const sortedProjects = p; // Already sorted by query
         setProjects(sortedProjects);
         
         if (projectId) {
@@ -246,7 +245,8 @@ export default function Studio({ profile }: { profile: any }) {
 
     const q = query(
       collection(db, `projects/${projectId}/documents`),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(20) // Optimization: limit background reads
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -296,9 +296,25 @@ export default function Studio({ profile }: { profile: any }) {
     }
   }, [currentProject?.isLaunched]);
 
+  const [upgradeTrigger, setUpgradeTrigger] = useState<UpgradeTriggerStore>(null);
+
+  const plan = getPlanConfig(profile?.plan);
+  const usage = {
+    generationsUsed: profile?.generationsUsed || 0,
+    activeProjects: profile?.projectCount || 0,
+    hasAttemptedDeploy: false
+  };
+
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProjectName || !auth.currentUser) return;
+
+    // Check project creation limit
+    const trigger = getUpgradeTrigger(plan.id, usage, 'create_project');
+    if (trigger) {
+      setUpgradeTrigger(trigger);
+      return;
+    }
 
     try {
       const docRef = await addDoc(collection(db, 'projects'), {
@@ -341,6 +357,14 @@ export default function Studio({ profile }: { profile: any }) {
 
   const handleLaunch = async () => {
     if (!currentProject || !auth.currentUser) return;
+
+    // Check deploy permission
+    const trigger = getUpgradeTrigger(plan.id, usage, 'deploy');
+    if (trigger) {
+      setUpgradeTrigger(trigger);
+      return;
+    }
+
     setIsLaunching(true);
     setLaunchStep(1);
 
@@ -396,6 +420,7 @@ export default function Studio({ profile }: { profile: any }) {
         await setDoc(doc(db, 'deployments', currentProject.id), {
           projectId: currentProject.id,
           ownerId: auth.currentUser?.uid,
+          ownerPlan: profile?.plan || 'free',
           title: currentProject.name,
           content: `Project ${currentProject.name} has been launched. Visit the Build section to generate detailed assets.`,
           status: 'Live',
@@ -453,6 +478,13 @@ export default function Studio({ profile }: { profile: any }) {
     return (
       <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-[#050505]">
         <Toaster position="top-right" theme="dark" />
+        <UpgradeModal 
+          isOpen={!!upgradeTrigger} 
+          onClose={() => setUpgradeTrigger(null)} 
+          onUpgrade={handleUpgrade}
+          trigger={upgradeTrigger}
+          appPreview={currentProject?.id ? `Building ${currentProject.name}...` : undefined}
+        />
         
         <header className="flex justify-between items-start mb-12">
           <div className="flex items-center gap-6">
@@ -576,48 +608,29 @@ export default function Studio({ profile }: { profile: any }) {
           </section>
 
           <section>
-            <h2 className="tech-label mb-6">Revenue & Upgrades</h2>
-            <div className={`tech-panel p-8 ${profile?.isPro ? 'border-[#0074D9]/50 bg-[#001F3F]/20' : 'border-[#333333] border-dashed'}`}>
+            <h2 className="tech-label mb-6">Plan Status</h2>
+            <div className={`tech-panel p-8 ${plan.id !== 'free' ? 'border-[#0074D9]/50 bg-[#001F3F]/20' : 'border-[#333333] border-dashed'}`}>
               <div className="flex items-center gap-4 mb-6">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${profile?.isPro ? 'bg-[#001F3F] text-[#0074D9] border-[#0074D9]/30' : 'bg-[#111111] text-[#888888] border-[#333333]'}`}>
-                  {profile?.isPro ? <Anchor size={24} /> : <ShieldCheck size={24} />}
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${plan.id !== 'free' ? 'bg-[#001F3F] text-[#0074D9] border-[#0074D9]/30' : 'bg-[#111111] text-[#888888] border-[#333333]'}`}>
+                  {plan.id === 'pro' ? <Anchor size={24} /> : plan.id === 'founder' ? <Rocket size={24} /> : <ShieldCheck size={24} />}
                 </div>
                 <div>
                   <h3 className="text-lg font-mono tracking-tighter uppercase text-white">
-                    {profile?.isPro ? 'Founder Status Active' : 'Pro Distribution'}
+                    {plan.name} Plan Active
                   </h3>
                   <p className="text-xs text-[#888888] font-sans">
-                    {profile?.isPro ? 'You have unlimited launch capacity and priority support.' : 'Unlock real-time tracking for your first 50 users.'}
+                    {plan.id === 'free' ? `Generation limit: ${usage.generationsUsed}/${plan.generationLimit}` : 'Unlimited synthesis capacity and priority support active.'}
                   </p>
                 </div>
               </div>
-              {!profile?.isPro ? (
-                <div className="relative">
-                  <button 
-                    onClick={() => handleUpgrade('pro')}
-                    disabled={isUpgrading}
-                    className="w-full py-4 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all mb-4 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {isUpgrading ? <Loader2 className="animate-spin" size={14} /> : null}
-                    {isUpgrading ? 'Synthesizing Session...' : 'Upgrade to Pro — $99/mo'}
-                  </button>
-                  <p className="text-[10px] text-center text-zinc-600 font-mono uppercase tracking-widest">
-                    You are currently on the Free Tier. Launch data is delayed by 15 minutes.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
-                    <p className="text-[10px] font-mono uppercase text-blue-400 mb-1">Current Plan</p>
-                    <p className="text-sm font-medium text-zinc-200">Plank Owner (Founder Access)</p>
-                  </div>
-                  <Link 
-                    to="/studio/success"
-                    className="w-full py-3 border border-zinc-800 text-zinc-400 rounded-xl font-mono uppercase text-[10px] tracking-widest hover:bg-zinc-800 transition-all block text-center"
-                  >
-                    View Founder Certificate
-                  </Link>
-                </div>
+              
+              {plan.id === 'free' && (
+                <button
+                  onClick={() => setUpgradeTrigger('deploy_block')}
+                  className="w-full py-3 bg-[#0074D9] text-white text-[10px] font-mono uppercase tracking-widest rounded-xl hover:bg-[#0088ff] transition-colors"
+                >
+                  Upgrade to Ship
+                </button>
               )}
             </div>
           </section>
@@ -868,6 +881,12 @@ export default function Studio({ profile }: { profile: any }) {
   return (
     <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-zinc-950">
       <Toaster position="top-right" theme="dark" />
+      <UpgradeModal 
+        isOpen={!!upgradeTrigger} 
+        onClose={() => setUpgradeTrigger(null)} 
+        onUpgrade={handleUpgrade}
+        trigger={upgradeTrigger}
+      />
       
       <header className="flex justify-between items-end mb-12">
         <div>

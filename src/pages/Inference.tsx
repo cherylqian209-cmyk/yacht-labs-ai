@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch } from '../firebase';
+import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch, limit } from '../firebase';
 import { chatWithGemini } from '../lib/gemini';
 import { motion } from 'framer-motion';
 import { 
@@ -214,10 +214,11 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
     // Fetch Messages
     const qMessages = query(
       collection(db, `projects/${projectId}/chats`),
-      orderBy('timestamp', 'asc')
+      orderBy('timestamp', 'desc'),
+      limit(100)
     );
     const unsubMessages = onSnapshot(qMessages, (snap) => {
-      const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
       setMessages(msgs);
       
       // Only trigger if no messages exist and draft is present

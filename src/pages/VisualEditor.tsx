@@ -55,6 +55,8 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
 import { parseFiles } from '../lib/parser';
+import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
+import { UpgradeModal } from '../components/UpgradeModal';
 import { useTasks } from '../contexts/TaskContext';
 
 // --- Types ---
@@ -257,8 +259,24 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
   };
 
   const [isPublishing, setIsPublishing] = useState(false);
+  const [upgradeTrigger, setUpgradeTrigger] = useState<UpgradeTriggerStore>(null);
+  const plan = getPlanConfig(profile?.plan);
+  const usage = {
+    generationsUsed: profile?.generationsUsed || 0,
+    activeProjects: profile?.projectCount || 0,
+    hasAttemptedDeploy: false
+  };
+
   const handlePublish = async () => {
     if (!projectId || !sourceCode || isPublishing) return;
+
+    // Check deploy permission
+    const trigger = getUpgradeTrigger(plan.id, usage, 'deploy');
+    if (trigger) {
+      setUpgradeTrigger(trigger);
+      return;
+    }
+
     setIsPublishing(true);
     const toastId = toast.loading("Synthesizing release for Ship engine...");
     try {
@@ -276,6 +294,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
       await setDoc(doc(db, 'deployments', deploymentId), {
         projectId,
         ownerId: auth.currentUser?.uid,
+        ownerPlan: plan.id,
         title: `${project?.name} - Refined Release`,
         content: indexPage.content,
         files: fileArray,

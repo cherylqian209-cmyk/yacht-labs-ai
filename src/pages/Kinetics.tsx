@@ -39,8 +39,8 @@ import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { useTasks } from '../contexts/TaskContext';
 
-const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile: any }) => {
-  const [searchParams] = useSearchParams();
+const GitHubIntegration = ({ projectId, profile, project }: { projectId: string, profile: any, project?: any }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [installations, setInstallations] = useState<any[]>([]);
   const [selectedInstId, setSelectedInstId] = useState<string>('');
   const [repos, setRepos] = useState<any[]>([]);
@@ -72,10 +72,17 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
   }, [projectId]);
 
   useEffect(() => {
-    if (installations.length === 1 && !selectedInstId) {
-      setSelectedInstId(installations[0].githubInstallationId.toString());
+    if (installations.length > 0 && !selectedInstId) {
+      if (installations.length === 1) {
+        setSelectedInstId(installations[0].githubInstallationId.toString());
+      } else if (project?.githubInstallationId) {
+        const matching = installations.find(i => i.githubInstallationId.toString() === project.githubInstallationId.toString());
+        if (matching) {
+          setSelectedInstId(matching.githubInstallationId.toString());
+        }
+      }
     }
-  }, [installations]);
+  }, [installations, project?.githubInstallationId]);
 
   const fetchInstallations = async () => {
     try {
@@ -117,9 +124,20 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
     if (success === 'success' && instId) {
       console.log('[GitHub] Found success param and installation_id in URL, ensuring sync...', instId);
       handleLinkInstallation(instId);
+      
+      // Clean up URL params
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('github_setup');
+      newParams.delete('installation_id');
+      setSearchParams(newParams, { replace: true });
     } else if (success === 'success') {
       console.log('[GitHub] Found success param in URL, refreshing installations');
       fetchInstallations();
+      
+      // Clean up URL params
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('github_setup');
+      setSearchParams(newParams, { replace: true });
     }
   }, [searchParams, auth.currentUser]);
 
@@ -127,6 +145,7 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
     const handleMessage = (event: MessageEvent) => {
       // Validate origin - be more lenient in dev but still safe
       const isAllowedOrigin = 
+        event.origin === window.location.origin ||
         event.origin.endsWith('.run.app') || 
         event.origin.includes('localhost') || 
         event.origin.includes('127.0.0.1');
@@ -171,21 +190,11 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
   };
 
   const handleConnect = () => {
-    const userId = auth.currentUser?.uid;
-    const currentPath = window.location.pathname;
-    const url = `/api/github/install/start?projectId=${projectId}${userId ? '&userId=' + userId : ''}&returnPath=${encodeURIComponent(currentPath)}`;
-    console.log('[GitHub] Opening installation popup', { url, userId, projectId });
-    
-    const width = 600;
-    const height = 800;
-    const left = window.screen.width / 2 - width / 2;
-    const top = window.screen.height / 2 - height / 2;
-    
-    window.open(
-      url, 
-      'github_install', 
-      `width=${width},height=${height},left=${left},top=${top}`
-    );
+    // Generate the install URL as per Part 1
+    const githubAppName = "yacht-labs"; // This can be environment-specific if needed
+    const url = `https://github.com/apps/${githubAppName}/installations/new?state=${projectId}`;
+    console.log('[GitHub] Navigating to GitHub App installation', { url, projectId });
+    window.location.href = url;
   };
 
   useEffect(() => {
@@ -339,12 +348,12 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
 
       {!connection ? (
         <div className="space-y-6">
-          {installations.length === 0 ? (
+          {!project?.githubInstallationId ? (
             <div className="flex flex-col items-center text-center py-12 border border-dashed border-[#222222] rounded-lg space-y-6">
               <Github size={48} className="text-[#222222]" />
               <div className="space-y-2">
-                <p className="text-sm text-white">No GitHub installations found</p>
-                <p className="text-xs text-[#555555]">Install the Yacht Labs GitHub App to get started</p>
+                <p className="text-sm text-white">GitHub not connected</p>
+                <p className="text-xs text-[#555555]">Connect your project to GitHub to enable deployments</p>
               </div>
               <button 
                 onClick={handleConnect}
@@ -356,14 +365,22 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
           ) : (
             <div className="space-y-6">
               <div className="bg-[#0A0A0A] border border-[#222222] rounded-lg p-6 space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-zinc-900 border border-zinc-800 rounded-full flex items-center justify-center text-zinc-500">
-                    <History size={16} />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-[#0074D9]/10 border border-[#0074D9]/20 rounded-full flex items-center justify-center text-[#0074D9]">
+                      <Zap size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-mono uppercase tracking-widest text-[#0074D9]">GitHub Connected</h4>
+                      <p className="text-[10px] text-zinc-600">Select or create a repository for this project.</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-mono uppercase tracking-widest text-white">Repository Setup</h4>
-                    <p className="text-[10px] text-zinc-600">Select an account to initialize or connect your repository.</p>
-                  </div>
+                  <button 
+                    onClick={handleConnect}
+                    className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white"
+                  >
+                    Change Account
+                  </button>
                 </div>
                 
                 <div className="space-y-2">
@@ -384,26 +401,24 @@ const GitHubIntegration = ({ projectId, profile }: { projectId: string, profile:
                 </div>
               </div>
 
-              {selectedInstId && selectedInstId !== 'new' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <button 
-                    onClick={() => setMode('create')}
-                    className={`p-6 border rounded-lg text-left transition-all ${mode === 'create' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
-                  >
-                    <Plus className="text-[#0074D9] mb-4" size={24} />
-                    <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Create New</h4>
-                    <p className="text-[10px] text-[#555555]">Spin up a fresh repository for this project</p>
-                  </button>
-                  <button 
-                    onClick={() => setMode('link')}
-                    className={`p-6 border rounded-lg text-left transition-all ${mode === 'link' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
-                  >
-                    <LinkIcon className="text-[#0074D9] mb-4" size={24} />
-                    <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Connect Existing</h4>
-                    <p className="text-[10px] text-[#555555]">Push to a repository you already own</p>
-                  </button>
-                </div>
-              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button 
+                  onClick={() => setMode('create')}
+                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'create' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                >
+                  <Plus className="text-[#0074D9] mb-4" size={24} />
+                  <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Create Repo</h4>
+                  <p className="text-[10px] text-[#555555]">Spin up a fresh repository for this project</p>
+                </button>
+                <button 
+                  onClick={() => setMode('link')}
+                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'link' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                >
+                  <LinkIcon className="text-[#0074D9] mb-4" size={24} />
+                  <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Connect Existing Repo</h4>
+                  <p className="text-[10px] text-[#555555]">Push to a repository you already own</p>
+                </button>
+              </div>
 
               {mode === 'create' && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-[#0A0A0A] border border-[#222222] rounded-lg space-y-6">
@@ -679,6 +694,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
   const [launchPackage, setLaunchPackage] = useState<any>(null);
   const [launchKit, setLaunchKit] = useState<any>(null);
+  const [project, setProject] = useState<any>(null);
   const isGenerating = launchKitTask.status === 'running';
   const [generationTime, setGenerationTime] = useState(0);
   const [webhookUrl, setWebhookUrl] = useState('');
@@ -713,7 +729,8 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
     const q = query(
       collection(db, 'deployments'),
       where('projectId', '==', projectId),
-      orderBy('deployedAt', 'desc')
+      orderBy('deployedAt', 'desc'),
+      limit(20) // Optimization: limit background reads
     );
 
     const unsubscribe = onSnapshot(q, (snap) => {
@@ -747,7 +764,9 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
     // Fetch project settings (webhook)
     const unsubProject = onSnapshot(doc(db, 'projects', projectId), (snap) => {
       if (snap.exists()) {
-        setWebhookUrl(snap.data().webhookUrl || '');
+        const data = snap.data();
+        setProject(data);
+        setWebhookUrl(data.webhookUrl || '');
       }
     });
 
@@ -1051,7 +1070,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
           {/* GitHub Integration */}
           <section className="pt-12 border-t border-[#222222]">
-            <GitHubIntegration projectId={projectId} profile={profile} />
+            <GitHubIntegration projectId={projectId} profile={profile} project={project} />
           </section>
 
           {/* Hero Section */}

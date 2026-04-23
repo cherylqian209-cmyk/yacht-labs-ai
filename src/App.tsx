@@ -186,10 +186,12 @@ export default function App() {
 
     const checkSurveys = async () => {
       try {
+        console.log('[Survey] Checking for pending surveys...');
         const q = query(
           collection(db, 'deployments'),
           where('ownerId', '==', user.uid),
-          where('surveyCompleted', '!=', true)
+          where('surveyCompleted', '==', false),
+          limit(10) // Optimization: don't fetch all, just a few candidates
         );
         
         const querySnapshot = await getDocs(q);
@@ -204,6 +206,7 @@ export default function App() {
         });
 
         if (overdueDeployment) {
+          console.log('[Survey] Found overdue deployment:', overdueDeployment.id);
           setPendingSurvey({
             id: overdueDeployment.id,
             projectId: overdueDeployment.data().projectId
@@ -212,6 +215,7 @@ export default function App() {
       } catch (error: any) {
         console.error("Error checking surveys:", error);
         if (error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded')) {
+          console.warn('[Quota] Survey check failed due to exhaustion. Skipping.');
           setIsQuotaExceeded(true);
         }
       }
@@ -224,9 +228,15 @@ export default function App() {
     if (user) {
       const unsubscribeProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
         if (snap.exists()) {
-          setProfile(snap.data());
+          const data = snap.data();
+          setProfile({
+            id: snap.id,
+            plan: 'free',
+            generationsUsed: 0,
+            ...data
+          });
         } else {
-          setProfile({ onboarded: false });
+          setProfile({ onboarded: false, plan: 'free', generationsUsed: 0 });
         }
         setLoading(false);
       }, (error: any) => {
@@ -236,7 +246,20 @@ export default function App() {
         }
         setLoading(false);
       });
-      return unsubscribeProfile;
+
+      // Track project count for pricing gating
+      const qProjects = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
+      const unsubscribeProjects = onSnapshot(qProjects, (snap) => {
+        setProfile((prev: any) => ({
+          ...prev,
+          projectCount: snap.size
+        }));
+      });
+
+      return () => {
+        unsubscribeProfile();
+        unsubscribeProjects();
+      };
     }
   }, [user]);
 

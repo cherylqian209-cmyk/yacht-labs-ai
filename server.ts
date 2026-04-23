@@ -6,17 +6,25 @@ import fs from "fs";
 import Stripe from "stripe";
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
-import firebaseConfig from './firebase-applet-config.json';
+const firebaseConfig = JSON.parse(fs.readFileSync(new URL('./firebase-applet-config.json', import.meta.url), 'utf8'));
 import crypto from 'crypto';
 import { Octokit } from '@octokit/rest';
-import { getInstallationAccessToken, createGithubAppJwt, listInstallationRepos, getRepoMetadata, createRepoFromInstallation, pushProjectFilesToRepo } from './src/lib/github-auth.js';
-import { parseFiles } from './src/lib/parser.js';
+import { getInstallationAccessToken, createGithubAppJwt, listInstallationRepos, getRepoMetadata, createRepoFromInstallation, pushProjectFilesToRepo } from './src/lib/github-auth.ts';
+import { parseFiles } from './src/lib/parser.ts';
 
 // Initialize Firebase Admin with elevated privileges (bypasses security rules)
-const app = admin.apps.length ? admin.app() : admin.initializeApp({
-  projectId: firebaseConfig.projectId
+const projectId = firebaseConfig.projectId || process.env.GOOGLE_CLOUD_PROJECT || process.env.PROJECT_ID;
+
+const adminApp = admin.apps.length ? admin.app() : admin.initializeApp({
+  credential: admin.credential.applicationDefault(),
+  projectId: projectId
 });
-const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+
+console.log(`[System] Initialized Firebase Admin for project: ${projectId}`);
+
+const firestoreDbId = firebaseConfig.firestoreDatabaseId || '(default)';
+const db = getFirestore(adminApp, firestoreDbId);
+console.log(`[System] Using Firestore database: ${firestoreDbId}`);
 
 // Middleware to verify Firebase Auth Token
 async function checkAuth(req: any, res: any, next: any) {
@@ -31,7 +39,7 @@ async function checkAuth(req: any, res: any, next: any) {
   }
 
   try {
-    const decodedToken = await app.auth().verifyIdToken(token);
+    const decodedToken = await adminApp.auth().verifyIdToken(token);
     req.user = decodedToken;
     next();
   } catch (error) {
@@ -134,54 +142,43 @@ async function startServer() {
 
   // 1) Redirect to GitHub App installation
   app.get("/api/github/install/start", (req, res) => {
-    const { projectId, userId, returnPath } = req.query;
-    console.log(`[GitHub] Starting installation flow. User: ${userId}, Project: ${projectId}, ReturnPath: ${returnPath}`);
+    const { projectId } = req.query;
+    console.log(`[GitHub] Starting installation flow for Project: ${projectId}`);
 
     const githubAppName = process.env.GITHUB_APP_NAME || "Yacht Labs";
     const slug = githubAppName.toLowerCase().replace(/\s+/g, '-');
     
-    // Pass context in state
-    const state = Buffer.from(JSON.stringify({ userId, projectId, returnPath: returnPath || '/studio/ship' })).toString('base64');
-    res.redirect(`https://github.com/apps/${slug}/installations/new?state=${state}`);
+    // Pass PROJECT_ID as raw state as per Part 1
+    res.redirect(`https://github.com/apps/${slug}/installations/new?state=${projectId}`);
   });
 
-  // 2) Post-install landing route
+  // 2) Post-install landing route (Part 2 & 5)
   app.get("/api/github/setup", async (req, res) => {
-    const { installation_id, setup_action, state } = req.query;
-    console.log(`[GitHub] Setup URL landed. ID: ${installation_id}, Action: ${setup_action}, State: ${state}`);
+    const { installation_id, setup_action, state: projectId } = req.query;
     
-    if (!installation_id) {
-      console.error('[GitHub] Setup landed without installation_id');
-      return res.status(400).send("Installation ID is missing");
-    }
-
-    let userId = null;
-    let projectId = null;
-    let returnPath = '/studio/ship'; // Default to ship
-
-    if (state) {
-      try {
-        const decoded = JSON.parse(Buffer.from(state as string, 'base64').toString());
-        userId = decoded.userId;
-        projectId = decoded.projectId;
-        returnPath = decoded.returnPath || '/studio/ship';
-        console.log(`[GitHub] Decoded setup state: userId=${userId}, projectId=${projectId}, returnPath=${returnPath}`);
-      } catch (e) {
-        console.error('[GitHub] Failed to parse state:', e);
-      }
+    // DEBUG LOGGING (Part 5)
+    console.log(`[GitHub] Setup landed. installation_id: ${installation_id}, projectId: ${projectId}`);
+    
+    if (!installation_id || !projectId) {
+      console.error('[GitHub] Setup landed with missing params', { installation_id, projectId });
+      return res.status(400).send("Installation ID or Project ID is missing");
     }
 
     try {
-      // Fetch metadata from GitHub using App JWT
+      // 1. Persist to database (Part 2 & 3)
+      console.log(`[GitHub] Updating project ${projectId} with installation ${installation_id}`);
+      await db.collection('projects').doc(projectId as string).update({
+        githubInstallationId: parseInt(installation_id as string),
+        updatedAt: new Date().toISOString()
+      });
+
+      // 2. Fetch metadata and upsert installation record for global tracking
       const appJwt = createGithubAppJwt();
       const appOctokit = new Octokit({ auth: appJwt });
       const { data: installation } = await appOctokit.rest.apps.getInstallation({
         installation_id: parseInt(installation_id as string)
       });
 
-      console.log(`[GitHub] Metadata for ${installation_id} account: ${(installation.account as any)?.login} (${(installation.account as any)?.type})`);
-
-      // Upsert installation record
       const installationData: any = {
         githubInstallationId: parseInt(installation_id as string),
         githubAccountLogin: (installation.account as any)?.login || 'unknown',
@@ -190,51 +187,15 @@ async function startServer() {
         updatedAt: new Date().toISOString()
       };
 
-      if (userId) {
-        installationData.userId = userId;
-        console.log(`[GitHub] Associating installation ${installation_id} with user ${userId}`);
-      } else {
-        console.warn(`[GitHub] No userId in setup flow for installation ${installation_id}. Association must happen via UI link.`);
-      }
-      
-      // If it's a new installation, set createdAt
-      const instDoc = await db.collection('github_installations').doc(installation_id.toString()).get();
-      if (!instDoc.exists) {
-        installationData.createdAt = new Date().toISOString();
-      }
-
       await db.collection('github_installations').doc(installation_id.toString()).set(installationData, { merge: true });
-      console.log(`[GitHub] Installation ${installation_id} record upserted successfully`);
-    } catch (error) {
-      console.error('[GitHub] Error persisting installation in setup flow:', error);
+      
+      // 3. Redirect user back to Ship module (Part 2)
+      const origin = process.env.APP_URL || `http://localhost:${PORT}`;
+      return res.redirect(`${origin}/studio/ship?project=${projectId}&github_setup=success`);
+    } catch (error: any) {
+      console.error('[GitHub] Error in setup flow:', error);
+      res.status(500).send(`Installation logic failed: ${error.message}`);
     }
-
-    // Send success message to parent window and close popup
-    res.send(`
-      <html>
-        <body>
-          <script>
-            if (window.opener) {
-              console.log('[GitHub] Sending message to opener');
-              window.opener.postMessage({ 
-                type: 'GITHUB_INSTALL_SUCCESS', 
-                installation_id: '${installation_id}' 
-              }, '*');
-              window.close();
-            } else {
-              // Fallback for non-popup flows
-              const origin = window.location.origin;
-              const redirectUrl = \`\${origin}${returnPath}?github_setup=success&installation_id=\${installation_id}\${'${projectId}' ? '&project=' + '${projectId}' : ''}\`;
-              window.location.href = redirectUrl;
-            }
-          </script>
-          <div style="font-family: sans-serif; text-align: center; padding-top: 50px; background: #000; color: #fff; height: 100vh;">
-            <h2>Installation Successful</h2>
-            <p>Syncing with Yacht Labs...</p>
-          </div>
-        </body>
-      </html>
-    `);
   });
 
   // 3) User Auth callback (Optional/Placeholder)

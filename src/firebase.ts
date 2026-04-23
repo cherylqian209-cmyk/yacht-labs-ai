@@ -3,6 +3,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { initializeFirestore, collection, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, query, where, onSnapshot, orderBy, serverTimestamp, getDocFromServer, getDocs, limit, writeBatch } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
+import { toast } from 'sonner';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -21,7 +22,15 @@ export const handleGoogleLogin = async () => {
       console.log('Login popup closed by user');
       return;
     }
+    if (error.code === 'auth/operation-not-allowed') {
+      toast.error('Google sign-in is not enabled in the Firebase Console.', {
+        description: 'Go to Authentication > Sign-in method and enable Google.',
+        duration: 10000
+      });
+      return;
+    }
     console.error('Login failed:', error);
+    toast.error('Authentication Error', { description: error.message });
     throw error;
   }
 };
