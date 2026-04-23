@@ -11,6 +11,7 @@ import {
 import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, limit, orderBy } from './firebase';
 import { handleFirestoreError } from './lib/firebaseUtils';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ThemeProvider } from './contexts/ThemeContext';
 import LandingPage from './pages/LandingPage';
 import Studio from './pages/Studio';
 import Success from './pages/Success';
@@ -81,8 +82,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { YachtLogo } from './components/YachtLogo';
 import { TaskProvider, useTasks } from './contexts/TaskContext';
 import { parseFiles } from './lib/parser';
+import { useTheme } from './contexts/ThemeContext';
 
 const Sidebar = ({ user }: { user: any }) => {
+  const { theme } = useTheme();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(true);
 
@@ -100,16 +103,16 @@ const Sidebar = ({ user }: { user: any }) => {
   return (
     <div 
       id="sidebar-nav"
-      className={`h-screen sticky top-0 bg-[#050505] border-r border-[#222222] flex flex-col transition-all duration-300 overflow-y-auto shrink-0 ${isOpen ? 'w-64' : 'w-20'}`}
+      className={`h-screen sticky top-0 bg-bg border-r border-border flex flex-col transition-all duration-300 overflow-y-auto shrink-0 ${isOpen ? 'w-64' : 'w-20'}`}
     >
-      <div className="p-6 flex items-center justify-between border-b border-[#222222]">
+      <div className="p-6 flex items-center justify-between border-b border-border">
         {isOpen && (
           <div className="flex items-center gap-3">
             <YachtLogo className="w-5 h-5" />
-            <span className="font-mono text-xl tracking-tighter uppercase text-white">Yacht Labs</span>
+            <span className="font-mono text-xl tracking-tighter uppercase text-text-primary">Yacht Labs</span>
           </div>
         )}
-        <button onClick={() => setIsOpen(!isOpen)} className="text-[#888888] hover:text-white transition-colors">
+        <button onClick={() => setIsOpen(!isOpen)} className="text-text-muted hover:text-text-primary transition-colors">
           {isOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
@@ -125,29 +128,29 @@ const Sidebar = ({ user }: { user: any }) => {
               key={item.path}
               to={pathWithProject}
               className={`flex items-center p-3 rounded-lg transition-colors ${
-                isActive ? 'bg-[#111111] text-white border border-[#333333]' : 'text-[#888888] hover:bg-[#111111] hover:text-white border border-transparent'
+                isActive ? 'bg-surface text-text-primary border border-border mt-[1px]' : 'text-text-muted hover:bg-surface hover:text-text-primary border border-transparent'
               }`}
             >
-              <item.icon size={18} className={isActive ? 'text-[#0074D9]' : ''} />
+              <item.icon size={18} className={isActive ? 'text-accent' : ''} />
               {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">{item.name}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-[#222222] bg-[#0A0A0A]">
+      <div className="p-4 border-t border-border bg-surface/50">
         <div className="flex items-center mb-4 px-2">
-          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full border border-[#333333]" />
+          <img src={user?.photoURL || ''} alt="" className="w-8 h-8 rounded-full border border-border" />
           {isOpen && (
             <div className="ml-3 overflow-hidden">
-              <p className="font-mono text-xs text-white truncate">{user?.displayName}</p>
-              <p className="font-mono text-[10px] text-[#888888] truncate">{user?.email}</p>
+              <p className="font-mono text-xs text-text-primary truncate">{user?.displayName}</p>
+              <p className="font-mono text-[10px] text-text-muted truncate">{user?.email}</p>
             </div>
           )}
         </div>
         <button 
           onClick={() => signOut(auth)}
-          className="w-full flex items-center p-3 text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded-lg transition-colors border border-transparent hover:border-[#FF4444]/20"
+          className="w-full flex items-center p-3 text-text-muted hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors border border-transparent hover:border-red-500/20"
         >
           <LogOut size={18} />
           {isOpen && <span className="ml-4 font-mono text-xs uppercase tracking-widest font-semibold">Sign Out</span>}
@@ -277,28 +280,31 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      {isQuotaExceeded && (
-        <div className="bg-red-900/90 text-white px-4 py-2 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-4 text-center sticky top-0 z-[9999] backdrop-blur-md border-b border-red-500/30">
-          <AlertCircle size={14} className="text-red-400" />
-          <span>System Capacity Reached: Daily Firestore Quota Exhausted. Updates may be delayed until midnight UTC.</span>
-          <AlertCircle size={14} className="text-red-400" />
-        </div>
-      )}
-      <TaskProvider>
-        <Router>
-          <AppContent 
-            user={user} 
-            profile={profile} 
-            pendingSurvey={pendingSurvey} 
-            setPendingSurvey={setPendingSurvey} 
-          />
-        </Router>
-      </TaskProvider>
+      <ThemeProvider>
+        {isQuotaExceeded && (
+          <div className="bg-red-900/90 text-white px-4 py-2 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-4 text-center sticky top-0 z-[9999] backdrop-blur-md border-b border-red-500/30">
+            <AlertCircle size={14} className="text-red-400" />
+            <span>System Capacity Reached: Daily Firestore Quota Exhausted. Updates may be delayed until midnight UTC.</span>
+            <AlertCircle size={14} className="text-red-400" />
+          </div>
+        )}
+        <TaskProvider>
+          <Router>
+            <AppContent 
+              user={user} 
+              profile={profile} 
+              pendingSurvey={pendingSurvey} 
+              setPendingSurvey={setPendingSurvey} 
+            />
+          </Router>
+        </TaskProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }
 
 function BackgroundTaskTracker() {
+  const { theme } = useTheme();
   const { tasks } = useTasks();
   const location = useLocation();
 
@@ -315,21 +321,21 @@ function BackgroundTaskTracker() {
           key={task.id}
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="bg-black/80 backdrop-blur-md border border-[#0074D9]/30 rounded-lg p-3 flex items-center gap-4 shadow-2xl min-w-[200px]"
+          className="bg-surface/80 backdrop-blur-md border border-accent/30 rounded-lg p-3 flex items-center gap-4 shadow-2xl min-w-[200px]"
         >
           <div className="relative w-8 h-8 flex items-center justify-center">
              <motion.div 
                 animate={{ rotate: 360 }}
                 transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                className="absolute inset-0 border-2 border-[#0074D9]/20 border-t-[#0074D9] rounded-full"
+                className="absolute inset-0 border-2 border-accent/20 border-t-accent rounded-full"
              />
-             <Zap size={14} className="text-[#0074D9]" />
+             <Zap size={14} className="text-accent" />
           </div>
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-widest text-white">Synthesizing {task.type}...</p>
-            <div className="w-24 h-1 bg-zinc-800 rounded-full mt-1 overflow-hidden">
+            <p className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Synthesizing {task.type}...</p>
+            <div className="w-24 h-1 bg-border rounded-full mt-1 overflow-hidden">
                <div 
-                className="h-full bg-[#0074D9] transition-all duration-500" 
+                className="h-full bg-accent transition-all duration-500" 
                 style={{ width: `${task.progress}%` }} 
                />
             </div>
@@ -341,6 +347,7 @@ function BackgroundTaskTracker() {
 }
 
 function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
+  const { theme } = useTheme();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { tasks } = useTasks();
@@ -405,7 +412,7 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
 
   return (
     <>
-      <Toaster position="top-right" theme="dark" />
+      <Toaster position="top-right" theme={theme} />
       <FeedbackButton user={user} />
       <BackgroundTaskTracker />
       {pendingSurvey && (
@@ -462,9 +469,9 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
           element={
             user ? (
               profile?.onboarded ? (
-                <div className="flex bg-[#050505] min-h-screen">
+                <div className="flex bg-bg min-h-screen transition-colors duration-300">
                   <Sidebar user={user} />
-                  <main id="main-canvas" className="flex-1 overflow-auto relative bg-[#050505]">
+                  <main id="main-canvas" className="flex-1 overflow-auto relative bg-bg">
                     <UITour />
                     <Routes>
                       <Route index element={<Studio profile={profile} />} />

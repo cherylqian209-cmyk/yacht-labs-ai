@@ -51,13 +51,15 @@ import {
   setDoc
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import { toast } from 'sonner';
+import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
 import { parseFiles } from '../lib/parser';
 import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { useTasks } from '../contexts/TaskContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 // --- Types ---
 
@@ -75,6 +77,7 @@ interface ProjectState {
 }
 
 export default function VisualEditor({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
+  const { theme } = useTheme();
   const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
   const refinementTask = tasks.refinement;
 
@@ -391,22 +394,24 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
   const clearHistory = () => setHistory([]);
 
   return (
-    <div className="flex h-screen bg-black text-zinc-100 font-sans selection:bg-[#0074D9] selection:text-white">
-      <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col shrink-0">
-        <div className="p-8 border-b border-zinc-900 flex items-center justify-between">
+    <div className="flex h-screen bg-bg text-text-primary font-sans selection:bg-accent selection:text-white transition-colors duration-300">
+      <Toaster position="top-right" theme={theme} />
+      <aside className="w-80 border-r border-border bg-surface flex flex-col shrink-0">
+        <div className="p-8 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div>
-              <h1 className="text-sm font-mono tracking-widest text-white uppercase">editor</h1>
-              <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest">Visual Logic Engine</p>
+              <h1 className="text-sm font-mono tracking-widest text-text-primary uppercase">editor</h1>
+              <p className="text-[9px] font-mono text-text-muted uppercase tracking-widest">Visual Logic Engine</p>
             </div>
           </div>
+          <ThemeToggle />
         </div>
         <div className="flex-1 overflow-y-auto p-6 custom-scroll">
           <div className="h-full flex flex-col">
               <div className="flex-1 space-y-4 mb-4">
                 {history.length === 0 && activeThoughts.length === 0 ? (
-                  <div className="p-4 border border-[#222222] rounded-xl bg-[#0A0A0A] opacity-60">
-                    <p className="text-[10px] font-mono text-zinc-500 uppercase leading-relaxed">
+                  <div className="p-4 border border-border rounded-xl bg-bg/50 opacity-60">
+                    <p className="text-[10px] font-mono text-text-secondary uppercase leading-relaxed">
                       Initialize conversation to modify the entire application. 
                       Describe your vision, and the Editor will synthesize the logic.
                     </p>
@@ -415,14 +420,14 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                   <div className="space-y-4">
                     {history.map((msg, i) => (
                       <div key={i} className={`space-y-2`}>
-                        <div className={`p-4 rounded-xl border ${msg.role === 'user' ? 'bg-[#111111] border-[#333333] ml-4' : 'bg-[#001F3F]/20 border-[#0074D9]/20 mr-4'}`}>
-                          <p className="text-[10px] font-mono uppercase tracking-widest text-[#888888] mb-1">{msg.role === 'user' ? 'Input' : 'Editor'}</p>
-                          <p className="text-xs text-zinc-300 leading-relaxed">{msg.content}</p>
+                        <div className={`p-4 rounded-xl border ${msg.role === 'user' ? 'bg-bg border-border ml-4' : 'bg-accent/5 border-accent/20 mr-4'}`}>
+                          <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted mb-1">{msg.role === 'user' ? 'Input' : 'Editor'}</p>
+                          <p className="text-xs text-text-secondary leading-relaxed">{msg.content}</p>
                         </div>
                         {msg.thoughts && msg.thoughts.length > 0 && (
-                          <div className="ml-4 pl-4 border-l border-zinc-900 space-y-1">
+                          <div className="ml-4 pl-4 border-l border-border space-y-1">
                             {msg.thoughts.map((t, ti) => (
-                              <p key={ti} className="text-[9px] font-mono text-zinc-600 uppercase tracking-tight italic opacity-60">
+                              <p key={ti} className="text-[9px] font-mono text-text-muted uppercase tracking-tight italic opacity-60">
                                 {t}
                               </p>
                             ))}
@@ -432,8 +437,8 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                     ))}
                     
                     {activeThoughts.length > 0 && (
-                      <div className="p-4 rounded-xl border bg-black border-[#0074D9]/10 mr-4 space-y-3">
-                        <div className="flex items-center gap-2 text-[#0074D9]">
+                      <div className="p-4 rounded-xl border bg-bg border-accent/10 mr-4 space-y-3">
+                        <div className="flex items-center gap-2 text-accent">
                           <RefreshCw className="animate-spin" size={12} />
                           <span className="text-[10px] font-mono uppercase tracking-widest font-bold">Thinking Process</span>
                         </div>
@@ -445,8 +450,8 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                               animate={{ opacity: 1, x: 0 }}
                               className="flex items-center gap-2"
                             >
-                              <div className="w-1 h-1 bg-[#0074D9] rounded-full" />
-                              <p className="text-[9px] font-mono text-zinc-500 uppercase tracking-tighter">{t}</p>
+                              <div className="w-1 h-1 bg-accent rounded-full" />
+                              <p className="text-[9px] font-mono text-text-muted uppercase tracking-tighter">{t}</p>
                             </motion.div>
                           ))}
                         </div>

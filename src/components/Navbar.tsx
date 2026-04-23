@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { YachtLogo } from './YachtLogo';
 import { auth } from '../firebase';
+import { ThemeToggle } from './ThemeToggle';
 
 const NavItem = ({ 
   title, 
@@ -25,7 +26,7 @@ const NavItem = ({
   >
     <Link 
       to={to} 
-      className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors flex items-center gap-1.5 py-4"
+      className="text-[10px] font-mono uppercase tracking-widest text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5 py-4"
     >
       {title}
     </Link>
@@ -36,17 +37,17 @@ const NavItem = ({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
-          className="absolute top-full left-1/2 -translate-x-1/2 w-64 bg-zinc-950 border border-white/10 rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-[60]"
+          className="absolute top-full left-1/2 -translate-x-1/2 w-64 bg-surface border border-border rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-[60]"
         >
           <div className="space-y-1">
             {subitems.map((item, idx) => (
               <Link 
                 key={idx} 
                 to={item.to}
-                className="block p-3 rounded-xl hover:bg-white/5 transition-all group/item"
+                className="block p-3 rounded-xl hover:bg-zinc-500/5 transition-all group/item"
               >
-                <p className="text-[10px] font-mono uppercase tracking-widest text-white mb-1">{item.name}</p>
-                <p className="text-[9px] text-zinc-500 leading-tight">{item.description}</p>
+                <p className="text-[10px] font-mono uppercase tracking-widest text-text-primary mb-1">{item.name}</p>
+                <p className="text-[9px] text-text-secondary leading-tight">{item.description}</p>
               </Link>
             ))}
           </div>
@@ -71,13 +72,14 @@ export default function Navbar() {
   }, []);
 
   return (
-    <nav className={`fixed top-0 w-full z-50 px-4 md:px-12 py-4 flex items-center justify-between transition-all duration-500 border-b ${isScrolled || !isLandingPage ? 'bg-black/80 backdrop-blur-xl border-white/5' : 'bg-transparent border-transparent'}`}>
+    <nav className={`fixed top-0 w-full z-50 px-4 md:px-12 py-4 flex items-center justify-between transition-all duration-500 border-b ${isScrolled || !isLandingPage ? 'bg-bg/80 backdrop-blur-xl border-border' : 'bg-transparent border-transparent'}`}>
       <Link to="/" className="flex items-center gap-4 cursor-pointer">
         <YachtLogo className="w-6 h-6" />
-        <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap text-white">Yacht Labs</span>
+        <span className="font-mono text-xl tracking-tighter uppercase whitespace-nowrap text-text-primary">Yacht Labs</span>
       </Link>
       
       <div className="hidden lg:flex items-center gap-8 xl:gap-12">
+        {/* ... NavItems remain the same, just using theme variables internally */}
         <NavItem 
           title="Product" 
           to="/product" 
@@ -148,21 +150,22 @@ export default function Navbar() {
       </div>
 
       <div className="flex items-center gap-4">
+        <ThemeToggle />
         {auth.currentUser ? (
-          <Link to="/studio" className="px-5 py-2.5 bg-white text-black text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-zinc-200 transition-all">
+          <Link to="/studio" className="px-5 py-2.5 bg-text-primary text-bg text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:opacity-90 transition-all shadow-lg shadow-accent/10">
             Dashboard
           </Link>
         ) : (
           <>
             <Link 
               to="/login"
-              className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white transition-colors px-2"
+              className="text-[10px] font-mono uppercase tracking-widest text-text-secondary hover:text-text-primary transition-colors px-2"
             >
               Log In
             </Link>
             <Link 
               to="/signup"
-              className="px-5 py-2.5 bg-[#0074D9] text-white text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:bg-[#0074D9]/80 shadow-[0_0_20px_rgba(0,116,217,0.3)] transition-all flex items-center gap-2"
+              className="px-5 py-2.5 bg-accent text-white text-[10px] font-mono uppercase tracking-widest font-bold rounded-xl hover:opacity-90 shadow-[0_0_20px_rgba(0,116,217,0.3)] transition-all flex items-center gap-2"
             >
               Sign Up <ArrowRight size={12} />
             </Link>

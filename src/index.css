@@ -7,15 +7,15 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif: "Cormorant Garamond", serif;
 
-  --color-bg: #050505;
-  --color-surface: #111111;
-  --color-surface-hover: #1A1A1A;
-  --color-border: #222222;
-  --color-border-hover: #333333;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-hover: var(--border-hover);
   
-  --color-text-primary: #FFFFFF;
-  --color-text-secondary: #888888;
-  --color-text-muted: #555555;
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
 
   --color-accent: #0074D9;
   --color-accent-glow: rgba(0, 116, 217, 0.2);
@@ -25,45 +25,81 @@
   --color-navy: #001F3F;
 }
 
+:root {
+  color-scheme: light dark;
+  
+  /* Light Mode Variables */
+  --bg: #F5F5F3; /* Warm off-white */
+  --surface: #FFFFFF;
+  --surface-hover: #F9F9F9;
+  --border: #E5E5E5;
+  --border-hover: #D1D1D1;
+  
+  --text-primary: #1A1A1A;
+  --text-secondary: #666666;
+  --text-muted: #999999;
+}
+
+.dark {
+  /* Dark Mode Variables */
+  --bg: #050505;
+  --surface: #111111;
+  --surface-hover: #1A1A1A;
+  --border: #222222;
+  --border-hover: #333333;
+  
+  --text-primary: #FFFFFF;
+  --text-secondary: #888888;
+  --text-muted: #555555;
+}
+
 @layer base {
   body {
-    @apply bg-[#050505] text-white antialiased;
+    @apply bg-bg text-text-primary antialiased transition-colors duration-300;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
 /* Hardware / Technical UI Components */
 .tech-panel {
-  @apply bg-[#111111] border border-[#222222] rounded-xl overflow-hidden;
+  @apply bg-surface border border-border rounded-xl;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.dark .tech-panel {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
 }
 
 .tech-header {
-  @apply px-6 py-4 border-b border-[#222222] flex items-center justify-between bg-[#0A0A0A];
+  @apply px-6 py-4 border-b border-border flex items-center justify-between bg-zinc-50 dark:bg-[#0A0A0A];
 }
 
 .tech-label {
-  @apply font-mono text-[10px] uppercase tracking-[0.15em] text-[#888888] font-semibold;
+  @apply font-mono text-[10px] uppercase tracking-[0.15em] text-text-secondary font-semibold;
 }
 
 .tech-value {
-  @apply font-mono text-sm tracking-tight text-white;
+  @apply font-mono text-sm tracking-tight text-text-primary;
 }
 
 .tech-input {
-  @apply w-full bg-[#0A0A0A] border border-[#222222] rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-[#0074D9] transition-colors font-sans;
+  @apply w-full bg-zinc-50 dark:bg-[#0A0A0A] border border-border rounded-lg px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-accent transition-all font-sans;
 }
 
 .tech-button {
-  @apply flex items-center justify-center gap-2 px-6 py-3 bg-white text-black rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-[#E0E0E0] active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply flex items-center justify-center gap-2 px-6 py-3 bg-text-primary text-bg rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:opacity-90 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
 .tech-button-secondary {
-  @apply flex items-center justify-center gap-2 px-6 py-3 bg-[#111111] border border-[#222222] text-white rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-[#1A1A1A] hover:border-[#333333] active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply flex items-center justify-center gap-2 px-6 py-3 bg-surface border border-border text-text-primary rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest hover:bg-surface-hover hover:border-border-hover active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
 .tech-grid-row {
-  @apply grid grid-cols-12 gap-4 px-6 py-4 border-b border-[#222222] items-center hover:bg-[#0A0A0A] transition-colors;
+  @apply grid grid-cols-12 gap-4 px-6 py-4 border-b border-border items-center hover:bg-surface-hover transition-colors;
+}
+
+.animated-theme {
+  @apply transition-colors duration-300;
 }
 
 /* Scrollbar */
@@ -72,14 +108,10 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #050505;
+  @apply bg-bg;
 }
 ::-webkit-scrollbar-thumb {
-  background: #222222;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #333333;
+  @apply bg-border rounded-full hover:bg-border-hover transition-colors;
 }
 
 /* The Yacht Labs Founder Badge */

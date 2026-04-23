@@ -18,6 +18,8 @@ import { incrementGenerationUsage } from '../lib/usage';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { listInstallationRepos } from '../lib/github-auth';
 import { handleFirestoreError } from '../lib/firebaseUtils';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 import { PaywallOverlay } from '../components/PaywallOverlay';
 
@@ -70,6 +72,7 @@ const DEVICE_PRESETS = [
 ];
 
 export default function Synthesis({ profile, lastBuild, setLastBuild }: { profile: any, lastBuild: any, setLastBuild: any }) {
+  const { theme } = useTheme();
   const { tasks, startTask, updateTask, completeTask, failTask } = useTasks();
   const synthesisTask = tasks.synthesis;
 
@@ -642,32 +645,33 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   };
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
-      <Toaster position="top-right" theme="dark" />
-      <header className="p-6 border-b border-zinc-900 flex items-center justify-between">
+    <div className="h-screen flex flex-col bg-bg text-text-primary transition-colors duration-300">
+      <Toaster position="top-right" theme={theme} />
+      <header className="p-6 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-6">
           <Link 
             to="/studio"
-            className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            className="w-10 h-10 bg-surface rounded-xl flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-all border border-border"
           >
             <ArrowLeft size={20} />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center">
-              <Layers className="text-zinc-100" size={20} />
+            <div className="w-10 h-10 bg-surface rounded-xl flex items-center justify-center border border-border">
+              <Layers className="text-text-primary" size={20} />
             </div>
             <div>
-              <h1 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Build: The Assembler</h1>
-              <p className="text-[10px] text-zinc-500 font-sans italic">Synthesize research into actionable design briefs.</p>
+              <h1 className="text-sm font-mono uppercase tracking-widest text-text-primary">Build: The Assembler</h1>
+              <p className="text-[10px] text-text-secondary font-sans italic">Synthesize research into actionable design briefs.</p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           <button 
             onClick={() => setShowHistory(!showHistory)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all ${
-              showHistory ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-900 text-zinc-500 hover:text-zinc-100'
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[10px] font-mono uppercase tracking-widest transition-all border ${
+              showHistory ? 'bg-text-primary text-bg border-text-primary' : 'bg-surface text-text-secondary border-border hover:text-text-primary hover:border-text-secondary'
             }`}
           >
             <GitBranch size={14} />
@@ -852,13 +856,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           </AnimatePresence>
           <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
             <div className="space-y-2">
-              <h2 className="tech-label text-white">New Synthesis</h2>
-              <p className="text-[10px] text-[#888888] font-sans leading-relaxed">Your synthesized briefs are automatically saved to the project editor.</p>
+              <h2 className="tech-label text-text-primary">New Synthesis</h2>
+              <p className="text-[10px] text-text-muted font-sans leading-relaxed">Your synthesized briefs are automatically saved to the project editor.</p>
             </div>
 
             <div className="space-y-8">
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Target Output</h3>
+                <h3 className="tech-label text-text-muted/50 mb-4">Target Output</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: 'app', label: 'Application', icon: Box },
@@ -869,8 +873,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                       onClick={() => setTargetOutput(opt.id as any)}
                       className={`flex flex-col items-center justify-center gap-3 p-4 rounded-lg border transition-all relative ${
                         targetOutput === opt.id 
-                          ? 'bg-[#111111] border-[#0074D9] text-white' 
-                          : 'bg-[#050505] border-[#222222] text-[#555555] hover:text-[#888888] hover:border-[#333333]'
+                          ? 'bg-surface text-text-primary border-accent mt-[1px]' 
+                          : 'bg-bg border-border text-text-muted hover:text-text-primary hover:border-text-secondary hover:bg-surface/50'
                       }`}
                     >
                       <opt.icon size={20} />
@@ -881,20 +885,20 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section>
-                <h3 className="tech-label text-[#555555] mb-4">Template Library</h3>
+                <h3 className="tech-label text-text-muted/50 mb-4">Template Library</h3>
                 <div className="space-y-3">
                   {TEMPLATES.map((template) => (
                     <button
                       key={template.id}
                       onClick={() => setPrompt(template.prompt)}
-                      className="tech-panel w-full flex items-start gap-4 p-4 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all text-left group"
+                      className="tech-panel w-full flex items-start gap-4 p-4 hover:border-text-secondary hover:bg-surface/50 transition-all text-left group"
                     >
-                      <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#555555] group-hover:text-[#0074D9] transition-colors shrink-0">
+                      <div className="w-10 h-10 bg-bg border border-border rounded-lg flex items-center justify-center text-text-muted group-hover:text-accent transition-colors shrink-0">
                         <template.icon size={18} />
                       </div>
                       <div>
-                        <h4 className="text-[11px] font-mono uppercase tracking-widest text-white mb-1">{template.title}</h4>
-                        <p className="text-[9px] text-[#888888] font-sans leading-relaxed line-clamp-2">{template.description}</p>
+                        <h4 className="text-[11px] font-mono uppercase tracking-widest text-text-primary mb-1">{template.title}</h4>
+                        <p className="text-[9px] text-text-muted font-sans leading-relaxed line-clamp-2">{template.description}</p>
                       </div>
                     </button>
                   ))}
@@ -902,7 +906,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               </section>
 
               <section className="space-y-4">
-                <h3 className="tech-label text-[#555555]">Raw Input & Research</h3>
+                <h3 className="tech-label text-text-muted/50">Raw Input & Research</h3>
                 <textarea 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}

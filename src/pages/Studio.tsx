@@ -9,7 +9,8 @@ import { trackEvent } from '../lib/analytics';
 import { createCheckoutSession } from '../lib/stripe';
 import { trackUserAction, subscribeToUserEvents, UserEvent } from '../lib/events';
 import { YachtLogo } from '../components/YachtLogo';
-
+import { ThemeToggle } from '../components/ThemeToggle';
+import { useTheme } from '../contexts/ThemeContext';
 import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
 import { UpgradeModal } from '../components/UpgradeModal';
 import { handleFirestoreError } from '../lib/firebaseUtils';
@@ -27,16 +28,16 @@ const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], pro
   return (
     <div className="space-y-4">
       {builds.length === 0 ? (
-        <div className="p-8 text-center bg-[#0A0A0A] border border-[#222222] border-dashed rounded-xl">
-          <p className="text-[10px] font-mono text-[#555555] uppercase tracking-widest leading-relaxed">
+        <div className="p-8 text-center bg-surface border border-dashed border-border rounded-xl">
+          <p className="text-[10px] font-mono text-text-muted uppercase tracking-widest leading-relaxed">
             No builds found. <br/> Initialize a build in the labs to begin.
           </p>
         </div>
       ) : (
         builds.slice(0, 10).map((build) => (
-          <div key={build.id} className="group relative bg-[#0A0A0A] border border-[#1A1A1A] rounded-2xl overflow-hidden hover:border-[#333] transition-all flex flex-col sm:flex-row">
+          <div key={build.id} className="group relative bg-surface border border-border rounded-2xl overflow-hidden hover:border-accent/40 transition-all flex flex-col sm:flex-row">
             {/* Visual Preview */}
-            <div className="w-full sm:w-48 aspect-video sm:aspect-square bg-[#050505] border-b sm:border-b-0 sm:border-r border-[#1A1A1A] relative overflow-hidden flex items-center justify-center shrink-0">
+            <div className="w-full sm:w-48 aspect-video sm:aspect-square bg-bg border-b sm:border-b-0 sm:border-r border-border relative overflow-hidden flex items-center justify-center shrink-0">
                {build.content && (
                  <iframe 
                    srcDoc={build.content}
@@ -44,45 +45,45 @@ const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], pro
                    title="Build preview"
                  />
                )}
-               <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] to-transparent opacity-40" />
+               <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent opacity-40" />
             </div>
 
             <div className="p-5 flex-1 flex flex-col justify-between">
               <div>
                 <div className="flex justify-between items-start mb-2">
-                  <h4 className="text-sm text-white font-mono uppercase tracking-tight truncate pr-4">{build.title || 'Untitled Build'}</h4>
+                  <h4 className="text-sm text-text-primary font-mono uppercase tracking-tight truncate pr-4">{build.title || 'Untitled Build'}</h4>
                   <div className="flex gap-1">
                     <button 
                       onClick={() => onEdit(build)}
-                      className="p-1.5 bg-[#111] border border-[#222] rounded hover:bg-white hover:text-black transition-all"
+                      className="p-1.5 bg-surface border border-border rounded hover:bg-text-primary hover:text-bg transition-all"
                       title="Edit Metadata"
                     >
                       <Edit3 size={12} />
                     </button>
                     <button 
                       onClick={() => onDelete(build.id, build.title)}
-                      className="p-1.5 bg-[#111] border border-[#222] rounded hover:bg-red-900/30 hover:border-red-900/50 hover:text-red-500 transition-all text-[#333]"
+                      className="p-1.5 bg-surface border border-border rounded hover:bg-red-500 hover:text-white transition-all text-text-muted"
                       title="Purge Build"
                     >
                       <Trash2 size={12} />
                     </button>
                   </div>
                 </div>
-                <p className="text-[10px] text-[#555] font-sans leading-relaxed line-clamp-2 mb-4">
+                <p className="text-[10px] text-text-secondary font-sans leading-relaxed line-clamp-2 mb-4">
                   {build.description || 'No description provided for this architectural synthesis.'}
                 </p>
               </div>
 
               <div className="flex items-center justify-between mt-auto">
                 <div className="flex items-center gap-2">
-                  <p className="text-[9px] font-mono text-[#555] uppercase">{formatDate(build.createdAt)}</p>
+                  <p className="text-[9px] font-mono text-text-muted uppercase">{formatDate(build.createdAt)}</p>
                   {build.type === 'app_template' && (
-                    <span className="text-[8px] px-1.5 py-0.5 bg-blue-900/40 text-blue-400 rounded border border-blue-500/20 uppercase font-mono">Template</span>
+                    <span className="text-[8px] px-1.5 py-0.5 bg-accent/20 text-accent rounded border border-accent/30 uppercase font-mono">Template</span>
                   )}
                 </div>
                 <Link 
                   to={`/studio/build?project=${projectId}&build=${build.id}`}
-                  className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-[#0074D9] hover:text-[#7FDBFF] transition-colors"
+                  className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-widest text-accent hover:opacity-80 transition-opacity"
                 >
                   Open Workbench <ExternalLink size={10} />
                 </Link>
@@ -94,7 +95,7 @@ const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], pro
       {builds.length > 10 && (
          <Link 
           to={`/studio/build?project=${projectId}`}
-          className="block text-center p-3 bg-[#0A0A0A] border border-[#1A1A1A] rounded-xl text-[9px] font-mono uppercase tracking-widest text-[#555] hover:text-[#888] transition-colors"
+          className="block text-center p-3 bg-zinc-500/5 border border-border rounded-xl text-[9px] font-mono uppercase tracking-widest text-text-muted hover:text-text-secondary transition-colors"
          >
           View all {builds.length} builds in Build Lab
          </Link>
@@ -104,6 +105,7 @@ const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], pro
 };
 
 export default function Studio({ profile }: { profile: any }) {
+  const { theme } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const projectId = searchParams.get('project');
   
@@ -459,7 +461,7 @@ export default function Studio({ profile }: { profile: any }) {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center bg-[#050505]">
+      <div className="h-full flex items-center justify-center bg-bg">
         <motion.div 
           animate={{ 
             scale: [1, 1.1, 1],
@@ -476,8 +478,8 @@ export default function Studio({ profile }: { profile: any }) {
   // Mission Control View (Launched Project)
   if (currentProject?.isLaunched) {
     return (
-      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-[#050505]">
-        <Toaster position="top-right" theme="dark" />
+      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-bg text-text-primary">
+        <Toaster position="top-right" theme={theme} />
         <UpgradeModal 
           isOpen={!!upgradeTrigger} 
           onClose={() => setUpgradeTrigger(null)} 
@@ -490,20 +492,20 @@ export default function Studio({ profile }: { profile: any }) {
           <div className="flex items-center gap-6">
             <button 
               onClick={() => setSearchParams({})}
-              className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] hover:border-[#333333] transition-colors"
+              className="w-10 h-10 bg-surface border border-border rounded-lg flex items-center justify-center hover:bg-surface-hover hover:border-border-hover transition-colors"
             >
-              <ArrowLeft size={18} className="text-[#888888]" />
+              <ArrowLeft size={18} className="text-text-secondary" />
             </button>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-3xl font-mono uppercase tracking-tighter text-white">{currentProject.name}</h1>
-                <span className="px-2 py-0.5 bg-[#001F3F] text-[#0074D9] text-[10px] font-mono uppercase tracking-widest rounded border border-[#0074D9]/30">Live</span>
+                <h1 className="text-3xl font-mono uppercase tracking-tighter text-text-primary">{currentProject.name}</h1>
+                <span className="px-2 py-0.5 bg-accent/10 text-accent text-[10px] font-mono uppercase tracking-widest rounded border border-accent/20">Live</span>
                 <button 
                   onClick={toggleVisibility}
                   className={`flex items-center gap-2 px-2 py-0.5 rounded border text-[10px] font-mono uppercase tracking-widest transition-all ${
                     (currentProject.isPublic ?? true)
-                      ? 'bg-emerald-950/30 text-emerald-500 border-emerald-900/50 hover:bg-emerald-900/40' 
-                      : 'bg-zinc-900 text-zinc-500 border-zinc-800 hover:text-zinc-300'
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/20' 
+                      : 'bg-surface text-text-secondary border-border hover:text-text-primary'
                   }`}
                   title={(currentProject.isPublic ?? true) ? "Publicly listed in community gallery" : "Hidden from community gallery"}
                 >
@@ -512,10 +514,11 @@ export default function Studio({ profile }: { profile: any }) {
                 </button>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
-              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Mission Control — Distribution & Growth Active</p>
+              <p className="text-text-secondary font-mono text-xs uppercase tracking-widest">Mission Control — Distribution & Growth Active</p>
             </div>
           </div>
-          <div className="flex gap-4">
+          <div className="flex gap-4 items-center">
+            <ThemeToggle />
             <Link 
               to={`/studio/think?project=${currentProject.id}`}
               className="tech-button-secondary"
@@ -642,26 +645,27 @@ export default function Studio({ profile }: { profile: any }) {
   // Workbench View (Project Selected but not Launched)
   if (currentProject) {
     return (
-      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-[#050505]">
-        <Toaster position="top-right" theme="dark" />
+      <div className="p-8 max-w-7xl mx-auto min-h-full flex flex-col bg-bg">
+        <Toaster position="top-right" theme={theme} />
         
         <header className="flex justify-between items-start mb-12">
           <div className="flex items-center gap-6">
             <button 
               onClick={() => setSearchParams({})}
-              className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] hover:border-[#333333] transition-colors"
+              className="w-10 h-10 bg-surface border border-border rounded-lg flex items-center justify-center hover:bg-surface-hover hover:border-border-hover transition-colors"
             >
-              <ArrowLeft size={18} className="text-[#888888]" />
+              <ArrowLeft size={18} className="text-text-secondary" />
             </button>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-3xl font-mono uppercase tracking-tighter text-white">{currentProject.name}</h1>
+                <h1 className="text-3xl font-mono uppercase tracking-tighter text-text-primary">{currentProject.name}</h1>
                 {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
               </div>
-              <p className="text-[#888888] font-mono text-xs uppercase tracking-widest">Workbench — Build & Refine</p>
+              <p className="text-text-secondary font-mono text-xs uppercase tracking-widest">Workbench — Build & Refine</p>
             </div>
           </div>
-          <div className="flex gap-4">
+          <div className="flex items-center gap-4">
+            <ThemeToggle />
             <button 
               id="launch-button"
               onClick={() => {
@@ -879,8 +883,8 @@ export default function Studio({ profile }: { profile: any }) {
 
   // Project List View (Default)
   return (
-    <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-zinc-950">
-      <Toaster position="top-right" theme="dark" />
+    <div className="p-8 max-w-7xl mx-auto min-h-screen flex flex-col bg-bg">
+      <Toaster position="top-right" theme={theme} />
       <UpgradeModal 
         isOpen={!!upgradeTrigger} 
         onClose={() => setUpgradeTrigger(null)} 
@@ -891,12 +895,13 @@ export default function Studio({ profile }: { profile: any }) {
       <header className="flex justify-between items-end mb-12">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-4xl font-mono uppercase tracking-tighter">The Workbench</h1>
+            <h1 className="text-4xl font-mono uppercase tracking-tighter text-text-primary">The Workbench</h1>
             {profile?.isPro && <div className="founder-badge">Plank Owner</div>}
           </div>
-          <p className="text-zinc-500 font-sans text-sm">Welcome back, {auth.currentUser?.displayName}</p>
+          <p className="text-text-secondary font-sans text-sm">Welcome back, {auth.currentUser?.displayName}</p>
         </div>
-        <div className="flex gap-4">
+        <div className="flex gap-4 items-center">
+          <ThemeToggle />
           {!profile?.isPro && (
             <button 
               onClick={() => handleUpgrade('founder')}

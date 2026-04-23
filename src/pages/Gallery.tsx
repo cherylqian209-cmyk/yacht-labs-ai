@@ -90,11 +90,11 @@ export default function Gallery() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 font-sans selection:bg-zinc-800 selection:text-white flex flex-col">
+    <div className="min-h-screen bg-bg text-text-primary font-sans selection:bg-accent selection:text-white flex flex-col transition-colors duration-300">
       <Navbar />
 
       {/* Header */}
-      <header className="px-8 py-24 border-b border-zinc-900 bg-zinc-950/50">
+      <header className="px-8 py-24 border-b border-border bg-surface/50">
         <div className="max-w-6xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -102,13 +102,13 @@ export default function Gallery() {
             transition={{ duration: 0.6 }}
           >
             <div className="flex items-center gap-3 mb-6">
-              <Sparkles className="text-zinc-500" size={24} />
-              <h1 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500">Ship Gallery</h1>
+              <Sparkles className="text-text-muted" size={24} />
+              <h1 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted">Ship Gallery</h1>
             </div>
-            <h2 className="text-5xl md:text-7xl font-mono uppercase tracking-tighter mb-6">
+            <h2 className="text-5xl md:text-7xl font-mono uppercase tracking-tighter mb-6 text-text-primary">
               Published Builds
             </h2>
-            <p className="text-xl text-zinc-400 font-light max-w-2xl leading-relaxed">
+            <p className="text-xl text-text-secondary font-light max-w-2xl leading-relaxed">
               Explore the latest synthesized applications and components deployed by the Yacht Labs community.
             </p>
           </motion.div>
@@ -120,18 +120,18 @@ export default function Gallery() {
         <div className="max-w-6xl mx-auto">
           {isLoading ? (
             <div className="flex justify-center items-center h-64">
-              <div className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-400 rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-border border-t-accent rounded-full animate-spin" />
             </div>
           ) : error ? (
-            <div className="text-center py-32 border border-dashed border-red-900/50 rounded-3xl bg-red-950/20">
-              <h3 className="text-xl font-mono uppercase tracking-tight text-red-400 mb-2">Error Loading Builds</h3>
+            <div className="text-center py-32 border border-dashed border-red-500/30 rounded-3xl bg-red-500/5">
+              <h3 className="text-xl font-mono uppercase tracking-tight text-red-500 mb-2">Error Loading Builds</h3>
               <p className="text-red-500/70 font-light max-w-md mx-auto">{error}</p>
             </div>
           ) : deployments.length === 0 ? (
-            <div className="text-center py-32 border border-dashed border-zinc-800 rounded-3xl">
-              <Layers className="mx-auto text-zinc-600 mb-4" size={48} />
-              <h3 className="text-xl font-mono uppercase tracking-tight text-zinc-400 mb-2">No Builds Found</h3>
-              <p className="text-zinc-600 font-light">There are currently no published builds to display.</p>
+            <div className="text-center py-32 border border-dashed border-border rounded-3xl">
+              <Layers className="mx-auto text-text-muted mb-4" size={48} />
+              <h3 className="text-xl font-mono uppercase tracking-tight text-text-secondary mb-2">No Builds Found</h3>
+              <p className="text-text-muted font-light">There are currently no published builds to display.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -141,9 +141,9 @@ export default function Gallery() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: index * 0.05 }}
-                  className="group relative bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all flex flex-col"
+                  className="group relative bg-surface border border-border rounded-2xl overflow-hidden hover:border-accent/40 transition-all flex flex-col"
                 >
-                  <div className="aspect-video bg-zinc-950 border-b border-zinc-800 relative overflow-hidden">
+                  <div className="aspect-video bg-bg border-b border-border relative overflow-hidden">
                     {deployment.coverImageUrl ? (
                       <img 
                         src={deployment.coverImageUrl} 
@@ -163,9 +163,9 @@ export default function Gallery() {
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <div className="absolute inset-0 opacity-20 group-hover:opacity-40 transition-opacity">
-                          <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:14px_24px]" />
+                          <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:14px_24px]" />
                         </div>
-                        <Code2 className="text-zinc-800 group-hover:text-zinc-600 transition-colors z-10" size={48} />
+                        <Code2 className="text-text-muted/30 group-hover:text-text-muted/60 transition-colors z-10" size={48} />
                       </div>
                     )}
                     <div className="absolute inset-0 z-10" />
@@ -173,28 +173,28 @@ export default function Gallery() {
                   
                   <div className="p-6 flex-1 flex flex-col">
                     <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4">
+                      <h3 className="text-lg font-mono uppercase tracking-tight truncate pr-4 text-text-primary">
                         {deployment.title || 'Untitled Build'}
                       </h3>
                       <a 
                         href={`/pub/${deployment.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-zinc-500 hover:text-white transition-colors shrink-0 z-20 relative"
+                        className="text-text-muted hover:text-text-primary transition-colors shrink-0 z-20 relative"
                       >
                         <ExternalLink size={18} />
                       </a>
                     </div>
                     
-                    <p className="text-sm text-zinc-500 font-light line-clamp-2 mb-6 flex-1">
+                    <p className="text-sm text-text-muted font-light line-clamp-2 mb-6 flex-1">
                       {deployment.description || 'No description provided for this build.'}
                     </p>
                     
-                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-zinc-800/50">
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-600">
+                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-border/50">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-text-muted/60">
                         {deployment.deployedAt ? new Date(deployment.deployedAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}
                       </span>
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-500/70 bg-emerald-500/10 px-2 py-1 rounded-full">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-accent/70 bg-accent/10 px-2 py-1 rounded-full">
                         {deployment.status || 'Live'}
                       </span>
                     </div>

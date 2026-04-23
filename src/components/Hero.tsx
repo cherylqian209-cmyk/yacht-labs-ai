@@ -70,7 +70,7 @@ export default function Hero() {
   };
 
   return (
-    <section className="min-h-screen relative flex flex-col items-center justify-center px-6 overflow-hidden bg-[#050505] text-white">
+    <section className="min-h-screen relative flex flex-col items-center justify-center px-6 overflow-hidden bg-bg text-text-primary transition-colors duration-300">
       {/* Background Glow */}
       <div className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
         <div className="w-[800px] h-[800px] bg-[radial-gradient(circle_at_center,_rgba(0,116,217,0.08)_0%,_transparent_60%)]" />
@@ -90,7 +90,7 @@ export default function Hero() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.6 }}
-          className="text-lg md:text-xl font-light text-zinc-400 mb-12 font-mono tracking-tight"
+          className="text-lg md:text-xl font-light text-text-secondary mb-12 font-mono tracking-tight"
         >
           From idea → landing page → live app → launch content.
         </motion.p>
@@ -104,9 +104,9 @@ export default function Hero() {
         >
           <div className={`relative transition-all duration-300 ${isFocused ? 'scale-[1.02]' : 'scale-100'}`}>
             {/* Input Glow */}
-            <div className={`absolute -inset-1 bg-gradient-to-r from-[#0074D9]/20 to-purple-500/20 rounded-2xl blur-xl transition-opacity duration-300 ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
+            <div className={`absolute -inset-1 bg-gradient-to-r from-accent/20 to-purple-500/20 rounded-2xl blur-xl transition-opacity duration-300 ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
             
-            <div className="relative flex flex-col sm:flex-row items-center bg-[#111111] border border-[#222222] rounded-2xl overflow-hidden focus-within:border-[#0074D9]/50 transition-colors p-2 gap-2">
+            <div className="relative flex flex-col sm:flex-row items-center bg-surface border border-border rounded-2xl overflow-hidden focus-within:border-accent/50 transition-colors p-2 gap-2">
               <input
                 type="text"
                 value={inputValue}
@@ -115,12 +115,12 @@ export default function Hero() {
                 onBlur={() => setIsFocused(false)}
                 placeholder={isFocused ? "What do you want to build?" : displayText || "What do you want to build?"}
                 disabled={isGenerating}
-                className="w-full bg-transparent px-4 py-4 text-lg text-white placeholder:text-zinc-600 focus:outline-none disabled:opacity-50"
+                className="w-full bg-transparent px-4 py-4 text-lg text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={isGenerating || (!inputValue.trim() && !displayText)}
-                className="w-full sm:w-auto px-8 py-4 bg-white text-black rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:bg-zinc-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group whitespace-nowrap"
+                className="w-full sm:w-auto px-8 py-4 bg-text-primary text-bg rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group whitespace-nowrap"
               >
                 {isGenerating ? (
                   <>
@@ -147,7 +147,7 @@ export default function Hero() {
             handleGenerate();
           }}
           disabled={isGenerating}
-          className="text-xs font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors mb-16"
+          className="text-xs font-mono uppercase tracking-widest text-text-muted hover:text-text-primary transition-colors mb-16"
         >
           See example
         </motion.button>
@@ -157,30 +157,30 @@ export default function Hero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8, duration: 0.6 }}
-          className="w-full max-w-lg bg-[#0A0A0A] border border-[#222222] rounded-2xl p-6 shadow-2xl relative overflow-hidden text-left"
+          className="w-full max-w-lg bg-surface border border-border rounded-2xl p-6 shadow-2xl relative overflow-hidden text-left"
         >
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#0074D9]/50 to-transparent opacity-50" />
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-accent/50 to-transparent opacity-50" />
           
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-800 text-zinc-500'}`}>
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-500' : 'bg-bg dark:bg-zinc-800 text-text-muted'}`}>
                 <CheckCircle2 size={14} />
               </div>
-              <span className={`font-mono text-sm ${isGenerating ? 'text-white' : 'text-zinc-500'}`}>Landing page generated</span>
+              <span className={`font-mono text-sm ${isGenerating ? 'text-text-primary' : 'text-text-muted'}`}>Landing page generated</span>
             </div>
             
             <div className="flex items-center gap-3">
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-400 delay-700 transition-colors' : 'bg-zinc-800 text-zinc-500'}`}>
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-500 delay-700 transition-colors' : 'bg-bg dark:bg-zinc-800 text-text-muted'}`}>
                 <CheckCircle2 size={14} />
               </div>
-              <span className={`font-mono text-sm ${isGenerating ? 'text-white delay-700 transition-colors' : 'text-zinc-500'}`}>System architecture ready</span>
+              <span className={`font-mono text-sm ${isGenerating ? 'text-text-primary delay-700 transition-colors' : 'text-text-muted'}`}>System architecture ready</span>
             </div>
             
             <div className="flex items-center gap-3">
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-400 delay-1000 transition-colors' : 'bg-zinc-800 text-zinc-500'}`}>
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isGenerating ? 'bg-emerald-500/20 text-emerald-500 delay-1000 transition-colors' : 'bg-bg dark:bg-zinc-800 text-text-muted'}`}>
                 <CheckCircle2 size={14} />
               </div>
-              <span className={`font-mono text-sm ${isGenerating ? 'text-white delay-1000 transition-colors' : 'text-zinc-500'}`}>Launch content created</span>
+              <span className={`font-mono text-sm ${isGenerating ? 'text-text-primary delay-1000 transition-colors' : 'text-text-muted'}`}>Launch content created</span>
             </div>
           </div>
         </motion.div>

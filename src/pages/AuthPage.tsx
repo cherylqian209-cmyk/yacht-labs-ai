@@ -5,8 +5,10 @@ import { YachtLogo } from '../components/YachtLogo';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, ArrowRight, Github, Sparkles, AlertCircle, Loader2 } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
+import { useTheme } from '../contexts/ThemeContext';
 
 export default function AuthPage() {
+  const { theme } = useTheme();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -50,13 +52,13 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      <Toaster position="top-right" theme="dark" />
+    <div className="min-h-screen bg-bg text-text-primary flex flex-col items-center justify-center p-6 relative overflow-hidden transition-colors duration-300">
+      <Toaster position="top-right" theme={theme} />
       
       {/* Background Decor */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-[#0074D9]/10 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-[#0074D9]/5 rounded-full blur-[120px]" />
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-accent/5 rounded-full blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-accent/5 rounded-full blur-[120px]" />
       </div>
 
       <motion.div 
@@ -67,27 +69,27 @@ export default function AuthPage() {
         <div className="flex flex-col items-center mb-12">
           <Link to="/" className="flex items-center gap-3 mb-8">
             <YachtLogo className="w-8 h-8" />
-            <span className="font-mono text-2xl tracking-tighter uppercase">Yacht Labs</span>
+            <span className="font-mono text-2xl tracking-tighter uppercase text-text-primary">Yacht Labs</span>
           </Link>
           <h1 className="text-4xl font-sans font-bold tracking-tight text-center mb-2">
             {isSignUp ? "Build the future." : "Welcome back."}
           </h1>
-          <p className="text-zinc-500 font-mono text-[10px] uppercase tracking-[.2em]">
+          <p className="text-text-muted font-mono text-[10px] uppercase tracking-[.2em]">
             {isSignUp ? "Mission Control Acquisition" : "Authentication Required"}
           </p>
         </div>
 
-        <div className="bg-[#0A0A0A] border border-white/5 rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
+        <div className="bg-surface border border-border rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
           <form onSubmit={handleEmailAuth} className="space-y-6">
             <div className="space-y-2">
-              <label className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 ml-1">Email Address</label>
+              <label className="text-[10px] font-mono uppercase tracking-widest text-text-muted ml-1">Email Address</label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={16} />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" size={16} />
                 <input 
                   type="email" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-[#0074D9] focus:ring-1 focus:ring-[#0074D9] transition-all"
+                  className="w-full bg-bg border border-border rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all text-text-primary"
                   placeholder="name@company.com"
                   required
                 />
@@ -96,7 +98,7 @@ export default function AuthPage() {
 
             <div className="space-y-2">
               <div className="flex justify-between items-center ml-1">
-                <label className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">Password</label>
+                <label className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Password</label>
                 {!isSignUp && (
                   <button 
                     type="button"
@@ -104,19 +106,19 @@ export default function AuthPage() {
                         if(!email) { toast.error("Enter your email first"); return; }
                         sendPasswordResetEmail(auth, email).then(() => toast.success("Reset link sent!"));
                     }}
-                    className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9] hover:underline"
+                    className="text-[10px] font-mono uppercase tracking-widest text-accent hover:underline"
                   >
                     Forgot?
                   </button>
                 )}
               </div>
               <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={16} />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" size={16} />
                 <input 
                   type="password" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-black border border-white/5 rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-[#0074D9] focus:ring-1 focus:ring-[#0074D9] transition-all"
+                  className="w-full bg-bg border border-border rounded-xl py-4 pl-12 pr-6 text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all text-text-primary"
                   placeholder="••••••••"
                   required
                   minLength={6}
@@ -134,7 +136,7 @@ export default function AuthPage() {
             <button 
               type="submit"
               disabled={isLoading}
-              className="w-full py-4 bg-white text-black font-mono uppercase tracking-widest text-xs font-bold rounded-xl hover:bg-zinc-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-4 bg-text-primary text-bg font-mono uppercase tracking-widest text-xs font-bold rounded-xl hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isLoading ? <Loader2 className="animate-spin" size={16} /> : (
                 <>
@@ -147,23 +149,23 @@ export default function AuthPage() {
 
           <div className="mt-8 relative">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/5" />
+              <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center text-[10px] uppercase font-mono tracking-widest">
-              <span className="bg-[#0A0A0A] px-4 text-zinc-600">Or continue with</span>
+              <span className="bg-surface px-4 text-text-muted">Or continue with</span>
             </div>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-4">
             <button 
               onClick={onGoogleLogin}
-              className="flex items-center justify-center gap-3 py-3 bg-black border border-white/5 rounded-xl hover:bg-zinc-900 transition-all text-xs font-mono uppercase tracking-widest"
+              className="flex items-center justify-center gap-3 py-3 bg-bg border border-border rounded-xl hover:bg-surface-hover transition-all text-xs font-mono uppercase tracking-widest text-text-primary"
             >
               <img src="https://svgl.app/library/google.svg" alt="Google" className="h-4 w-auto" />
               Google
             </button>
             <button 
-              className="flex items-center justify-center gap-3 py-3 bg-black border border-white/5 rounded-xl hover:bg-zinc-900 transition-all text-xs font-mono uppercase tracking-widest opacity-50 cursor-not-allowed"
+              className="flex items-center justify-center gap-3 py-3 bg-bg border border-border rounded-xl hover:bg-surface-hover transition-all text-xs font-mono uppercase tracking-widest opacity-50 cursor-not-allowed text-text-secondary"
               disabled
             >
               <Github size={16} />
@@ -172,18 +174,18 @@ export default function AuthPage() {
           </div>
         </div>
 
-        <p className="mt-8 text-center text-zinc-500 text-[10px] font-mono uppercase tracking-widest">
+        <p className="mt-8 text-center text-text-muted text-[10px] font-mono uppercase tracking-widest">
           {isSignUp ? "Already have an account?" : "Don't have an account?"} {' '}
-          <Link to={isSignUp ? "/login" : "/signup"} className="text-white hover:underline">
+          <Link to={isSignUp ? "/login" : "/signup"} className="text-text-primary hover:underline">
             {isSignUp ? "Log In" : "Sign Up Free"}
           </Link>
         </p>
       </motion.div>
 
       {/* Footer Meta */}
-      <div className="mt-20 flex items-center gap-8 text-[9px] font-mono uppercase tracking-widest text-zinc-700">
-        <Link to="/terms" className="hover:text-zinc-400">Terms of Service</Link>
-        <Link to="/privacy" className="hover:text-zinc-400">Privacy Policy</Link>
+      <div className="mt-20 flex items-center gap-8 text-[9px] font-mono uppercase tracking-widest text-text-muted">
+        <Link to="/terms" className="hover:text-text-primary">Terms of Service</Link>
+        <Link to="/privacy" className="hover:text-text-primary">Privacy Policy</Link>
         <span className="flex items-center gap-2">
           <Sparkles size={10} />
           AI Powered Studio
