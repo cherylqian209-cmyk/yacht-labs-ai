@@ -1037,17 +1037,17 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                             </div>
                           </div>
 
-                          <div className="space-y-4 pt-8 border-t border-zinc-900">
-                            <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Density & Style</label>
+                          <div className="space-y-4 pt-8 border-t border-border">
+                            <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Density & Style</label>
                             <div className="space-y-6">
                               <div className="space-y-2">
-                                <span className="text-[8px] font-mono uppercase text-zinc-500">Layout Density</span>
+                                <span className="text-[8px] font-mono uppercase text-text-muted">Layout Density</span>
                                 <div className="grid grid-cols-3 gap-2">
                                    {['compact', 'medium', 'spacious'].map(d => (
-                                     <button 
+                                     <button
                                        key={d}
                                        onClick={() => setConfig({...config, theme: 'custom', density: d as any})}
-                                       className={`py-1.5 rounded text-[8px] font-mono uppercase border transition-all ${config.density === d ? 'bg-[#0074D9] border-[#0074D9] text-white' : 'bg-transparent border-zinc-800 text-zinc-500 hover:text-white'}`}
+                                       className={`py-1.5 rounded text-[8px] font-mono uppercase border transition-all ${config.density === d ? 'bg-[#0074D9] border-[#0074D9] text-white' : 'bg-transparent border-border text-text-muted hover:text-text-primary'}`}
                                      >
                                        {d}
                                      </button>
@@ -1056,14 +1056,14 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                               </div>
                               <div className="space-y-2">
                                 <div className="flex justify-between items-center">
-                                  <span className="text-[8px] font-mono uppercase text-zinc-500">Corner Radius</span>
-                                  <span className="text-[10px] font-mono text-white">{config.componentStyle.radius}</span>
+                                  <span className="text-[8px] font-mono uppercase text-text-muted">Corner Radius</span>
+                                  <span className="text-[10px] font-mono text-text-primary">{config.componentStyle.radius}</span>
                                 </div>
-                                <input 
+                                <input
                                   type="range" min="0" max="36" step="2"
                                   value={parseInt(config.componentStyle.radius)}
                                   onChange={(e) => setConfig({ ...config, theme: 'custom', componentStyle: { ...config.componentStyle, radius: `${e.target.value}px` } })}
-                                  className="w-full h-1 bg-zinc-800 accent-[#0074D9] rounded-lg cursor-pointer" 
+                                  className="w-full h-1 bg-border accent-[#0074D9] rounded-lg cursor-pointer"
                                 />
                               </div>
                             </div>
@@ -1078,14 +1078,14 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
 
             {activeTab === 'pages' && (
               <div className="space-y-6 animate-in slide-in-from-left-4 duration-300">
-                <div className="p-4 bg-zinc-900/40 border border-zinc-800 rounded-xl space-y-3">
+                <div className="p-4 bg-surface/40 border border-border rounded-xl space-y-3">
                   <div className="flex items-center gap-2 text-[#0074D9]">
                     <Check size={14} />
                     <span className="text-[10px] font-mono uppercase font-bold">Index Prototype</span>
                   </div>
                   <div className="space-y-2 pl-4">
                      {['Navigation', 'Hero Section', 'Features Grid', 'Pricing Plan', 'Testimonials', 'Footer'].map(n => (
-                       <div key={n} className="flex items-center gap-3 text-zinc-600 group cursor-pointer hover:text-zinc-300">
+                       <div key={n} className="flex items-center gap-3 text-text-muted group cursor-pointer hover:text-text-secondary">
                           <Layers size={10} className="group-hover:text-[#0074D9]" />
                           <span className="text-[9px] font-mono uppercase">{n}</span>
                        </div>
@@ -1098,18 +1098,18 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
             {activeTab === 'assets' && (
                <div className="space-y-6 animate-in slide-in-from-left-4 duration-300">
                   <div className="flex flex-col gap-4">
-                    <div className="p-8 border border-dashed border-zinc-800 rounded-2xl text-center space-y-3 group hover:border-zinc-700 transition-all cursor-pointer">
-                       <div className="w-10 h-10 bg-zinc-900 rounded-full flex items-center justify-center mx-auto text-zinc-600 group-hover:text-[#0074D9] transition-all">
+                    <div className="p-8 border border-dashed border-border rounded-2xl text-center space-y-3 group hover:border-border-hover transition-all cursor-pointer">
+                       <div className="w-10 h-10 bg-surface rounded-full flex items-center justify-center mx-auto text-text-muted group-hover:text-[#0074D9] transition-all">
                           <Upload size={18} />
                        </div>
                        <div>
-                          <p className="text-[10px] font-mono uppercase text-zinc-500">Global Upload</p>
-                          <p className="text-[8px] font-mono text-zinc-700 mt-1 uppercase">Drop assets to use in Customizer</p>
+                          <p className="text-[10px] font-mono uppercase text-text-muted">Global Upload</p>
+                          <p className="text-[8px] font-mono text-text-muted mt-1 uppercase opacity-60">Drop assets to use in Customizer</p>
                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                       <div className="aspect-square bg-zinc-900 border border-zinc-800 rounded-lg animate-pulse" />
-                       <div className="aspect-square bg-zinc-900 border border-zinc-800 rounded-lg animate-pulse" />
+                       <div className="aspect-square bg-surface border border-border rounded-lg animate-pulse" />
+                       <div className="aspect-square bg-surface border border-border rounded-lg animate-pulse" />
                     </div>
                   </div>
                </div>
@@ -1118,11 +1118,11 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
         </aside>
 
         {/* Center: Live App Preview */}
-        <main className="flex-1 bg-[#050505] flex items-center justify-center p-8 relative overflow-hidden">
+        <main className="flex-1 bg-bg flex items-center justify-center p-8 relative overflow-hidden">
           {isLoading ? (
             <div className="flex flex-col items-center gap-4">
               <RefreshCw className="animate-spin text-[#0074D9]" size={32} />
-              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Rendering Design Stage...</p>
+              <p className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Rendering Design Stage...</p>
             </div>
           ) : (
             <div className={`h-full transition-all duration-500 shadow-2xl bg-white overflow-hidden rounded-lg ${viewDevice === 'desktop' ? 'w-full' : viewDevice === 'tablet' ? 'w-[768px]' : 'w-[420px]'}`}>
@@ -1144,73 +1144,73 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
         </main>
 
         {/* Right Panel: Contextual Inspector */}
-        <aside className="w-85 border-l border-zinc-900 bg-zinc-950 flex flex-col overflow-y-auto">
+        <aside className="w-85 border-l border-border bg-surface flex flex-col overflow-y-auto">
           <div className="p-6">
             {!selectedElement ? (
               <div className="h-full flex flex-col items-center justify-center py-20 text-center space-y-4 opacity-40">
-                <MousePointer2 size={32} className="text-zinc-600" />
+                <MousePointer2 size={32} className="text-text-muted" />
                 <div>
-                  <h4 className="text-[10px] font-mono uppercase tracking-widest text-white">Select Component</h4>
-                  <p className="text-[9px] text-zinc-500 font-sans mt-1">Pick any live element on the stage to modify its contents.</p>
+                  <h4 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Select Component</h4>
+                  <p className="text-[9px] text-text-muted font-sans mt-1">Pick any live element on the stage to modify its contents.</p>
                 </div>
               </div>
             ) : (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-8"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="px-2 py-1 bg-[#111111] border border-[#222222] rounded flex items-center gap-2">
+                    <div className="px-2 py-1 bg-surface border border-border rounded flex items-center gap-2">
                        <span className="text-[10px] font-mono uppercase text-[#0074D9] font-bold">{selectedElement.tagName}</span>
                     </div>
                   </div>
-                  <button onClick={() => setSelectedElement(null)} className="text-zinc-600 hover:text-white"><X size={16} /></button>
+                  <button onClick={() => setSelectedElement(null)} className="text-text-muted hover:text-text-primary"><X size={16} /></button>
                 </div>
 
                 <section className="space-y-4">
-                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center gap-2">
+                  <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest flex items-center gap-2">
                     <TypeIcon size={10} /> Content Strategy
                   </label>
                   {selectedElement.tagName === 'IMG' ? (
                     <div className="space-y-4">
-                       <div className="aspect-video bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center">
+                       <div className="aspect-video bg-surface rounded-xl overflow-hidden border border-border flex items-center justify-center">
                           <img src={selectedElement.src} className="max-w-full max-h-full object-contain" />
                        </div>
                        <label className="block">
-                          <div className="w-full py-3 bg-zinc-900 border border-zinc-800 rounded-xl text-[10px] font-mono font-bold uppercase tracking-widest text-white hover:bg-zinc-800 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                          <div className="w-full py-3 bg-surface border border-border rounded-xl text-[10px] font-mono font-bold uppercase tracking-widest text-text-primary hover:bg-surface-hover transition-all flex items-center justify-center gap-2 cursor-pointer">
                              <Upload size={14} /> Replace Asset
                           </div>
                           <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
                        </label>
-                       <p className="text-[8px] font-mono text-zinc-600 uppercase text-center tracking-tighter">Accepted: PNG, JPG, WEBP. Max 5MB</p>
+                       <p className="text-[8px] font-mono text-text-muted uppercase text-center tracking-tighter">Accepted: PNG, JPG, WEBP. Max 5MB</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <textarea 
+                      <textarea
                         value={editableContent}
                         onChange={(e) => updateElementContent(e.target.value)}
-                        className="w-full bg-black border border-zinc-900 rounded-xl p-4 text-xs text-white focus:outline-none focus:border-[#0074D9] placeholder:text-zinc-700 resize-none font-sans min-h-[120px]"
+                        className="w-full bg-bg border border-border rounded-xl p-4 text-xs text-text-primary focus:outline-none focus:border-[#0074D9] placeholder:text-text-muted resize-none font-sans min-h-[120px]"
                         placeholder="Content source..."
                       />
                       <div className="grid grid-cols-2 gap-4">
                          <div className="space-y-2">
-                            <span className="text-[8px] font-mono uppercase text-zinc-500">Text Color</span>
-                            <input 
-                              type="color" 
+                            <span className="text-[8px] font-mono uppercase text-text-muted">Text Color</span>
+                            <input
+                              type="color"
                               value={selectedElement.style.color}
                               onChange={(e) => updateElementStyles({ color: e.target.value })}
-                              className="w-full h-8 bg-black border border-zinc-900 rounded cursor-pointer" 
+                              className="w-full h-8 bg-bg border border-border rounded cursor-pointer"
                             />
                          </div>
                          <div className="space-y-2">
-                            <span className="text-[8px] font-mono uppercase text-zinc-500">Font Size</span>
-                            <div className="flex items-center gap-2 bg-black border border-zinc-900 rounded px-2">
-                               <input 
-                                 type="text" 
+                            <span className="text-[8px] font-mono uppercase text-text-muted">Font Size</span>
+                            <div className="flex items-center gap-2 bg-bg border border-border rounded px-2">
+                               <input
+                                 type="text"
                                  value={selectedElement.style.fontSize}
-                                 className="bg-transparent text-[10px] font-mono text-white p-1.5 w-full outline-none"
+                                 className="bg-transparent text-[10px] font-mono text-text-primary p-1.5 w-full outline-none"
                                />
                             </div>
                          </div>
@@ -1219,16 +1219,16 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                   )}
                 </section>
 
-                <section className="space-y-4 pt-8 border-t border-zinc-900">
-                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center gap-2">
+                <section className="space-y-4 pt-8 border-t border-border">
+                  <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest flex items-center gap-2">
                     <Settings2 size={10} /> Primitive Logic
                   </label>
                   <div className="space-y-4">
-                     <div className="flex justify-between items-center bg-zinc-900/30 p-3 rounded-lg border border-zinc-900">
-                        <span className="text-[9px] font-mono uppercase text-zinc-400">Class Matrix</span>
+                     <div className="flex justify-between items-center bg-surface/30 p-3 rounded-lg border border-border">
+                        <span className="text-[9px] font-mono uppercase text-text-secondary">Class Matrix</span>
                         <span className="text-[8px] font-mono text-[#0074D9] truncate max-w-[120px]">{selectedElement.className || 'none'}</span>
                      </div>
-                     <button className="w-full py-2 bg-zinc-900 border border-zinc-800 rounded text-[9px] font-mono uppercase text-zinc-500 hover:text-white transition-all">Reset to Blueprint</button>
+                     <button className="w-full py-2 bg-surface border border-border rounded text-[9px] font-mono uppercase text-text-muted hover:text-text-primary transition-all">Reset to Blueprint</button>
                   </div>
                 </section>
               </motion.div>

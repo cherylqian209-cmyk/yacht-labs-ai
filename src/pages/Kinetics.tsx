@@ -1088,22 +1088,22 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
           )}
 
           {/* GitHub Integration */}
-          <section className="pt-12 border-t border-[#222222]">
+          <section className="pt-12 border-t border-border">
             <GitHubIntegration projectId={projectId} profile={profile} project={project} />
           </section>
 
           {/* Hero Section */}
-          <section className="pt-12 border-t border-[#222222]">
+          <section className="pt-12 border-t border-border">
             <div className="flex items-center justify-between mb-8">
               <div className="space-y-1">
-                <h3 className="tech-label text-white">Project Vessel Gallery</h3>
-                <p className="text-[10px] text-[#555555] font-sans uppercase tracking-widest leading-relaxed">
+                <h3 className="tech-label text-text-primary">Project Vessel Gallery</h3>
+                <p className="text-[10px] text-text-muted font-sans uppercase tracking-widest leading-relaxed">
                   Historical deployments and published builds for this architecture.
                 </p>
               </div>
-              <Link 
+              <Link
                 to="/gallery"
-                className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white flex items-center gap-2 transition-colors"
+                className="text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-text-primary flex items-center gap-2 transition-colors"
                 target="_blank"
               >
                 View Global Gallery <ExternalLink size={12} />
@@ -1112,7 +1112,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {deployments.length === 0 ? (
-                <div className="md:col-span-3 h-48 bg-[#0A0A0A] border border-[#222222] border-dashed rounded flex flex-col items-center justify-center gap-4 text-[#555555]">
+                <div className="md:col-span-3 h-48 bg-surface border border-border border-dashed rounded flex flex-col items-center justify-center gap-4 text-text-muted">
                   <Layers size={32} />
                   <p className="text-[10px] font-mono uppercase tracking-widest">No published builds in this project</p>
                 </div>
@@ -1125,19 +1125,19 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                         setSelectedDeployment(d);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`group tech-panel p-6 cursor-pointer border-zinc-800 hover:border-[#0074D9]/50 transition-all ${selectedDeployment?.id === d.id ? 'border-[#0074D9]/50 bg-[#001F3F]/10' : ''}`}
+                    className={`group tech-panel p-6 cursor-pointer border-border hover:border-[#0074D9]/50 transition-all ${selectedDeployment?.id === d.id ? 'border-[#0074D9]/50 bg-[#001F3F]/10' : ''}`}
                   >
                     <div className="flex items-center justify-between mb-6">
-                      <div className={`px-2 py-0.5 rounded text-[8px] font-mono uppercase tracking-widest ${d.status === 'Live' ? 'bg-[#2ECC40]/10 text-[#2ECC40]' : 'bg-[#555555]/10 text-[#555555]'}`}>
+                      <div className={`px-2 py-0.5 rounded text-[8px] font-mono uppercase tracking-widest ${d.status === 'Live' ? 'bg-[#2ECC40]/10 text-[#2ECC40]' : 'bg-text-muted/10 text-text-muted'}`}>
                         {d.status || 'Draft'}
                       </div>
-                      <Globe size={14} className="text-[#555555] group-hover:text-white transition-colors" />
+                      <Globe size={14} className="text-text-muted group-hover:text-text-primary transition-colors" />
                     </div>
-                    <h4 className="text-sm font-mono text-white mb-2 truncate">{d.title}</h4>
-                    <p className="text-[10px] text-[#555555] line-clamp-2 leading-relaxed mb-6">
+                    <h4 className="text-sm font-mono text-text-primary mb-2 truncate">{d.title}</h4>
+                    <p className="text-[10px] text-text-muted line-clamp-2 leading-relaxed mb-6">
                       {d.description || 'No description available for this synthetic build.'}
                     </p>
-                    <div className="text-[8px] font-mono uppercase tracking-widest text-[#333333] flex justify-between items-center group-hover:text-[#555555] transition-colors">
+                    <div className="text-[8px] font-mono uppercase tracking-widest text-text-muted flex justify-between items-center group-hover:text-text-secondary transition-colors">
                       <span>{formatDate(d.deployedAt)}</span>
                       <ChevronRight size={10} />
                     </div>
@@ -1147,16 +1147,16 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
             </div>
           </section>
 
-          <section className="flex flex-col md:flex-row items-center justify-between gap-12 pt-12 border-t border-[#222222]">
+          <section className="flex flex-col md:flex-row items-center justify-between gap-12 pt-12 border-t border-border">
             <div className="space-y-6 max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#001F3F] border border-[#0074D9]/30 rounded-full">
                 <Sparkles size={12} className="text-[#0074D9]" />
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#0074D9]">Distribution Ready</span>
               </div>
-              <h2 className="text-4xl font-sans font-bold tracking-tight text-white leading-tight">
+              <h2 className="text-4xl font-sans font-bold tracking-tight text-text-primary leading-tight">
                 Your Launch Kit is one click away.
               </h2>
-              <p className="text-[#888888] leading-relaxed">
+              <p className="text-text-secondary leading-relaxed">
                 We take your project architecture and synthesize high-converting distribution assets for Product Hunt, X, and LinkedIn.
               </p>
               <button 
@@ -1180,15 +1180,15 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
             
             <div className="tech-panel w-full md:w-80 p-8 space-y-6">
               <div className="space-y-1">
-                <h3 className="tech-label text-[#555555]">Source Asset</h3>
-                <p className="text-sm font-medium text-white truncate">{launchPackage?.title || 'No Launch Package Found'}</p>
+                <h3 className="tech-label text-text-muted">Source Asset</h3>
+                <p className="text-sm font-medium text-text-primary truncate">{launchPackage?.title || 'No Launch Package Found'}</p>
               </div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
-                  <span className="text-[#555555]">Readiness</span>
+                  <span className="text-text-muted">Readiness</span>
                   <span className={launchPackage ? 'text-[#2ECC40]' : 'text-[#FF4444]'}>{launchPackage ? '100%' : '0%'}</span>
                 </div>
-                <div className="w-full h-1.5 bg-[#111111] rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: launchPackage ? '100%' : '0%' }}
@@ -1197,9 +1197,9 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                 </div>
               </div>
               {!launchPackage && (
-                <Link 
+                <Link
                   to={`/studio/think?project=${projectId}`}
-                  className="block text-center py-3 bg-[#111111] text-[#888888] rounded text-[10px] font-mono uppercase tracking-widest hover:text-white transition-colors"
+                  className="block text-center py-3 bg-surface text-text-secondary rounded text-[10px] font-mono uppercase tracking-widest hover:text-text-primary transition-colors"
                 >
                   Go to Accelerator →
                 </Link>
@@ -1216,7 +1216,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                 className="grid grid-cols-1 md:grid-cols-2 gap-6"
               >
                 <div className="md:col-span-2">
-                  <h3 className="tech-label text-[#555555] mb-6">Generated Distribution Assets</h3>
+                  <h3 className="tech-label text-text-muted mb-6">Generated Distribution Assets</h3>
                 </div>
                 <LaunchKitCard 
                   title="Product Hunt Submission" 
@@ -1243,19 +1243,19 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
           </AnimatePresence>
 
           {/* Webhook Section (Pro) */}
-          <section className="pt-12 border-t border-[#222222]">
+          <section className="pt-12 border-t border-border">
             <div className="tech-panel p-8 md:p-12 flex flex-col md:flex-row gap-12">
               <div className="flex-1 space-y-6">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center text-[#0074D9]">
                     <Terminal size={20} />
                   </div>
-                  <h3 className="text-xl font-sans font-bold tracking-tight text-white">Webhook Relay</h3>
+                  <h3 className="text-xl font-sans font-bold tracking-tight text-text-primary">Webhook Relay</h3>
                 </div>
-                <p className="text-sm text-[#888888] leading-relaxed">
+                <p className="text-sm text-text-secondary leading-relaxed">
                   Automatically push your launch data to Zapier, Make, or your custom backend. Perfect for triggering automated outreach or updating your CRM.
                 </p>
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#555555]">
+                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-text-muted">
                   <ShieldCheck size={12} className="text-[#2ECC40]" />
                   <span>Encrypted End-to-End</span>
                 </div>
@@ -1263,10 +1263,10 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
               <div className="w-full md:w-96 space-y-6 relative">
                 {!profile?.isPro && (
-                  <div className="absolute inset-0 z-10 bg-[#050505]/80 backdrop-blur-[2px] rounded flex items-center justify-center p-6 text-center border border-[#222222]">
+                  <div className="absolute inset-0 z-10 bg-bg/80 backdrop-blur-[2px] rounded flex items-center justify-center p-6 text-center border border-border">
                     <div className="space-y-4">
                       <Zap size={24} className="text-[#0074D9] mx-auto" />
-                      <p className="tech-label text-white">Founder Status Required</p>
+                      <p className="tech-label text-text-primary">Founder Status Required</p>
                       <Link 
                         to="/studio/checkout"
                         className="tech-button block px-6 py-2"
@@ -1278,7 +1278,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                 )}
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label className="tech-label text-[#555555]">Webhook URL</label>
+                    <label className="tech-label text-text-muted">Webhook URL</label>
                     <input 
                       type="url" 
                       value={webhookUrl}
@@ -1298,7 +1298,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                     <button 
                       onClick={handleTestWebhook}
                       disabled={isTestingWebhook || !webhookUrl || !profile?.isPro}
-                      className="px-4 py-3 border border-[#222222] text-[#555555] rounded hover:text-white hover:bg-[#111111] transition-all disabled:opacity-50"
+                      className="px-4 py-3 border border-border text-text-muted rounded hover:text-text-primary hover:bg-surface transition-all disabled:opacity-50"
                       title="Test Webhook"
                     >
                       {isTestingWebhook ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}

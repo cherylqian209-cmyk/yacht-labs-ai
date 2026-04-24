@@ -1225,19 +1225,19 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
 
                   {/* Validation Status Footer */}
-                  <div className="p-6 bg-[#050505] border-t border-[#222222] flex items-center justify-between">
+                  <div className="p-6 bg-bg border-t border-border flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-[#2ECC40]/10 rounded flex items-center justify-center">
                         <ShieldCheck size={16} className="text-[#2ECC40]" />
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-white">Sanity Check Passed</p>
-                        <p className="text-[9px] text-[#888888] font-sans">Build verified against original mission goals.</p>
+                        <p className="text-[10px] font-mono uppercase text-text-primary">Sanity Check Passed</p>
+                        <p className="text-[9px] text-text-secondary font-sans">Build verified against original mission goals.</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 bg-[#2ECC40] rounded-full animate-pulse" />
-                      <span className="text-[9px] font-mono uppercase text-[#555555] tracking-widest">Robust Build v1.0</span>
+                      <span className="text-[9px] font-mono uppercase text-text-muted tracking-widest">Robust Build v1.0</span>
                     </div>
                   </div>
                 </div>
@@ -1245,12 +1245,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             </motion.div>
           ) : (
             <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
-              <div className="w-20 h-20 bg-[#111111] rounded-2xl flex items-center justify-center text-[#333333]">
+              <div className="w-20 h-20 bg-surface rounded-2xl flex items-center justify-center text-text-muted">
                 <Box size={40} />
               </div>
               <div className="space-y-2">
-                <h3 className="tech-label text-[#555555]">No Active Build</h3>
-                <p className="text-[10px] text-[#555555] max-w-xs mx-auto uppercase tracking-widest leading-relaxed">
+                <h3 className="tech-label text-text-muted">No Active Build</h3>
+                <p className="text-[10px] text-text-muted max-w-xs mx-auto uppercase tracking-widest leading-relaxed">
                   Configure your project goals on the left to synthesize a new project architecture.
                 </p>
               </div>
