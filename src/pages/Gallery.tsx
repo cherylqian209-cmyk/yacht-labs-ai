@@ -109,7 +109,7 @@ export default function Gallery() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text-primary font-sans selection:bg-accent selection:text-white flex flex-col transition-colors duration-300">
+    <div className="min-h-screen bg-bg text-text-primary font-sans selection:bg-accent selection:text-text-primary flex flex-col transition-colors duration-300">
       <Navbar />
 
       {/* Header */}
@@ -174,7 +174,7 @@ export default function Gallery() {
                       <iframe
                         srcDoc={assembleHtml(deployment.content, deployment.files)}
                         title={deployment.title}
-                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] bg-zinc-950 transition-opacity duration-700 hover:opacity-100 z-0"
+                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] bg-bg transition-opacity duration-700 hover:opacity-100 z-0"
                         sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
                         tabIndex={0}
                         loading="lazy"

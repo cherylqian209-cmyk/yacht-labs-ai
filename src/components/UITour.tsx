@@ -81,29 +81,29 @@ export default function UITour() {
           left: coords.left,
           transform: 'translate(-50%, -50%)' 
         }}
-        className="absolute pointer-events-auto w-72 bg-zinc-900 border border-zinc-800 p-6 rounded-2xl shadow-2xl"
+        className="absolute pointer-events-auto w-72 bg-surface border border-border p-6 rounded-2xl shadow-2xl"
       >
         <div className="flex justify-between items-start mb-4">
-          <h3 className="text-sm font-mono uppercase tracking-widest text-zinc-100">{step.title}</h3>
-          <button onClick={() => setIsVisible(false)} className="text-zinc-500 hover:text-zinc-100">
+          <h3 className="text-sm font-mono uppercase tracking-widest text-text-primary">{step.title}</h3>
+          <button onClick={() => setIsVisible(false)} className="text-text-muted hover:text-text-primary">
             <X size={16} />
           </button>
         </div>
-        <p className="text-xs text-zinc-400 leading-relaxed mb-6">
+        <p className="text-xs text-text-secondary leading-relaxed mb-6">
           {step.content}
         </p>
         <div className="flex justify-between items-center">
-          <span className="text-[10px] font-mono text-zinc-600">{currentStep + 1} / {steps.length}</span>
-          <button 
+          <span className="text-[10px] font-mono text-text-muted">{currentStep + 1} / {steps.length}</span>
+          <button
             onClick={handleNext}
-            className="px-4 py-2 bg-zinc-100 text-zinc-950 rounded-lg text-[10px] font-mono uppercase tracking-widest hover:bg-zinc-300 transition-all"
+            className="tech-button px-4 py-2 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-all"
           >
             {currentStep === steps.length - 1 ? 'Finish' : 'Next'}
           </button>
         </div>
 
         {/* Pointer Arrow */}
-        <div className={`absolute w-3 h-3 bg-zinc-900 border-t border-l border-zinc-800 rotate-45 ${
+        <div className={`absolute w-3 h-3 bg-surface border-t border-l border-border rotate-45 ${
           step.position === 'right' ? '-left-1.5 top-1/2 -translate-y-1/2 -rotate-45' :
           step.position === 'left' ? '-right-1.5 top-1/2 -translate-y-1/2 rotate-[135deg]' :
           step.position === 'bottom' ? '-top-1.5 left-1/2 -translate-x-1/2 rotate-45' :

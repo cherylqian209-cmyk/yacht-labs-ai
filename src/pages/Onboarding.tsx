@@ -50,7 +50,7 @@ export default function Onboarding() {
   ];
 
   return (
-    <div className="min-h-screen bg-black text-white flex items-center justify-center p-8">
+    <div className="min-h-screen bg-bg text-text-primary flex items-center justify-center p-8">
       <div className="max-w-3xl w-full">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -58,7 +58,7 @@ export default function Onboarding() {
           className="text-center mb-12"
         >
           <h1 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter mb-4">What’s on the workbench today?</h1>
-          <p className="text-zinc-500 text-lg">We’ll prep the lab based on your goal.</p>
+          <p className="text-text-muted text-lg">We’ll prep the lab based on your goal.</p>
         </motion.div>
 
         <div className="grid grid-cols-1 gap-4">
@@ -69,16 +69,16 @@ export default function Onboarding() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.1 }}
               onClick={() => handleSelectIntent(option.id)}
-              className="group flex items-center gap-6 p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl text-left transition-all hover:bg-zinc-900 hover:border-zinc-700 hover:scale-[1.01]"
+              className="group flex items-center gap-6 p-6 bg-surface border border-border rounded-2xl text-left transition-all hover:bg-surface-hover hover:border-border-hover hover:scale-[1.01]"
             >
               <div className={`w-16 h-16 rounded-xl flex items-center justify-center ${option.bg} ${option.color}`}>
                 <option.icon size={32} />
               </div>
               <div className="flex-1">
-                <h3 className="text-xl font-medium text-zinc-100 mb-1">{option.title}</h3>
-                <p className="text-zinc-500 text-sm">{option.desc}</p>
+                <h3 className="text-xl font-medium text-text-primary mb-1">{option.title}</h3>
+                <p className="text-text-muted text-sm">{option.desc}</p>
               </div>
-              <ArrowRight size={24} className="text-zinc-700 group-hover:text-zinc-100 transition-colors" />
+              <ArrowRight size={24} className="text-text-muted group-hover:text-text-primary transition-colors" />
             </motion.button>
           ))}
         </div>

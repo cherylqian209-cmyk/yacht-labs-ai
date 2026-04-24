@@ -45,24 +45,24 @@ export default function SentimentSurvey({ deploymentId, projectId, onClose }: Se
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-6 bg-zinc-950/90 backdrop-blur-md">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-6 bg-black/90 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-[40px] overflow-hidden shadow-2xl"
+        className="w-full max-w-lg bg-surface border border-border rounded-[40px] overflow-hidden shadow-2xl"
       >
         <div className="p-10 space-y-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-zinc-800 rounded-xl flex items-center justify-center">
-                <Zap className="text-zinc-100" size={20} />
+              <div className="w-10 h-10 bg-surface-hover rounded-xl flex items-center justify-center">
+                <Zap className="text-text-primary" size={20} />
               </div>
               <div>
-                <h2 className="text-sm font-mono uppercase tracking-widest text-zinc-100">Sentiment Check</h2>
-                <p className="text-[10px] text-zinc-500 font-sans italic mt-1">Resonance is the key to growth.</p>
+                <h2 className="text-sm font-mono uppercase tracking-widest text-text-primary">Sentiment Check</h2>
+                <p className="text-[10px] text-text-muted font-sans italic mt-1">Resonance is the key to growth.</p>
               </div>
             </div>
-            <button onClick={onClose} className="text-zinc-500 hover:text-zinc-100 transition-colors">
+            <button onClick={onClose} className="text-text-muted hover:text-text-primary transition-colors">
               <X size={20} />
             </button>
           </div>
@@ -73,17 +73,17 @@ export default function SentimentSurvey({ deploymentId, projectId, onClose }: Se
                 <CheckCircle2 size={40} />
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-sans font-medium text-zinc-100">Thank You</h3>
-                <p className="text-sm text-zinc-500 max-w-xs">Your feedback directly influences the Yacht Labs engine.</p>
+                <h3 className="text-lg font-sans font-medium text-text-primary">Thank You</h3>
+                <p className="text-sm text-text-muted max-w-xs">Your feedback directly influences the Yacht Labs engine.</p>
               </div>
             </div>
           ) : (
             <div className="space-y-8">
               <div className="space-y-4 text-center">
-                <h3 className="text-xl font-sans font-medium text-zinc-100 leading-tight">
+                <h3 className="text-xl font-sans font-medium text-text-primary leading-tight">
                   On a scale of 1-10, how much time did Yacht Labs save you today?
                 </h3>
-                <p className="text-xs text-zinc-500">1 = None, 10 = Hours of work saved.</p>
+                <p className="text-xs text-text-muted">1 = None, 10 = Hours of work saved.</p>
               </div>
 
               <div className="flex justify-between gap-2">
@@ -95,8 +95,8 @@ export default function SentimentSurvey({ deploymentId, projectId, onClose }: Se
                     onClick={() => setRating(num)}
                     className={`w-10 h-10 rounded-xl font-mono text-xs font-bold transition-all flex items-center justify-center ${
                       (hoverRating !== null ? num <= hoverRating : rating !== null && num <= rating)
-                        ? 'bg-zinc-100 text-zinc-950 scale-110'
-                        : 'bg-zinc-800 text-zinc-500 hover:bg-zinc-700'
+                        ? 'tech-button scale-110'
+                        : 'bg-surface-hover text-text-muted hover:bg-surface'
                     }`}
                   >
                     {num}
@@ -107,7 +107,7 @@ export default function SentimentSurvey({ deploymentId, projectId, onClose }: Se
               <button
                 onClick={handleSubmit}
                 disabled={isSubmitting || rating === null}
-                className="w-full py-5 bg-zinc-100 text-zinc-950 rounded-2xl font-mono uppercase text-xs font-bold tracking-widest hover:bg-zinc-300 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                className="tech-button w-full py-5 rounded-2xl font-mono uppercase text-xs font-bold tracking-widest disabled:opacity-50 transition-all flex items-center justify-center gap-2"
               >
                 {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Star size={16} />}
                 {isSubmitting ? 'Submitting...' : 'Submit Feedback'}

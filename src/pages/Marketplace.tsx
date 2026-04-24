@@ -536,11 +536,11 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
   const getPriceDisplay = (price: number) => {
     if (price === 0) return <span className="text-emerald-400 font-mono text-xs uppercase tracking-widest">Free</span>;
     if (price === -1) return <span className="text-purple-400 font-mono text-xs uppercase tracking-widest flex items-center gap-1"><Zap size={10} /> Pro</span>;
-    return <span className={`font-mono text-xs uppercase tracking-widest ${profile?.isPro ? 'text-[#555555] line-through' : 'text-white'}`}>${price}</span>;
+    return <span className={`font-mono text-xs uppercase tracking-widest ${profile?.isPro ? 'text-text-muted line-through' : 'text-text-primary'}`}>${price}</span>;
   };
 
   return (
-    <div className={`min-h-screen bg-[#050505] text-white ${!profile ? 'pt-24' : ''}`}>
+    <div className={`min-h-screen bg-bg text-text-primary ${!profile ? 'pt-24' : ''}`}>
       {!profile && <Navbar />}
 
       <div className="max-w-7xl mx-auto px-6 py-12">
@@ -550,23 +550,23 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
             <Store className="text-[#0074D9]" size={32} />
             <h1 className="text-4xl font-mono uppercase tracking-tighter">Marketplace</h1>
           </div>
-          <p className="text-[#888888] font-light max-w-2xl text-lg">
+          <p className="text-text-secondary font-light max-w-2xl text-lg">
             Discover high-quality, ready-to-use project templates, growth systems, and AI workflows. 
             Deploy them instantly into your workspace.
           </p>
         </div>
 
         {/* Filters & Search */}
-        <div className="flex flex-col md:flex-row gap-4 mb-12 items-center justify-between bg-[#0A0A0A] p-4 rounded-xl border border-[#222222]">
+        <div className="flex flex-col md:flex-row gap-4 mb-12 items-center justify-between bg-surface p-4 rounded-xl border border-border">
           <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 hide-scrollbar">
             {categories.map(cat => (
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
                 className={`px-4 py-2 rounded-lg font-mono text-xs uppercase tracking-widest whitespace-nowrap transition-all ${
-                  activeCategory === cat 
-                    ? 'bg-[#111111] text-white border border-[#333333]' 
-                    : 'text-[#888888] hover:text-white border border-transparent hover:bg-[#111111]'
+                  activeCategory === cat
+                    ? 'bg-bg text-text-primary border border-border'
+                    : 'text-text-secondary hover:text-text-primary border border-transparent hover:bg-bg'
                 }`}
               >
                 {cat}
@@ -574,13 +574,13 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
             ))}
           </div>
           <div className="relative w-full md:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555555]" size={16} />
-            <input 
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={16} />
+            <input
               type="text"
               placeholder="Search assets..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#111111] border border-[#222222] rounded-lg py-2 pl-10 pr-4 text-sm text-white placeholder:text-[#555555] focus:outline-none focus:border-[#0074D9] transition-colors font-mono"
+              className="tech-input py-2 pl-10 pr-4"
             />
           </div>
         </div>
@@ -588,7 +588,7 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
         {/* Grid */}
         {loading ? (
           <div className="flex justify-center py-32">
-            <div className="w-8 h-8 border-2 border-[#333333] border-t-[#0074D9] rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-border border-t-accent rounded-full animate-spin" />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -601,10 +601,10 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: index * 0.05 }}
                   onClick={() => setSelectedItem(item)}
-                  className="group bg-[#0A0A0A] border border-[#222222] rounded-xl overflow-hidden cursor-pointer hover:border-[#0074D9]/50 hover:shadow-[0_0_20px_rgba(0,116,217,0.05)] transition-all flex flex-col h-full"
+                  className="group bg-surface border border-border rounded-xl overflow-hidden cursor-pointer hover:border-accent/50 hover:shadow-[0_0_20px_rgba(0,116,217,0.05)] transition-all flex flex-col h-full"
                 >
                   {/* Preview Area */}
-                  <div className="aspect-video bg-black border-b border-[#222222] relative group-hover:bg-[#050505] transition-colors overflow-hidden">
+                  <div className="aspect-video bg-bg border-b border-border relative group-hover:bg-surface-hover transition-colors overflow-hidden">
                     {item.files?.['index.html'] ? (
                         <iframe 
                             srcDoc={item.files['index.html']}
@@ -623,28 +623,28 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
 
                   <div className="p-6 flex-1">
                     <div className="flex items-start justify-between mb-4">
-                      <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${item.bgColor || 'bg-[#111111]'}`}>
+                      <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${item.bgColor || 'bg-surface-hover'}`}>
                         <Icon className={item.color || 'text-white'} size={24} />
                       </div>
-                      <div className="bg-[#111111] border border-[#222222] px-3 py-1 rounded-full">
+                      <div className="bg-bg border border-border px-3 py-1 rounded-full">
                         {getPriceDisplay(item.price)}
                       </div>
                     </div>
                     <h3 className="text-xl font-mono uppercase tracking-tight mb-2 group-hover:text-[#0074D9] transition-colors">{item.title}</h3>
-                    <p className="text-[#888888] text-sm font-light line-clamp-3 mb-4">{item.description}</p>
+                    <p className="text-text-secondary text-sm font-light line-clamp-3 mb-4">{item.description}</p>
                   </div>
-                  <div className="px-6 py-4 border-t border-[#222222] bg-[#080808] flex items-center justify-between">
+                  <div className="px-6 py-4 border-t border-border bg-bg flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-1.5 text-[#555555] text-xs font-mono">
+                      <div className="flex items-center gap-1.5 text-text-muted text-xs font-mono">
                         <Download size={14} />
                         {item.metrics?.installs.toLocaleString() || 0}
                       </div>
-                      <div className="flex items-center gap-1.5 text-[#555555] text-xs font-mono">
+                      <div className="flex items-center gap-1.5 text-text-muted text-xs font-mono">
                         <Star size={14} />
                         {item.metrics?.engagement || 0}%
                       </div>
                     </div>
-                    <span className="text-xs font-mono uppercase tracking-widest text-[#555555]">{item.category}</span>
+                    <span className="text-xs font-mono uppercase tracking-widest text-text-muted">{item.category}</span>
                   </div>
                 </motion.div>
               );
@@ -653,10 +653,10 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
         )}
 
         {filteredItems.length === 0 && !loading && (
-          <div className="text-center py-32 border border-dashed border-[#222222] rounded-xl">
-            <Search className="mx-auto text-[#333333] mb-4" size={48} />
-            <h3 className="text-xl font-mono uppercase tracking-tight text-[#888888] mb-2">No items found</h3>
-            <p className="text-[#555555] font-light">Try adjusting your search or filters.</p>
+          <div className="text-center py-32 border border-dashed border-border rounded-xl">
+            <Search className="mx-auto text-border-hover mb-4" size={48} />
+            <h3 className="text-xl font-mono uppercase tracking-tight text-text-secondary mb-2">No items found</h3>
+            <p className="text-text-muted font-light">Try adjusting your search or filters.</p>
           </div>
         )}
       </div>
@@ -676,41 +676,41 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-4xl max-h-[90vh] bg-[#0A0A0A] border border-[#222222] rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row"
+              className="relative w-full max-w-4xl max-h-[90vh] bg-surface border border-border rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row"
             >
               {/* Left Column: Info */}
-              <div className="flex-1 p-8 overflow-y-auto border-r border-[#222222]">
+              <div className="flex-1 p-8 overflow-y-auto border-r border-border">
                 <button 
                   onClick={() => setSelectedItem(null)}
-                  className="absolute top-4 right-4 md:hidden text-[#555555] hover:text-white"
+                  className="absolute top-4 right-4 md:hidden text-text-muted hover:text-text-primary"
                 >
                   <X size={24} />
                 </button>
                 
                 <div className="flex items-center gap-3 mb-6">
-                  <span className="px-3 py-1 bg-[#111111] border border-[#222222] rounded-full text-xs font-mono uppercase tracking-widest text-[#888888]">
+                  <span className="px-3 py-1 bg-bg border border-border rounded-full text-xs font-mono uppercase tracking-widest text-text-secondary">
                     {selectedItem.category}
                   </span>
-                  <span className="text-xs font-mono text-[#555555]">by {selectedItem.author}</span>
+                  <span className="text-xs font-mono text-text-muted">by {selectedItem.author}</span>
                 </div>
 
                 <h2 className="text-3xl font-mono uppercase tracking-tighter mb-4">{selectedItem.title}</h2>
-                <p className="text-[#888888] font-light text-lg mb-8 leading-relaxed">
+                <p className="text-text-secondary font-light text-lg mb-8 leading-relaxed">
                   {selectedItem.description}
                 </p>
 
                 <div className="space-y-6">
                   <div>
-                    <h4 className="text-xs font-mono uppercase tracking-widest text-[#555555] mb-3">What's Included</h4>
+                    <h4 className="text-xs font-mono uppercase tracking-widest text-text-muted mb-3">What's Included</h4>
                     <ul className="space-y-2">
                       {selectedItem.files && Object.keys(selectedItem.files).map(file => (
-                        <li key={file} className="flex items-center gap-2 text-sm text-[#cccccc] font-mono bg-[#111111] p-2 rounded-lg border border-[#222222]">
-                          <Code2 size={16} className="text-[#0074D9]" />
+                        <li key={file} className="flex items-center gap-2 text-sm text-text-primary font-mono bg-bg p-2 rounded-lg border border-border">
+                          <Code2 size={16} className="text-accent" />
                           {file}
                         </li>
                       ))}
                       {!selectedItem.files && (
-                        <li className="flex items-center gap-2 text-sm text-[#cccccc] font-mono bg-[#111111] p-2 rounded-lg border border-[#222222]">
+                        <li className="flex items-center gap-2 text-sm text-text-primary font-mono bg-bg p-2 rounded-lg border border-border">
                           <LayoutTemplate size={16} className="text-[#0074D9]" />
                           Full Project Architecture
                         </li>
@@ -719,21 +719,21 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-mono uppercase tracking-widest text-[#555555] mb-3">Social Proof</h4>
+                    <h4 className="text-xs font-mono uppercase tracking-widest text-text-muted mb-3">Social Proof</h4>
                     <div className="grid grid-cols-3 gap-4">
-                      <div className="bg-[#111111] border border-[#222222] p-4 rounded-xl text-center">
-                        <div className="text-2xl font-mono text-white mb-1">{selectedItem.metrics?.installs.toLocaleString() || 0}</div>
-                        <div className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Installs</div>
+                      <div className="bg-bg border border-border p-4 rounded-xl text-center">
+                        <div className="text-2xl font-mono text-text-primary mb-1">{selectedItem.metrics?.installs.toLocaleString() || 0}</div>
+                        <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Installs</div>
                       </div>
-                      <div className="bg-[#111111] border border-[#222222] p-4 rounded-xl text-center">
-                        <div className="text-2xl font-mono text-white mb-1">{selectedItem.metrics?.engagement || 0}%</div>
-                        <div className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Engagement</div>
+                      <div className="bg-bg border border-border p-4 rounded-xl text-center">
+                        <div className="text-2xl font-mono text-text-primary mb-1">{selectedItem.metrics?.engagement || 0}%</div>
+                        <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Engagement</div>
                       </div>
-                      <div className="bg-[#111111] border border-[#222222] p-4 rounded-xl text-center">
+                      <div className="bg-bg border border-border p-4 rounded-xl text-center">
                         <div className="text-2xl font-mono text-emerald-400 mb-1">
                           ${selectedItem.metrics?.revenue >= 1000 ? `${(selectedItem.metrics.revenue / 1000).toFixed(1)}k` : selectedItem.metrics?.revenue || 0}
                         </div>
-                        <div className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Gen. Rev</div>
+                        <div className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Gen. Rev</div>
                       </div>
                     </div>
                   </div>
@@ -741,17 +741,17 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
               </div>
 
               {/* Right Column: Action */}
-              <div className="w-full md:w-80 bg-[#080808] p-8 flex flex-col relative">
+              <div className="w-full md:w-80 bg-bg p-8 flex flex-col relative">
                 <button 
                   onClick={() => setSelectedItem(null)}
-                  className="absolute top-4 right-4 hidden md:block text-[#555555] hover:text-white transition-colors"
+                  className="absolute top-4 right-4 hidden md:block text-text-muted hover:text-text-primary transition-colors"
                 >
                   <X size={24} />
                 </button>
 
                 <div className="flex-1 flex flex-col justify-center">
                   <div className="text-center mb-8">
-                    <div className="text-sm font-mono uppercase tracking-widest text-[#555555] mb-2">Price</div>
+                    <div className="text-sm font-mono uppercase tracking-widest text-text-muted mb-2">Price</div>
                     <div className="text-4xl font-mono tracking-tighter">
                       {selectedItem.price === 0 ? 'Free' : selectedItem.price === -1 ? 'Pro Only' : `$${selectedItem.price}`}
                     </div>
@@ -761,11 +761,11 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
                     onClick={() => handleDeploy(selectedItem)}
                     disabled={isDeploying}
                     className={`w-full py-4 rounded-xl font-mono text-sm uppercase tracking-widest font-bold flex items-center justify-center gap-2 transition-all ${
-                      isDeploying 
-                        ? 'bg-[#333333] text-[#888888] cursor-not-allowed'
+                      isDeploying
+                        ? 'bg-surface-hover text-text-muted cursor-not-allowed'
                         : selectedItem.price === -1 && !profile?.isPro
                           ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20 hover:bg-purple-500/20'
-                          : 'bg-white text-black hover:bg-zinc-200 hover:scale-[1.02]'
+                          : 'tech-button'
                     }`}
                   >
                     {isDeploying ? (
@@ -784,15 +784,15 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
                   </button>
 
                   <div className="mt-6 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#888888]">
+                    <div className="flex items-center gap-2 text-xs font-mono text-text-secondary">
                       <CheckCircle size={14} className="text-emerald-400" />
                       One-click deployment
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#888888]">
+                    <div className="flex items-center gap-2 text-xs font-mono text-text-secondary">
                       <CheckCircle size={14} className="text-emerald-400" />
                       Full source code access
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#888888]">
+                    <div className="flex items-center gap-2 text-xs font-mono text-text-secondary">
                       <CheckCircle size={14} className="text-emerald-400" />
                       Pre-configured architecture
                     </div>
