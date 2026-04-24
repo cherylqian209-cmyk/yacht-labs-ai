@@ -1131,7 +1131,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                 srcDoc={sourceCode}
                 title="Design Stage"
                 className="w-full h-full border-none"
-                sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
+                sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
                 onLoad={() => {
                   iframeRef.current?.contentWindow?.postMessage({
                     type: 'YACHT_APPLY_GLOBAL_STYLES',

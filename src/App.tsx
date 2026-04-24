@@ -268,11 +268,11 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-bg flex items-center justify-center">
-        <motion.div
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <motion.div 
           animate={{ rotate: 360 }}
           transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-          className="w-8 h-8 border-2 border-border border-t-text-primary rounded-full"
+          className="w-8 h-8 border-2 border-zinc-800 border-t-zinc-100 rounded-full"
         />
       </div>
     );

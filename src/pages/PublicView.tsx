@@ -380,25 +380,6 @@ export default function PublicView() {
 
     let assembed = mainFile.content;
 
-    // Inject process.env for AI-enabled prototypes
-    const apiKey = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || '';
-    const envScript = `
-      <script>
-        window.process = window.process || {};
-        window.process.env = window.process.env || {};
-        window.process.env.GEMINI_API_KEY = ${JSON.stringify(apiKey)};
-        window.process.env.API_KEY = ${JSON.stringify(apiKey)};
-      </script>
-    `;
-    
-    if (assembed.includes('<head>')) {
-      assembed = assembed.replace('<head>', `<head>${envScript}`);
-    } else if (assembed.includes('<html>')) {
-      assembed = assembed.replace('<html>', `<html><head>${envScript}</head>`);
-    } else {
-      assembed = envScript + assembed;
-    }
-
     // Inline CSS
     allFiles.forEach(file => {
       if (file.name.endsWith('.css')) {
@@ -639,19 +620,19 @@ export default function PublicView() {
                           srcDoc={assembleHtml(files[activeFileIndex], files)}
                           className="w-full h-full bg-white border-none"
                           title="Prototype Preview"
-                          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
+                          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
                           onLoad={(e) => {
                             const iframe = e.target as HTMLIFrameElement;
                             iframe.contentWindow?.focus();
                           }}
                         />
                         {deployment.ownerPlan !== 'pro' && (
-                          <div className="absolute bottom-4 right-4 z-50 pointer-events-none">
+                          <div className="absolute bottom-4 right-4 z-50">
                             <a 
                               href={window.location.origin} 
                               target="_blank" 
                               rel="noreferrer"
-                              className="flex items-center gap-2 px-3 py-2 bg-white/90 backdrop-blur-sm border border-zinc-200 rounded-lg shadow-sm hover:bg-white transition-all group pointer-events-auto"
+                              className="flex items-center gap-2 px-3 py-2 bg-white/90 backdrop-blur-sm border border-zinc-200 rounded-lg shadow-sm hover:bg-white transition-all group"
                             >
                               <YachtLogo className="w-4 h-4 text-[#0074D9]" />
                               <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-900 font-bold">Built with Yacht Labs</span>
@@ -699,7 +680,7 @@ export default function PublicView() {
                         srcDoc={assembleHtml(files[activeFileIndex], files)}
                         className="w-full h-full border-none"
                         title="Prototype Presentation"
-                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
                         onLoad={(e) => {
                           const iframe = e.target as HTMLIFrameElement;
                           iframe.contentWindow?.focus();
