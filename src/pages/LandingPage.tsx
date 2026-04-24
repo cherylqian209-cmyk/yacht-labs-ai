@@ -657,7 +657,7 @@ export default function LandingPage() {
           {/* Featured Post */}
           <div className="mb-8">
             <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-surface border border-border rounded-[32px] overflow-hidden hover:border-accent/50 transition-all">
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-bg/80 z-10" />
+              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
               <img 
                 src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1200&h=600" 
                 alt="Code on a screen" 

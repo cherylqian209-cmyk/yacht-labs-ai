@@ -26,7 +26,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   
   /* Light Mode Variables */
   --bg: #F5F5F3; /* Warm off-white */
@@ -41,6 +41,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+
   /* Dark Mode Variables */
   --bg: #050505;
   --surface: #111111;

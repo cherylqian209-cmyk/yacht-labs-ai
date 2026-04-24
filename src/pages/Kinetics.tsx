@@ -1326,21 +1326,21 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="absolute bottom-20 right-0 w-80 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl overflow-hidden flex flex-col"
+              className="absolute bottom-20 right-0 w-80 bg-surface border border-border rounded shadow-2xl overflow-hidden flex flex-col"
             >
-              <div className="p-6 bg-[#111111] border-b border-[#222222]">
+              <div className="p-6 bg-surface border-b border-border">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-[#001F3F] border border-[#0074D9]/30 rounded-lg flex items-center justify-center text-[#0074D9]">
                     <Sparkles size={16} />
                   </div>
                   <div>
-                    <h3 className="tech-label text-white">Ship Assistant</h3>
-                    <p className="text-[8px] text-[#555555] uppercase tracking-widest">Support & Feedback</p>
+                    <h3 className="tech-label text-text-primary">Ship Assistant</h3>
+                    <p className="text-[8px] text-text-muted uppercase tracking-widest">Support & Feedback</p>
                   </div>
                 </div>
               </div>
               <div className="p-6 space-y-4">
-                <p className="text-[10px] text-[#888888] leading-relaxed">
+                <p className="text-[10px] text-text-secondary leading-relaxed">
                   Need help with your deployment or have a technical question? Send a message to our support team.
                 </p>
                 <textarea 
