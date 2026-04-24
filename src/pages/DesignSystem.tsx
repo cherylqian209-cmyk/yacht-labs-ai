@@ -776,39 +776,39 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-zinc-500 font-mono text-xs uppercase tracking-widest bg-black">
+      <div className="h-full flex items-center justify-center text-text-muted font-mono text-xs uppercase tracking-widest bg-bg">
         Initialize project context to activate Design Identity
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-black text-white font-sans selection:bg-[#0074D9]">
+    <div className="h-screen flex flex-col bg-bg text-text-primary font-sans selection:bg-[#0074D9]">
       {/* Top Bar */}
-      <header className="h-16 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-xl px-8 flex items-center justify-between z-50">
+      <header className="h-16 border-b border-border bg-surface/80 backdrop-blur-xl px-8 flex items-center justify-between z-50">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
              <div>
-               <h1 className="text-sm font-mono uppercase tracking-widest text-white leading-none">Design Lab</h1>
-               <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest mt-1">{project?.name || 'Loading Project...'}</p>
+               <h1 className="text-sm font-mono uppercase tracking-widest text-text-primary leading-none">Design Lab</h1>
+               <p className="text-[9px] font-mono text-text-muted uppercase tracking-widest mt-1">{project?.name || 'Loading Project...'}</p>
              </div>
           </div>
-          <div className="h-6 w-px bg-zinc-900" />
-          <div className="flex items-center bg-zinc-900 rounded-lg p-1 border border-zinc-800">
-            <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={14} /></button>
-            <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={14} /></button>
-            <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={14} /></button>
+          <div className="h-6 w-px bg-border" />
+          <div className="flex items-center bg-surface rounded-lg p-1 border border-border">
+            <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Monitor size={14} /></button>
+            <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Tablet size={14} /></button>
+            <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Smartphone size={14} /></button>
           </div>
-          <div className="h-6 w-px bg-zinc-900" />
+          <div className="h-6 w-px bg-border" />
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Build Cache:</span>
-            <select 
+            <span className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Build Cache:</span>
+            <select
               onChange={(e) => {
                 const b = projectBuilds.find(build => build.id === e.target.value);
                 if (b) handleSelectBuild(b);
               }}
               value={lastBuild?.docId || ''}
-              className="bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-white px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
+              className="bg-surface border border-border text-[10px] font-mono text-text-primary px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
             >
               <option value="" disabled>Select Version</option>
               {projectBuilds.map(b => (
@@ -822,13 +822,13 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
 
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 mr-4">
-             <button className="p-2 text-zinc-600 hover:text-white transition-colors"><Undo2 size={16} /></button>
-             <button className="p-2 text-zinc-600 hover:text-white transition-colors"><Redo2 size={16} /></button>
+             <button className="p-2 text-text-muted hover:text-text-primary transition-colors"><Undo2 size={16} /></button>
+             <button className="p-2 text-text-muted hover:text-text-primary transition-colors"><Redo2 size={16} /></button>
           </div>
-          <button 
+          <button
             onClick={syncChanges}
             disabled={isSaving}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest text-white hover:bg-zinc-800 transition-all disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-surface border border-border rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest text-text-primary hover:bg-surface-hover transition-all disabled:opacity-50"
           >
             {isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}
             Sync
@@ -845,17 +845,17 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel: Navigation & Global Styles */}
-        <aside className="w-80 border-r border-zinc-900 bg-zinc-950 flex flex-col overflow-hidden">
-          <div className="flex border-b border-zinc-900 bg-black/40">
+        <aside className="w-80 border-r border-border bg-surface flex flex-col overflow-hidden">
+          <div className="flex border-b border-border bg-bg/40">
              {[
                { id: 'pages', icon: Layout, label: 'Tree' },
                { id: 'styles', icon: Palette, label: 'Brand' },
                { id: 'assets', icon: ImageIcon, label: 'Media' }
              ].map(t => (
-               <button 
+               <button
                  key={t.id}
                  onClick={() => setActiveTab(t.id as any)}
-                 className={`flex-1 py-4 flex flex-col items-center gap-1 transition-all ${activeTab === t.id ? 'bg-zinc-900 text-[#0074D9] border-b-2 border-[#0074D9]' : 'text-zinc-600 hover:text-zinc-400'}`}
+                 className={`flex-1 py-4 flex flex-col items-center gap-1 transition-all ${activeTab === t.id ? 'bg-surface-hover text-[#0074D9] border-b-2 border-[#0074D9]' : 'text-text-muted hover:text-text-secondary'}`}
                >
                  <t.icon size={14} />
                  <span className="text-[8px] font-mono uppercase tracking-widest">{t.label}</span>
@@ -868,7 +868,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
               <div className="space-y-8 animate-in fade-in duration-500">
                 {/* Theme Selector Section */}
                 <section className="space-y-4">
-                  <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center justify-between">
+                  <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest flex items-center justify-between">
                     <span>Identity Presets</span>
                     <span className="text-[8px] opacity-70">Project Mode: {config.theme}</span>
                   </label>
@@ -880,8 +880,8 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                         onClick={() => applyTheme(key)}
                         className={`group relative flex flex-col text-left border rounded-xl overflow-hidden transition-all duration-300 ${
                           config.theme === key 
-                            ? 'border-[#0074D9] ring-1 ring-[#0074D9] bg-[#0074D9]/5' 
-                            : 'border-zinc-900 bg-zinc-900/20 hover:border-zinc-700 hover:bg-zinc-900/40'
+                            ? 'border-[#0074D9] ring-1 ring-[#0074D9] bg-[#0074D9]/5'
+                            : 'border-border bg-surface/20 hover:border-border-hover hover:bg-surface/40'
                         }`}
                       >
                         {/* Visual Preview Thumbnail */}
@@ -929,10 +929,10 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                         </div>
 
                         <div className="p-3 space-y-1">
-                          <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-white">
+                          <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-text-primary">
                             {theme.name}
                           </h4>
-                          <p className="text-[8px] text-zinc-500 font-sans leading-tight line-clamp-2">
+                          <p className="text-[8px] text-text-muted font-sans leading-tight line-clamp-2">
                             {theme.description}
                           </p>
                         </div>
@@ -950,15 +950,15 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                 </section>
 
                 <section className="pt-4">
-                  <button 
+                  <button
                     onClick={() => setCustomizeExpanded(!customizeExpanded)}
-                    className="w-full flex items-center justify-between py-3 px-4 bg-zinc-900/50 border border-zinc-800 rounded-xl group hover:border-zinc-700 transition-all"
+                    className="w-full flex items-center justify-between py-3 px-4 bg-surface/50 border border-border rounded-xl group hover:border-border-hover transition-all"
                   >
-                    <div className="flex items-center gap-2 text-zinc-400 group-hover:text-white transition-colors">
+                    <div className="flex items-center gap-2 text-text-secondary group-hover:text-text-primary transition-colors">
                       <Settings2 size={14} />
                       <span className="text-[10px] font-mono uppercase tracking-widest">Advanced Customization</span>
                     </div>
-                    <ChevronRight size={14} className={`text-zinc-600 transition-transform duration-300 ${customizeExpanded ? 'rotate-90' : ''}`} />
+                    <ChevronRight size={14} className={`text-text-muted transition-transform duration-300 ${customizeExpanded ? 'rotate-90' : ''}`} />
                   </button>
 
                   <AnimatePresence>
@@ -971,7 +971,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                       >
                         <div className="space-y-8 pt-8 px-1">
                           <div className="space-y-4">
-                             <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest flex items-center justify-between">
+                             <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest flex items-center justify-between">
                                <span>Primitive Tokens</span>
                                <button 
                                  onClick={() => config.theme !== 'custom' && applyTheme(config.theme as any)}
@@ -983,19 +983,19 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                              <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                                {Object.entries(config.tokens).map(([key, value]) => (
                                  <div key={key} className="space-y-1.5">
-                                   <span className="text-[8px] font-mono uppercase text-zinc-500">{key}</span>
+                                   <span className="text-[8px] font-mono uppercase text-text-muted">{key}</span>
                                    <div className="flex items-center gap-2 group">
-                                     <input 
-                                         type="color" 
+                                     <input
+                                         type="color"
                                          value={value}
                                          onChange={(e) => updateToken(key as any, e.target.value)}
-                                         className="w-5 h-5 rounded-sm border border-zinc-800 cursor-pointer bg-transparent"
+                                         className="w-5 h-5 rounded-sm border border-border cursor-pointer bg-transparent"
                                       />
-                                      <input 
-                                         type="text" 
+                                      <input
+                                         type="text"
                                          value={value}
                                          onChange={(e) => updateToken(key as any, e.target.value)}
-                                         className="bg-zinc-900 border border-zinc-800 text-[9px] font-mono uppercase p-1 w-full text-zinc-400 rounded focus:border-[#0074D9] outline-none"
+                                         className="bg-surface border border-border text-[9px] font-mono uppercase p-1 w-full text-text-secondary rounded focus:border-[#0074D9] outline-none"
                                       />
                                    </div>
                                  </div>
@@ -1003,15 +1003,15 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                              </div>
                           </div>
 
-                          <div className="space-y-4 pt-8 border-t border-zinc-900">
-                            <label className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Typography Matrix</label>
+                          <div className="space-y-4 pt-8 border-t border-border">
+                            <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Typography Matrix</label>
                             <div className="space-y-4">
                                <div className="space-y-2">
-                                 <span className="text-[8px] font-mono uppercase text-zinc-500">Heading Definition</span>
-                                 <select 
+                                 <span className="text-[8px] font-mono uppercase text-text-muted">Heading Definition</span>
+                                 <select
                                    value={config.typography.heading}
                                    onChange={(e) => updateTypography('heading', e.target.value)}
-                                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase p-3 text-white focus:ring-1 focus:ring-[#0074D9] outline-none"
+                                   className="w-full bg-surface border border-border rounded-lg text-[10px] font-mono uppercase p-3 text-text-primary focus:ring-1 focus:ring-[#0074D9] outline-none"
                                  >
                                     <option>Inter</option>
                                     <option>Space Grotesk</option>
@@ -1021,11 +1021,11 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                                  </select>
                                </div>
                                <div className="space-y-2">
-                                 <span className="text-[8px] font-mono uppercase text-zinc-500">Body Definition</span>
-                                 <select 
+                                 <span className="text-[8px] font-mono uppercase text-text-muted">Body Definition</span>
+                                 <select
                                    value={config.typography.body}
                                    onChange={(e) => updateTypography('body', e.target.value)}
-                                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase p-3 text-white focus:ring-1 focus:ring-[#0074D9] outline-none"
+                                   className="w-full bg-surface border border-border rounded-lg text-[10px] font-mono uppercase p-3 text-text-primary focus:ring-1 focus:ring-[#0074D9] outline-none"
                                  >
                                     <option>Inter</option>
                                     <option>Outfit</option>

@@ -492,7 +492,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                     }
                   }}
                   placeholder="Request changes to the build..."
-                  className="w-full h-32 bg-[#0A0A0A] border border-[#222222] rounded-xl p-4 text-xs text-white focus:outline-none focus:border-[#0074D9] placeholder:text-zinc-700 resize-none font-sans"
+                  className="w-full h-32 bg-surface border border-border rounded-xl p-4 text-xs text-text-primary focus:outline-none focus:border-[#0074D9] placeholder:text-text-muted resize-none font-sans"
                 />
                 <button 
                   onClick={handleChatEdit}
@@ -503,57 +503,57 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                 </button>
               </div>
               <div className="flex justify-between items-center px-1">
-                <button onClick={clearHistory} className="text-[8px] font-mono text-zinc-700 uppercase hover:text-white flex items-center gap-1">
+                <button onClick={clearHistory} className="text-[8px] font-mono text-text-muted uppercase hover:text-text-primary flex items-center gap-1">
                   <History size={10} /> Clear Logs
                 </button>
-                <p className="text-[8px] font-mono text-zinc-800 uppercase italic">v3.0 Synthesis</p>
+                <p className="text-[8px] font-mono text-text-muted uppercase italic">v3.0 Synthesis</p>
               </div>
             </div>
           </div>
         </div>
-        <div className="p-6 border-t border-zinc-900 bg-zinc-950/50 flex flex-col gap-3">
-          <button onClick={handleSave} disabled={isSaving} className="w-full h-12 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-zinc-400 hover:text-white hover:border-zinc-700 flex items-center justify-center gap-2 transition-all disabled:opacity-50">{isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}Sync State</button>
+        <div className="p-6 border-t border-border bg-surface/50 flex flex-col gap-3">
+          <button onClick={handleSave} disabled={isSaving} className="w-full h-12 bg-surface border border-border rounded-lg text-[10px] font-mono uppercase tracking-widest text-text-secondary hover:text-text-primary hover:border-border-hover flex items-center justify-center gap-2 transition-all disabled:opacity-50">{isSaving ? <RefreshCw className="animate-spin" size={12} /> : <Save size={12} />}Sync State</button>
           <button onClick={handlePublish} disabled={isPublishing} className="w-full h-12 bg-[#0074D9] rounded-lg text-[10px] font-mono uppercase tracking-[0.2em] font-bold text-white hover:bg-[#0074D9]/80 shadow-[0_0_20px_rgba(0,116,217,0.3)] flex items-center justify-center gap-2 transition-all disabled:opacity-50">Publish to Ship</button>
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col min-w-0 bg-black">
-        <header className="h-16 border-b border-zinc-900 px-8 flex items-center justify-between bg-zinc-950/50 backdrop-blur-xl">
+      <main className="flex-1 flex flex-col min-w-0 bg-bg">
+        <header className="h-16 border-b border-border px-8 flex items-center justify-between bg-surface/50 backdrop-blur-xl">
           <div className="flex items-center gap-6">
-            <div className="flex items-center bg-zinc-900 rounded-lg p-1 border border-zinc-800">
-              <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Monitor size={16} /></button>
-              <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={16} /></button>
-              <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={16} /></button>
+            <div className="flex items-center bg-surface rounded-lg p-1 border border-border">
+              <button onClick={() => setViewDevice('desktop')} className={`p-2 rounded transition-all ${viewDevice === 'desktop' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Monitor size={16} /></button>
+              <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Tablet size={16} /></button>
+              <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-surface-hover text-text-primary' : 'text-text-muted hover:text-text-secondary'}`}><Smartphone size={16} /></button>
             </div>
-            <div className="h-6 w-px bg-zinc-900" />
-            <div className="flex items-center gap-1 bg-zinc-900 rounded-lg p-1 border border-zinc-800">
-              <button 
-                onClick={handleUndo} 
+            <div className="h-6 w-px bg-border" />
+            <div className="flex items-center gap-1 bg-surface rounded-lg p-1 border border-border">
+              <button
+                onClick={handleUndo}
                 disabled={historyIndex <= 0}
-                className="p-2 rounded text-zinc-600 hover:text-zinc-400 disabled:opacity-30 transition-all"
+                className="p-2 rounded text-text-muted hover:text-text-secondary disabled:opacity-30 transition-all"
                 title="Undo"
               >
                 <Undo2 size={16} />
               </button>
-              <button 
-                onClick={handleRedo} 
+              <button
+                onClick={handleRedo}
                 disabled={historyIndex >= historyStack.length - 1}
-                className="p-2 rounded text-zinc-600 hover:text-zinc-400 disabled:opacity-30 transition-all"
+                className="p-2 rounded text-text-muted hover:text-text-secondary disabled:opacity-30 transition-all"
                 title="Redo"
               >
                 <Redo2 size={16} />
               </button>
             </div>
-            <div className="h-6 w-px bg-zinc-900" />
+            <div className="h-6 w-px bg-border" />
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest">Build Cache:</span>
-              <select 
+              <span className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Build Cache:</span>
+              <select
                 onChange={(e) => {
                   const b = projectBuilds.find(build => build.id === e.target.value);
                   if (b) handleSelectBuild(b);
                 }}
                 value={lastBuild?.docId || ''}
-                className="bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-white px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
+                className="bg-surface border border-border text-[10px] font-mono text-text-primary px-3 py-1 rounded-lg focus:outline-none focus:border-[#0074D9]"
               >
                 <option value="" disabled>Select Version</option>
                 {projectBuilds.map(b => (
@@ -566,24 +566,24 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
           </div>
         </header>
 
-        <div className="grow overflow-hidden bg-[#050505] flex justify-center items-center">
+        <div className="grow overflow-hidden bg-bg flex justify-center items-center">
           {isLoading ? (
             <div className="flex flex-col items-center gap-4">
               <RefreshCw className="animate-spin text-[#0074D9]" size={32} />
-              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Synthesizing Preview Stage...</p>
+              <p className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Synthesizing Preview Stage...</p>
             </div>
           ) : !sourceCode ? (
              <div className="flex flex-col items-center gap-6 p-12 text-center max-w-sm">
-               <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center">
-                 <Zap className="text-zinc-600" size={32} />
+               <div className="w-16 h-16 bg-surface border border-border rounded-2xl flex items-center justify-center">
+                 <Zap className="text-text-muted" size={32} />
                </div>
                <div className="space-y-2">
-                 <h3 className="text-sm font-mono uppercase tracking-widest text-white">No Build Detected</h3>
-                 <p className="text-[10px] text-zinc-500 font-sans leading-relaxed">Initials synthesis must be completed in the Build module before refinement can begin.</p>
+                 <h3 className="text-sm font-mono uppercase tracking-widest text-text-primary">No Build Detected</h3>
+                 <p className="text-[10px] text-text-muted font-sans leading-relaxed">Initials synthesis must be completed in the Build module before refinement can begin.</p>
                </div>
-               <button 
+               <button
                  onClick={() => navigate(`/studio/build?project=${projectId}`)}
-                 className="px-6 py-3 bg-zinc-900 border border-zinc-800 rounded-lg text-[10px] font-mono uppercase tracking-widest text-white hover:border-zinc-600 transition-all"
+                 className="px-6 py-3 bg-surface border border-border rounded-lg text-[10px] font-mono uppercase tracking-widest text-text-primary hover:border-border-hover transition-all"
                >
                  Go to Build Engine
                </button>

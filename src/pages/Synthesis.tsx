@@ -701,26 +701,26 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel: Inputs */}
-        <div className="w-full md:w-[400px] border-r border-zinc-900 flex flex-col bg-zinc-950 no-scrollbar shrink-0 relative">
+        <div className="w-full md:w-[400px] border-r border-border flex flex-col bg-bg no-scrollbar shrink-0 relative">
           <AnimatePresence>
             {showHistory && (
               <motion.div 
                 initial={{ x: -400 }}
                 animate={{ x: 0 }}
                 exit={{ x: -400 }}
-                className="absolute inset-0 bg-[#050505] z-50 border-r border-[#222222] flex flex-col"
+                className="absolute inset-0 bg-bg z-50 border-r border-border flex flex-col"
               >
-                <div className="p-6 border-b border-[#222222] flex items-center justify-between">
-                  <h2 className="tech-label text-white">Build History</h2>
-                  <button onClick={() => setShowHistory(false)} className="text-[#888888] hover:text-white">
+                <div className="p-6 border-b border-border flex items-center justify-between">
+                  <h2 className="tech-label text-text-primary">Build History</h2>
+                  <button onClick={() => setShowHistory(false)} className="text-text-secondary hover:text-text-primary">
                     <X size={16} />
                   </button>
                 </div>
                 <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-2 no-scrollbar sticky top-0">
                   {previousBuilds.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
-                      <GitBranch size={32} className="text-[#333333]" />
-                      <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">No builds found for this project.</p>
+                      <GitBranch size={32} className="text-text-muted" />
+                      <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest">No builds found for this project.</p>
                     </div>
                   ) : (
                     previousBuilds.map((build) => (
@@ -737,43 +737,43 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           setActiveFileIndex(0);
                         }}
                         className={`w-full p-4 rounded-lg border text-left transition-all group relative cursor-pointer ${
-                          lastGeneratedDocId === build.id 
-                            ? 'bg-[#111111] border-[#0074D9] text-white' 
-                            : 'bg-[#0A0A0A] border-[#222222] text-[#888888] hover:border-[#333333] hover:bg-[#111111]'
+                          lastGeneratedDocId === build.id
+                            ? 'bg-surface border-[#0074D9] text-text-primary'
+                            : 'bg-surface border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-4 min-w-0">
                           <div className="group/item flex-1 min-w-0">
                             {editingBuildId === build.id ? (
-                              <div className="space-y-3 p-2 bg-zinc-900/50 rounded-lg border border-zinc-800">
-                                <input 
+                              <div className="space-y-3 p-2 bg-surface-hover/50 rounded-lg border border-border">
+                                <input
                                   value={editingTitle}
                                   onChange={(e) => setEditingTitle(e.target.value)}
-                                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono uppercase text-white focus:outline-none focus:border-[#0074D9]"
+                                  className="w-full bg-bg border border-border rounded px-2 py-1 text-[11px] font-mono uppercase text-text-primary focus:outline-none focus:border-[#0074D9]"
                                   autoFocus
                                 />
-                                <textarea 
+                                <textarea
                                   value={editingDescription}
                                   onChange={(e) => setEditingDescription(e.target.value)}
                                   placeholder="Build description..."
-                                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[9px] font-sans text-zinc-400 focus:outline-none focus:border-[#0074D9] min-h-[60px]"
+                                  className="w-full bg-bg border border-border rounded px-2 py-1 text-[9px] font-sans text-text-secondary focus:outline-none focus:border-[#0074D9] min-h-[60px]"
                                 />
                                 <div className="flex gap-2">
-                                  <button 
+                                  <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleUpdateBuildMetadata(build.id);
                                     }}
-                                    className="px-3 py-1 bg-zinc-100 text-zinc-950 rounded text-[9px] font-mono uppercase font-bold"
+                                    className="px-3 py-1 bg-text-primary text-bg rounded text-[9px] font-mono uppercase font-bold"
                                   >
                                     Save
                                   </button>
-                                  <button 
+                                  <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setEditingBuildId(null);
                                     }}
-                                    className="px-3 py-1 bg-zinc-800 text-zinc-400 rounded text-[9px] font-mono uppercase"
+                                    className="px-3 py-1 bg-surface-hover text-text-secondary rounded text-[9px] font-mono uppercase"
                                   >
                                     Cancel
                                   </button>
@@ -790,17 +790,17 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                       setEditingTitle(build.title);
                                       setEditingDescription(build.description || "");
                                     }}
-                                    className="opacity-0 group-hover/title:opacity-100 p-1 hover:text-white transition-all"
+                                    className="opacity-0 group-hover/title:opacity-100 p-1 hover:text-text-primary transition-all"
                                   >
                                     <Settings2 size={10} />
                                   </button>
                                 </div>
                                 {build.description && (
-                                  <p className="text-[9px] text-zinc-500 font-sans line-clamp-2 italic">{build.description}</p>
+                                  <p className="text-[9px] text-text-muted font-sans line-clamp-2 italic">{build.description}</p>
                                 )}
                                 <div className="flex items-center gap-2 mt-2">
                                   {projectData?.activeBuildId === build.id ? (
-                                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-zinc-100 text-zinc-950 rounded-full text-[8px] font-mono uppercase tracking-widest font-bold">
+                                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-text-primary text-bg rounded-full text-[8px] font-mono uppercase tracking-widest font-bold">
                                       <Zap size={10} fill="currentColor" />
                                       Primary Build
                                     </div>
@@ -823,7 +823,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                           toast.error("Update failed", { id: toastId });
                                         }
                                       }}
-                                      className="px-2 py-0.5 border border-[#333333] hover:border-[#555555] hover:text-white rounded-full text-[8px] font-mono uppercase tracking-widest transition-all"
+                                      className="px-2 py-0.5 border border-border-hover hover:border-text-muted hover:text-text-primary rounded-full text-[8px] font-mono uppercase tracking-widest transition-all"
                                     >
                                       Set as Primary
                                     </button>
@@ -859,8 +859,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                             }}
                             className={`p-2 rounded transition-all ${
                               lastGeneratedDocId === build.id
-                                ? 'text-[#888888] hover:text-[#FF4444] hover:bg-[#FF4444]/10'
-                                : 'text-[#555555] hover:text-[#FF4444] hover:bg-[#111111]'
+                                ? 'text-text-secondary hover:text-[#FF4444] hover:bg-[#FF4444]/10'
+                                : 'text-text-muted hover:text-[#FF4444] hover:bg-surface'
                             }`}
                           >
                             <X size={14} />
@@ -975,11 +975,11 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         </div>
 
         {/* Right Panel: Output */}
-        <div className="flex-1 bg-[#050505] relative overflow-hidden flex flex-col">
+        <div className="flex-1 bg-bg relative overflow-hidden flex flex-col">
           {isGenerating ? (
             <div className="h-full flex flex-col items-center justify-center p-12 space-y-12">
               <div className="relative">
-                <div className="w-32 h-32 border-4 border-[#222222] rounded-full" />
+                <div className="w-32 h-32 border-4 border-border rounded-full" />
                 <motion.div 
                   className="absolute inset-0 border-4 border-[#0074D9] rounded-full border-t-transparent"
                   animate={{ rotate: 360 }}
@@ -992,13 +992,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               
               <div className="w-full max-w-md space-y-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="tech-label text-[#555555]">Build Progress</h3>
+                  <h3 className="tech-label text-text-muted">Build Progress</h3>
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-mono text-[#888888]">Elapsed: {generationTime}s</span>
-                    <span className="text-[10px] font-mono text-white">{Math.round(generationProgress)}%</span>
+                    <span className="text-[10px] font-mono text-text-secondary">Elapsed: {generationTime}s</span>
+                    <span className="text-[10px] font-mono text-text-primary">{Math.round(generationProgress)}%</span>
                   </div>
                 </div>
-                <div className="w-full bg-[#111111] rounded-full h-2 overflow-hidden border border-[#222222]">
+                <div className="w-full bg-surface rounded-full h-2 overflow-hidden border border-border">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: `${generationProgress}%` }}
@@ -1007,23 +1007,23 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 </div>
                 <div className="grid grid-cols-3 gap-4">
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 30 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Architect</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 30 ? 'bg-[#0074D9]' : 'bg-border'}`} />
+                    <span className="text-[8px] font-mono uppercase text-text-muted">Architect</span>
                   </div>
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 60 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Synthesize</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 60 ? 'bg-[#0074D9]' : 'bg-border'}`} />
+                    <span className="text-[8px] font-mono uppercase text-text-muted">Synthesize</span>
                   </div>
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 90 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Validate</span>
+                    <div className={`h-1 rounded-full ${generationProgress > 90 ? 'bg-[#0074D9]' : 'bg-border'}`} />
+                    <span className="text-[8px] font-mono uppercase text-text-muted">Validate</span>
                   </div>
                 </div>
               </div>
 
               <button 
                 onClick={handleCancel}
-                className="tech-button-secondary text-[#555555] hover:bg-[#FF4444]/10 hover:text-[#FF4444] hover:border-[#FF4444]/50"
+                className="tech-button-secondary text-text-muted hover:bg-[#FF4444]/10 hover:text-[#FF4444] hover:border-[#FF4444]/50"
               >
                 <X size={14} /> Cancel Build
               </button>
@@ -1035,37 +1035,37 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
               className="h-full flex flex-col overflow-hidden"
             >
               <div className="flex-1 overflow-y-auto no-scrollbar p-6 md:p-8">
-                <div className="bg-[#0A0A0A] border border-[#222222] rounded-xl flex flex-col h-full min-h-[800px]">
-                  <div className="p-8 border-b border-[#222222] flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="bg-surface border border-border rounded-xl flex flex-col h-full min-h-[800px]">
+                  <div className="p-8 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 mb-1">
                         <Terminal size={14} className="text-[#0074D9]" />
-                        <h2 className="tech-label text-white">Synthesis Workbench</h2>
+                        <h2 className="tech-label text-text-primary">Synthesis Workbench</h2>
                       </div>
-                      <p className="text-[10px] text-[#555555] uppercase tracking-widest">Multi-Dimensional Project Architecture for {targetOutput}</p>
+                      <p className="text-[10px] text-text-muted uppercase tracking-widest">Multi-Dimensional Project Architecture for {targetOutput}</p>
                     </div>
                     
                     <div className="flex items-center gap-3">
-                      <div className="flex items-center bg-[#111111] rounded-lg p-1 border border-[#222222]">
-                        <button 
+                      <div className="flex items-center bg-surface rounded-lg p-1 border border-border">
+                        <button
                           onClick={() => setViewMode('preview')}
                           className={`px-3 py-1.5 rounded text-[10px] font-mono uppercase tracking-widest transition-all ${
-                            viewMode === 'preview' ? 'bg-[#222222] text-white' : 'text-[#888888] hover:text-[#CCCCCC]'
+                            viewMode === 'preview' ? 'bg-surface-hover text-text-primary' : 'text-text-secondary hover:text-text-primary'
                           }`}
                         >
                           Preview
                         </button>
-                        <button 
+                        <button
                           onClick={() => setViewMode('code')}
                           className={`px-3 py-1.5 rounded text-[10px] font-mono uppercase tracking-widest transition-all ${
-                            viewMode === 'code' ? 'bg-[#222222] text-white' : 'text-[#888888] hover:text-[#CCCCCC]'
+                            viewMode === 'code' ? 'bg-surface-hover text-text-primary' : 'text-text-secondary hover:text-text-primary'
                           }`}
                         >
                           Code
                         </button>
                       </div>
 
-                      <div className="h-8 w-px bg-[#222222] mx-1" />
+                      <div className="h-8 w-px bg-border mx-1" />
 
                       <div className="flex items-center gap-2">
                         {githubConnection && (
@@ -1073,7 +1073,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                             onClick={handlePushToGithub}
                             disabled={isPushingToGithub}
                             title={`Sync to ${githubConnection.repoName}`}
-                            className="bg-[#111111] border border-[#222222] text-[#888888] hover:text-[#0074D9] hover:border-[#0074D9]/50 p-2 rounded-lg transition-all disabled:opacity-50"
+                            className="bg-surface border border-border text-text-secondary hover:text-[#0074D9] hover:border-[#0074D9]/50 p-2 rounded-lg transition-all disabled:opacity-50"
                           >
                             {isPushingToGithub ? <Loader2 size={16} className="animate-spin" /> : <Github size={16} />}
                           </button>
@@ -1087,10 +1087,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           Publish to Ship
                         </button>
                       </div>
-                      <div className="h-8 w-px bg-[#222222] mx-1" />
-                      <button 
+                      <div className="h-8 w-px bg-border mx-1" />
+                      <button
                         onClick={() => setLastBuild(null)}
-                        className="p-2 bg-[#111111] hover:bg-[#1A1A1A] text-[#555555] hover:text-white rounded transition-colors"
+                        className="p-2 bg-surface hover:bg-surface-hover text-text-muted hover:text-text-primary rounded transition-colors"
                       >
                         <CloseIcon size={18} />
                       </button>
@@ -1098,7 +1098,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
 
                   {/* Asset Toggle (Tabs) */}
-                  <div className="px-8 flex items-center justify-between border-b border-[#222222] bg-[#050505]">
+                  <div className="px-8 flex items-center justify-between border-b border-border bg-bg">
                     <div className="flex items-center gap-2 overflow-x-auto py-4 no-scrollbar max-w-[70%]">
                       {generatedFiles.map((file: any, idx: number) => (
                         <button
@@ -1108,8 +1108,8 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           }}
                           className={`flex items-center gap-2 px-4 py-2 rounded text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap ${
                             activeFileIndex === idx 
-                              ? 'bg-[#0074D9] text-white shadow-[0_0_20px_rgba(0,116,217,0.3)]' 
-                              : 'bg-[#111111] text-[#555555] hover:text-[#888888]'
+                              ? 'bg-[#0074D9] text-white shadow-[0_0_20px_rgba(0,116,217,0.3)]'
+                              : 'bg-surface text-text-muted hover:text-text-secondary'
                           }`}
                         >
                           <FileIcon size={12} />
@@ -1122,7 +1122,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                       <div className="relative py-4">
                         <button 
                           onClick={() => setShowDeviceMenu(!showDeviceMenu)}
-                          className="flex items-center gap-2 px-3 py-1.5 bg-[#111111] border border-[#222222] rounded text-[10px] font-mono uppercase tracking-widest text-[#888888] hover:text-white transition-all"
+                          className="flex items-center gap-2 px-3 py-1.5 bg-surface border border-border rounded text-[10px] font-mono uppercase tracking-widest text-text-secondary hover:text-text-primary transition-all"
                         >
                           <selectedDevice.icon size={12} />
                           {selectedDevice.name}
@@ -1135,10 +1135,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: 10 }}
-                              className="absolute top-full right-0 mt-2 w-64 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl z-50 overflow-hidden"
+                              className="absolute top-full right-0 mt-2 w-64 bg-surface border border-border rounded shadow-2xl z-50 overflow-hidden"
                             >
-                              <div className="p-3 border-b border-[#222222]">
-                                <span className="text-[8px] font-mono uppercase tracking-widest text-[#555555]">Device Presets</span>
+                              <div className="p-3 border-b border-border">
+                                <span className="text-[8px] font-mono uppercase tracking-widest text-text-muted">Device Presets</span>
                               </div>
                               <div className="max-h-64 overflow-y-auto no-scrollbar">
                                 {DEVICE_PRESETS.map((device) => (
@@ -1148,12 +1148,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                       setSelectedDevice(device);
                                       setShowDeviceMenu(false);
                                     }}
-                                    className={`w-full flex items-center gap-3 p-3 hover:bg-[#111111] transition-all text-left ${selectedDevice.id === device.id ? 'bg-[#111111]' : ''}`}
+                                    className={`w-full flex items-center gap-3 p-3 hover:bg-surface-hover transition-all text-left ${selectedDevice.id === device.id ? 'bg-surface-hover' : ''}`}
                                   >
-                                    <device.icon size={14} className={selectedDevice.id === device.id ? 'text-[#0074D9]' : 'text-[#555555]'} />
+                                    <device.icon size={14} className={selectedDevice.id === device.id ? 'text-[#0074D9]' : 'text-text-muted'} />
                                     <div>
-                                      <p className="text-[10px] font-mono uppercase text-white">{device.name}</p>
-                                      <p className="text-[8px] text-[#555555]">{device.width} x {device.height}</p>
+                                      <p className="text-[10px] font-mono uppercase text-text-primary">{device.name}</p>
+                                      <p className="text-[8px] text-text-muted">{device.width} x {device.height}</p>
                                     </div>
                                   </button>
                                 ))}
@@ -1173,7 +1173,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                           navigator.clipboard.writeText(generatedFiles[activeFileIndex]?.content || '');
                           toast.success("Copied to clipboard");
                         }}
-                        className="p-3 bg-[#111111]/80 backdrop-blur-sm border border-[#222222] text-white rounded hover:bg-[#1A1A1A] transition-all shadow-xl"
+                        className="p-3 bg-surface/80 backdrop-blur-sm border border-border text-text-primary rounded hover:bg-surface-hover transition-all shadow-xl"
                         title="Copy asset content"
                       >
                         <Copy size={16} />
@@ -1181,12 +1181,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                     </div>
 
                     <div 
-                      className={`synthesis-output h-full max-w-none bg-[#050505] font-sans text-sm leading-relaxed transition-all duration-300 ${
+                      className={`synthesis-output h-full max-w-none bg-bg font-sans text-sm leading-relaxed transition-all duration-300 ${
                         viewMode === 'code' ? 'p-8 overflow-y-auto' : ''
                       }`}
                     >
                       {viewMode === 'code' ? (
-                        <pre className="text-[#CCCCCC] font-mono whitespace-pre-wrap text-xs leading-relaxed">
+                        <pre className="text-text-secondary font-mono whitespace-pre-wrap text-xs leading-relaxed">
                           {generatedFiles[activeFileIndex]?.content || ''}
                         </pre>
                       ) : (
@@ -1212,7 +1212,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                 }}
                               />
                             ) : (
-                              <div className="p-8 md:p-12 bg-[#050505] h-full overflow-y-auto prose prose-invert prose-zinc max-w-none no-scrollbar">
+                              <div className="p-8 md:p-12 bg-bg h-full overflow-y-auto prose prose-zinc max-w-none no-scrollbar">
                                 <Markdown remarkPlugins={[remarkGfm]}>
                                   {generatedFiles[activeFileIndex]?.content || ''}
                                 </Markdown>

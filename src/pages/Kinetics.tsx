@@ -329,12 +329,12 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
     <div className="tech-panel p-8 space-y-8">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-white">
+          <div className="w-10 h-10 bg-surface border border-border rounded-lg flex items-center justify-center text-text-primary">
             <Github size={20} />
           </div>
           <div>
-            <h3 className="tech-label text-white text-lg">GitHub Integration</h3>
-            <p className="text-[10px] text-[#555555] font-mono uppercase tracking-widest">Connect and export source code</p>
+            <h3 className="tech-label text-text-primary text-lg">GitHub Integration</h3>
+            <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest">Connect and export source code</p>
           </div>
         </div>
         
@@ -349,11 +349,11 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
       {!connection ? (
         <div className="space-y-6">
           {!project?.githubInstallationId ? (
-            <div className="flex flex-col items-center text-center py-12 border border-dashed border-[#222222] rounded-lg space-y-6">
-              <Github size={48} className="text-[#222222]" />
+            <div className="flex flex-col items-center text-center py-12 border border-dashed border-border rounded-lg space-y-6">
+              <Github size={48} className="text-border" />
               <div className="space-y-2">
-                <p className="text-sm text-white">GitHub not connected</p>
-                <p className="text-xs text-[#555555]">Connect your project to GitHub to enable deployments</p>
+                <p className="text-sm text-text-primary">GitHub not connected</p>
+                <p className="text-xs text-text-muted">Connect your project to GitHub to enable deployments</p>
               </div>
               <button 
                 onClick={handleConnect}
@@ -364,7 +364,7 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
             </div>
           ) : (
             <div className="space-y-6">
-              <div className="bg-[#0A0A0A] border border-[#222222] rounded-lg p-6 space-y-4">
+              <div className="bg-surface border border-border rounded-lg p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-[#0074D9]/10 border border-[#0074D9]/20 rounded-full flex items-center justify-center text-[#0074D9]">
@@ -372,19 +372,19 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
                     </div>
                     <div>
                       <h4 className="text-xs font-mono uppercase tracking-widest text-[#0074D9]">GitHub Connected</h4>
-                      <p className="text-[10px] text-zinc-600">Select or create a repository for this project.</p>
+                      <p className="text-[10px] text-text-muted">Select or create a repository for this project.</p>
                     </div>
                   </div>
-                  <button 
+                  <button
                     onClick={handleConnect}
-                    className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white"
+                    className="text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-text-primary"
                   >
                     Change Account
                   </button>
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="tech-label text-[#555555]">Select GitHub Account</label>
+                  <label className="tech-label text-text-muted">Select GitHub Account</label>
                   <select 
                     className="tech-input w-full"
                     value={selectedInstId}
@@ -402,29 +402,29 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button 
+                <button
                   onClick={() => setMode('create')}
-                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'create' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'create' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-border hover:border-border-hover bg-bg'}`}
                 >
                   <Plus className="text-[#0074D9] mb-4" size={24} />
-                  <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Create Repo</h4>
-                  <p className="text-[10px] text-[#555555]">Spin up a fresh repository for this project</p>
+                  <h4 className="text-text-primary text-sm mb-1 font-mono uppercase tracking-widest">Create Repo</h4>
+                  <p className="text-[10px] text-text-muted">Spin up a fresh repository for this project</p>
                 </button>
-                <button 
+                <button
                   onClick={() => setMode('link')}
-                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'link' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-[#222222] hover:border-[#333333] bg-[#050505]'}`}
+                  className={`p-6 border rounded-lg text-left transition-all ${mode === 'link' ? 'border-[#0074D9] bg-[#001F3F]/10' : 'border-border hover:border-border-hover bg-bg'}`}
                 >
                   <LinkIcon className="text-[#0074D9] mb-4" size={24} />
-                  <h4 className="text-white text-sm mb-1 font-mono uppercase tracking-widest">Connect Existing Repo</h4>
-                  <p className="text-[10px] text-[#555555]">Push to a repository you already own</p>
+                  <h4 className="text-text-primary text-sm mb-1 font-mono uppercase tracking-widest">Connect Existing Repo</h4>
+                  <p className="text-[10px] text-text-muted">Push to a repository you already own</p>
                 </button>
               </div>
 
               {mode === 'create' && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-[#0A0A0A] border border-[#222222] rounded-lg space-y-6">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-surface border border-border rounded-lg space-y-6">
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <label className="tech-label text-[#555555]">Repository Name</label>
+                      <label className="tech-label text-text-muted">Repository Name</label>
                       <input 
                         type="text" 
                         value={newRepoName}
@@ -442,23 +442,23 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
                           onChange={() => setIsPrivate(true)}
                           className="hidden" 
                         />
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${isPrivate ? 'border-[#0074D9]' : 'border-[#333333]'}`}>
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${isPrivate ? 'border-[#0074D9]' : 'border-border-hover'}`}>
                           {isPrivate && <div className="w-2 h-2 bg-[#0074D9] rounded-full" />}
                         </div>
-                        <span className={`text-[10px] font-mono uppercase tracking-widest ${isPrivate ? 'text-white' : 'text-[#555555]'}`}>Private</span>
+                        <span className={`text-[10px] font-mono uppercase tracking-widest ${isPrivate ? 'text-text-primary' : 'text-text-muted'}`}>Private</span>
                       </label>
                       <label className="flex items-center gap-2 cursor-pointer group">
-                        <input 
-                          type="radio" 
-                          name="privacy" 
-                          checked={!isPrivate} 
+                        <input
+                          type="radio"
+                          name="privacy"
+                          checked={!isPrivate}
                           onChange={() => setIsPrivate(false)}
-                          className="hidden" 
+                          className="hidden"
                         />
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${!isPrivate ? 'border-[#0074D9]' : 'border-[#333333]'}`}>
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${!isPrivate ? 'border-[#0074D9]' : 'border-border-hover'}`}>
                           {!isPrivate && <div className="w-2 h-2 bg-[#0074D9] rounded-full" />}
                         </div>
-                        <span className={`text-[10px] font-mono uppercase tracking-widest ${!isPrivate ? 'text-white' : 'text-[#555555]'}`}>Public</span>
+                        <span className={`text-[10px] font-mono uppercase tracking-widest ${!isPrivate ? 'text-text-primary' : 'text-text-muted'}`}>Public</span>
                       </label>
                     </div>
                   </div>
@@ -473,10 +473,10 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
               )}
 
               {mode === 'link' && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-[#0A0A0A] border border-[#222222] rounded-lg space-y-6">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 bg-surface border border-border rounded-lg space-y-6">
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <label className="tech-label text-[#555555]">Select Repository</label>
+                      <label className="tech-label text-text-muted">Select Repository</label>
                       <select 
                         className="tech-input w-full"
                         value={selectedRepo?.full_name || ''}
@@ -503,26 +503,26 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
         </div>
       ) : (
         <div className="space-y-8">
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 ring-1 ring-[#222222] p-8 rounded-lg bg-[#050505]">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 ring-1 ring-border p-8 rounded-lg bg-bg">
              <div className="space-y-6">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-mono uppercase tracking-widest text-[#555555]">Connected Repository</p>
-                  <a 
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Connected Repository</p>
+                  <a
                     href={connection.html_url || `https://github.com/${connection.fullName}`}
                     target="_blank"
-                    className="text-lg text-white hover:text-[#0074D9] transition-colors flex items-center gap-2"
+                    className="text-lg text-text-primary hover:text-[#0074D9] transition-colors flex items-center gap-2"
                   >
                     {connection.fullName} <ExternalLink size={14} />
                   </a>
                 </div>
                 <div className="flex items-center gap-6">
                   <div className="flex items-center gap-2">
-                    <GitBranch size={14} className="text-[#555555]" />
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">{connection.defaultBranch}</span>
+                    <GitBranch size={14} className="text-text-muted" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-text-secondary">{connection.defaultBranch}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <History size={14} className="text-[#555555]" />
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#888888]">
+                    <History size={14} className="text-text-muted" />
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-text-secondary">
                       {connection.lastPushAt ? `Last push: ${formatDate({ seconds: new Date(connection.lastPushAt).getTime() / 1000 })}` : 'Not pushed yet'}
                     </span>
                   </div>
@@ -531,8 +531,8 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
              <div className="flex flex-col justify-center gap-6">
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label className="tech-label text-[#555555]">Commit Message</label>
-                    <input 
+                    <label className="tech-label text-text-muted">Commit Message</label>
+                    <input
                       type="text"
                       placeholder="Yacht Labs Export"
                       value={commitMessage}
@@ -541,17 +541,17 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="tech-label text-[#555555]">Destination Branch</label>
+                    <label className="tech-label text-text-muted">Destination Branch</label>
                     <div className="flex gap-4">
-                      <button 
+                      <button
                         onClick={() => setBranchMode('default')}
-                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'default' ? 'border-[#0074D9] text-white bg-[#0074D9]/10' : 'border-[#222222] text-[#555555] hover:border-[#333333]'}`}
+                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'default' ? 'border-[#0074D9] text-text-primary bg-[#0074D9]/10' : 'border-border text-text-muted hover:border-border-hover'}`}
                       >
                         Default ({connection.defaultBranch})
                       </button>
-                      <button 
+                      <button
                         onClick={() => setBranchMode('new-branch')}
-                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'new-branch' ? 'border-[#0074D9] text-white bg-[#0074D9]/10' : 'border-[#222222] text-[#555555] hover:border-[#333333]'}`}
+                        className={`flex-1 px-4 py-2 border rounded text-[10px] uppercase font-mono tracking-widest transition-all ${branchMode === 'new-branch' ? 'border-[#0074D9] text-text-primary bg-[#0074D9]/10' : 'border-border text-text-muted hover:border-border-hover'}`}
                       >
                         New Branch
                       </button>
@@ -587,9 +587,9 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
                       </>
                     )}
                   </button>
-                  <button 
+                  <button
                     onClick={() => setConnection(null)}
-                    className="w-full text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-[#FF4444] transition-colors py-2"
+                    className="w-full text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-[#FF4444] transition-colors py-2"
                   >
                       Disconnect Repository
                   </button>
@@ -597,11 +597,11 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
              </div>
            </div>
 
-           <div className="bg-[#111111]/50 border border-[#222222] border-dashed rounded p-6 flex items-start gap-4">
+           <div className="bg-surface/50 border border-border border-dashed rounded p-6 flex items-start gap-4">
               <AlertCircle size={18} className="text-[#0074D9] shrink-0" />
               <div>
-                <p className="text-xs text-white mb-1">Auto-Deploy Enabled</p>
-                <p className="text-[10px] text-[#555555] leading-relaxed">
+                <p className="text-xs text-text-primary mb-1">Auto-Deploy Enabled</p>
+                <p className="text-[10px] text-text-muted leading-relaxed">
                   Every time you push from Yacht Labs, we create a clean commit with your latest generated files. GitHub Actions can be configured to pick up these changes automatically.
                 </p>
               </div>
@@ -626,20 +626,20 @@ const LaunchKitCard = ({ title, content, icon: Icon }: { title: string, content:
     <div className="tech-panel p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888]">
+          <div className="w-8 h-8 bg-surface border border-border rounded-lg flex items-center justify-center text-text-secondary">
             <Icon size={16} />
           </div>
-          <h3 className="tech-label text-white">{title}</h3>
+          <h3 className="tech-label text-text-primary">{title}</h3>
         </div>
-        <button 
+        <button
           onClick={handleCopy}
-          className="p-2 hover:bg-[#111111] rounded text-[#555555] hover:text-white transition-all"
+          className="p-2 hover:bg-surface rounded text-text-muted hover:text-text-primary transition-all"
         >
           {copied ? <Check size={16} className="text-[#2ECC40]" /> : <Copy size={16} />}
         </button>
       </div>
-      <div className="bg-[#050505] rounded p-4 border border-[#222222]">
-        <p className="text-xs text-[#CCCCCC] font-sans leading-relaxed whitespace-pre-wrap">{content}</p>
+      <div className="bg-bg rounded p-4 border border-border">
+        <p className="text-xs text-text-secondary font-sans leading-relaxed whitespace-pre-wrap">{content}</p>
       </div>
     </div>
   );
@@ -928,20 +928,20 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
 
   if (!projectId) {
     return (
-      <div className="h-full flex items-center justify-center text-[#555555] font-mono uppercase text-xs tracking-widest bg-[#050505]">
+      <div className="h-full flex items-center justify-center text-text-muted font-mono uppercase text-xs tracking-widest bg-bg">
         Select a project from the dashboard to begin shipping.
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#050505]">
+    <div className="h-screen flex flex-col bg-bg">
       <Toaster position="top-right" theme="dark" />
       <header className="tech-header">
         <div className="flex items-center gap-6">
-          <Link 
+          <Link
             to="/studio"
-            className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#1A1A1A] transition-all"
+            className="w-10 h-10 bg-surface border border-border rounded-lg flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-all"
           >
             <ArrowLeft size={18} />
           </Link>
@@ -950,21 +950,21 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
               <Rocket className="text-[#0074D9]" size={18} />
             </div>
             <div>
-              <h1 className="tech-label text-white">Ship: Distribution Engine</h1>
-              <p className="text-[10px] text-[#888888] font-sans italic">Deploy technical builds and automate distribution.</p>
+              <h1 className="tech-label text-text-primary">Ship: Distribution Engine</h1>
+              <p className="text-[10px] text-text-secondary font-sans italic">Deploy technical builds and automate distribution.</p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
           <div className="relative">
-            <button 
+            <button
               onClick={() => setShowDeployments(!showDeployments)}
-              className="flex items-center gap-3 px-4 py-2 bg-[#111111] border border-[#222222] rounded text-[10px] font-mono uppercase tracking-widest text-white hover:bg-[#1A1A1A] transition-all"
+              className="flex items-center gap-3 px-4 py-2 bg-surface border border-border rounded text-[10px] font-mono uppercase tracking-widest text-text-primary hover:bg-surface-hover transition-all"
             >
-              <Folder size={14} className="text-[#555555]" />
+              <Folder size={14} className="text-text-muted" />
               {selectedDeployment?.title || 'No Deployments'}
-              <ChevronDown size={14} className="text-[#555555]" />
+              <ChevronDown size={14} className="text-text-muted" />
             </button>
 
             <AnimatePresence>
@@ -973,15 +973,15 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
-                  className="absolute top-full right-0 mt-2 w-72 bg-[#0A0A0A] border border-[#222222] rounded shadow-2xl z-50 overflow-hidden"
+                  className="absolute top-full right-0 mt-2 w-72 bg-surface border border-border rounded shadow-2xl z-50 overflow-hidden"
                 >
-                  <div className="p-4 border-b border-[#222222]">
-                    <h3 className="tech-label text-[#555555]">Ship Navigator</h3>
+                  <div className="p-4 border-b border-border">
+                    <h3 className="tech-label text-text-muted">Ship Navigator</h3>
                   </div>
                   <div className="max-h-64 overflow-y-auto no-scrollbar">
                     {deployments.length === 0 ? (
                       <div className="p-8 text-center">
-                        <p className="text-[10px] font-mono uppercase text-[#555555]">No Builds Found</p>
+                        <p className="text-[10px] font-mono uppercase text-text-muted">No Builds Found</p>
                       </div>
                     ) : (
                       deployments.map((d) => (
@@ -991,24 +991,24 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                             setSelectedDeployment(d);
                             setShowDeployments(false);
                           }}
-                          className={`w-full flex items-center justify-between p-4 hover:bg-[#111111] transition-all text-left cursor-pointer ${selectedDeployment?.id === d.id ? 'bg-[#111111]' : ''}`}
+                          className={`w-full flex items-center justify-between p-4 hover:bg-surface transition-all text-left cursor-pointer ${selectedDeployment?.id === d.id ? 'bg-surface' : ''}`}
                         >
                           <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${d.status === 'Live' ? 'bg-[#2ECC40]' : 'bg-[#555555]'}`} />
+                            <div className={`w-2 h-2 rounded-full ${d.status === 'Live' ? 'bg-[#2ECC40]' : 'bg-text-muted'}`} />
                             <div>
-                              <p className="text-xs font-mono text-white truncate max-w-[160px]">{d.title}</p>
-                              <p className="text-[8px] font-mono uppercase text-[#555555]">{formatDate(d.deployedAt)}</p>
+                              <p className="text-xs font-mono text-text-primary truncate max-w-[160px]">{d.title}</p>
+                              <p className="text-[8px] font-mono uppercase text-text-muted">{formatDate(d.deployedAt)}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button 
+                            <button
                               onClick={(e) => handleDeleteDeployment(e, d.id)}
-                              className="p-2 text-[#555555] hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded transition-all"
+                              className="p-2 text-text-muted hover:text-[#FF4444] hover:bg-[#FF4444]/10 rounded transition-all"
                               title="Delete deployment"
                             >
                               <X size={14} />
                             </button>
-                            <ChevronRight size={14} className="text-[#555555]" />
+                            <ChevronRight size={14} className="text-text-muted" />
                           </div>
                         </div>
                       ))
@@ -1032,9 +1032,9 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                       key={idx}
                       onClick={() => setActiveFileIndex(idx)}
                       className={`px-4 py-2 rounded text-[10px] font-mono uppercase tracking-widest transition-all whitespace-nowrap ${
-                        activeFileIndex === idx 
-                          ? 'bg-[#0074D9] text-white shadow-[0_0_20px_rgba(0,116,217,0.3)]' 
-                          : 'bg-[#111111] text-[#555555] hover:text-[#888888]'
+                        activeFileIndex === idx
+                          ? 'bg-[#0074D9] text-text-primary shadow-[0_0_20px_rgba(0,116,217,0.3)]'
+                          : 'bg-surface text-text-muted hover:text-text-secondary'
                       }`}
                     >
                       {file.name}
@@ -1042,9 +1042,9 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                   ))}
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2 px-3 py-1 bg-[#111111] border border-[#222222] rounded">
-                    <Monitor size={12} className="text-[#555555]" />
-                    <span className="text-[10px] font-mono uppercase text-[#888888]">Desktop View</span>
+                  <div className="flex items-center gap-2 px-3 py-1 bg-surface border border-border rounded">
+                    <Monitor size={12} className="text-text-muted" />
+                    <span className="text-[10px] font-mono uppercase text-text-secondary">Desktop View</span>
                   </div>
                   <a 
                     href={selectedDeployment.liveUrl || `/pub/${selectedDeployment.id}`}
@@ -1056,7 +1056,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
                   </a>
                 </div>
               </div>
-              <div className="w-full bg-white rounded overflow-hidden shadow-2xl border border-[#222222] min-h-[600px] relative z-0 group">
+              <div className="w-full bg-white rounded overflow-hidden shadow-2xl border border-border min-h-[600px] relative z-0 group">
                 {(() => {
                   const activeFile = (selectedDeployment.files || [{ name: 'index.html', content: selectedDeployment.content }])[activeFileIndex];
                   const isHtml = activeFile?.name?.toLowerCase().endsWith('.html') || activeFile?.content?.trim().toLowerCase().startsWith('<!doctype html>');
