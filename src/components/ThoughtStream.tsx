@@ -21,15 +21,15 @@ export const ThoughtStream: React.FC<ThoughtStreamProps> = ({ content, theme = '
   const parts = content.split(/(<thought>[\s\S]*?<\/thought>|\[inference\][\s\S]*?\[\/inference\])/gi);
 
   const themeClasses = {
-    terminal: 'bg-black text-green-500 font-mono selection:bg-green-500 selection:text-black',
+    terminal: 'bg-bg text-green-500 font-mono selection:bg-green-500 selection:text-black',
     academic: 'bg-[#fdfcf0] text-zinc-900 font-serif selection:bg-zinc-900 selection:text-white border-zinc-200',
-    modern: 'bg-zinc-950 text-zinc-100 font-sans selection:bg-zinc-100 selection:text-zinc-950 border-zinc-900'
+    modern: 'bg-bg text-text-primary font-sans selection:bg-surface selection:text-text-primary border-border'
   };
 
   const thoughtClasses = {
-    terminal: 'bg-zinc-900/50 border-zinc-800 text-green-400/70',
+    terminal: 'bg-surface border-border text-green-400/70',
     academic: 'bg-zinc-100/50 border-zinc-200 text-zinc-600 italic',
-    modern: 'bg-zinc-900/30 border-zinc-800 text-zinc-500 italic'
+    modern: 'bg-surface-hover border-border text-text-muted italic'
   };
 
   return (
@@ -53,7 +53,7 @@ export const ThoughtStream: React.FC<ThoughtStreamProps> = ({ content, theme = '
                   className="w-full px-4 py-2 flex items-center justify-between hover:bg-white/5 transition-colors"
                 >
                   <div className="flex items-center gap-2">
-                    <BrainCircuit size={14} className={theme === 'terminal' ? 'text-green-500' : 'text-zinc-400'} />
+                    <BrainCircuit size={14} className={theme === 'terminal' ? 'text-green-500' : 'text-text-secondary'} />
                     <span className="text-[10px] font-mono uppercase tracking-widest opacity-60">
                       {theme === 'terminal' ? 'Inference Trace' : 'Thinking Process'}
                     </span>
