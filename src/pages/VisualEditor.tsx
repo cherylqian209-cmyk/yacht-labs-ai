@@ -203,6 +203,25 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
 
     let assembed = mainCode;
 
+    // Inject process.env for AI-enabled prototypes
+    const apiKey = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || '';
+    const envScript = `
+      <script>
+        window.process = window.process || {};
+        window.process.env = window.process.env || {};
+        window.process.env.GEMINI_API_KEY = ${JSON.stringify(apiKey)};
+        window.process.env.API_KEY = ${JSON.stringify(apiKey)};
+      </script>
+    `;
+    
+    if (assembed.includes('<head>')) {
+      assembed = assembed.replace('<head>', `<head>${envScript}`);
+    } else if (assembed.includes('<html>')) {
+      assembed = assembed.replace('<html>', `<html><head>${envScript}</head>`);
+    } else {
+      assembed = envScript + assembed;
+    }
+
     // Inline CSS
     allFiles.forEach(file => {
       if (file.name.endsWith('.css')) {
@@ -575,7 +594,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                 srcDoc={assembleHtml(sourceCode, lastBuild?.files || [])}
                 title="Editor Preview"
                 className="w-full h-full border-none"
-                sandbox="allow-scripts allow-forms allow-popups allow-pointer-lock allow-same-origin"
+                sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
                 onLoad={(e) => {
                   const iframe = e.target as HTMLIFrameElement;
                   iframe.contentWindow?.focus();

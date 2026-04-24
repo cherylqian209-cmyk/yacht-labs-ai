@@ -41,11 +41,12 @@ const BuildList = ({ builds, projectId, onDelete, onEdit }: { builds: any[], pro
                {build.content && (
                  <iframe 
                    srcDoc={build.content}
-                   className="w-[1000px] h-[1000px] scale-[0.15] sm:scale-[0.18] pointer-events-none origin-center opacity-40 group-hover:opacity-100 transition-opacity"
+                   className="w-[1000px] h-[1000px] scale-[0.15] sm:scale-[0.18] origin-center opacity-40 group-hover:opacity-100 transition-opacity"
                    title="Build preview"
+                   sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
                  />
                )}
-               <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent opacity-40" />
+               <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent opacity-40 pointer-events-none" />
             </div>
 
             <div className="p-5 flex-1 flex flex-col justify-between">

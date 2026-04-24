@@ -60,6 +60,25 @@ export default function Gallery() {
 
     let assembed = mainContent;
 
+    // Inject process.env for AI-enabled prototypes
+    const apiKey = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || '';
+    const envScript = `
+      <script>
+        window.process = window.process || {};
+        window.process.env = window.process.env || {};
+        window.process.env.GEMINI_API_KEY = ${JSON.stringify(apiKey)};
+        window.process.env.API_KEY = ${JSON.stringify(apiKey)};
+      </script>
+    `;
+    
+    if (assembed.includes('<head>')) {
+      assembed = assembed.replace('<head>', `<head>${envScript}`);
+    } else if (assembed.includes('<html>')) {
+      assembed = assembed.replace('<html>', `<html><head>${envScript}</head>`);
+    } else {
+      assembed = envScript + assembed;
+    }
+
     if (Array.isArray(allFiles)) {
       // Inline CSS
       allFiles.forEach(file => {
@@ -155,9 +174,9 @@ export default function Gallery() {
                       <iframe
                         srcDoc={assembleHtml(deployment.content, deployment.files)}
                         title={deployment.title}
-                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none bg-zinc-950 transition-opacity duration-700"
-                        sandbox="allow-scripts"
-                        tabIndex={-1}
+                        className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] bg-zinc-950 transition-opacity duration-700 hover:opacity-100 z-0"
+                        sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin allow-downloads allow-storage-access-by-user-activation"
+                        tabIndex={0}
                         loading="lazy"
                       />
                     ) : (
@@ -168,7 +187,6 @@ export default function Gallery() {
                         <Code2 className="text-text-muted/30 group-hover:text-text-muted/60 transition-colors z-10" size={48} />
                       </div>
                     )}
-                    <div className="absolute inset-0 z-10" />
                   </div>
                   
                   <div className="p-6 flex-1 flex flex-col">
