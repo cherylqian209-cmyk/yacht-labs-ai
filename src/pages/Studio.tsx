@@ -536,41 +536,41 @@ export default function Studio({ profile }: { profile: any }) {
                 <TrendingUp size={80} className="text-white" />
               </div>
               <p className="tech-label mb-2">Velocity</p>
-              <p className="text-4xl font-mono text-white mb-1">{activeVisitors}</p>
+              <p className="text-4xl font-mono text-text-primary mb-1">{activeVisitors}</p>
               <p className="text-[10px] font-mono text-green-500 uppercase tracking-widest flex items-center gap-1">
                 <Activity size={10} /> Active Visitors
               </p>
             </div>
             <div className="tech-panel p-8 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                <MessageSquare size={80} className="text-white" />
+                <MessageSquare size={80} className="text-text-primary" />
               </div>
               <p className="tech-label mb-2">Resonance</p>
-              <p className="text-4xl font-mono text-white mb-1">48</p>
-              <p className="text-[10px] font-mono text-[#0074D9] uppercase tracking-widest">Social Mentions</p>
+              <p className="text-4xl font-mono text-text-primary mb-1">48</p>
+              <p className="text-[10px] font-mono text-accent uppercase tracking-widest">Social Mentions</p>
             </div>
             <div className="tech-panel p-8 relative overflow-hidden group">
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                <Users size={80} className="text-white" />
+                <Users size={80} className="text-text-primary" />
               </div>
               <p className="tech-label mb-2">Conversion</p>
-              <p className="text-4xl font-mono text-white mb-1">3 <span className="text-lg text-[#555555]">/ 50</span></p>
+              <p className="text-4xl font-mono text-text-primary mb-1">3 <span className="text-lg text-text-muted">/ 50</span></p>
               <p className="text-[10px] font-mono text-purple-500 uppercase tracking-widest">Early Adopters</p>
             </div>
           </div>
           
           <div className="tech-panel p-8 flex flex-col justify-between">
             <div>
-              <h3 className="tech-label text-white mb-4 flex items-center gap-2">
+              <h3 className="tech-label mb-4 flex items-center gap-2">
                 <Zap size={14} className="text-yellow-500" /> Autopilot Status
               </h3>
-              <p className="text-xs text-[#888888] leading-relaxed mb-6 font-sans">
+              <p className="text-xs text-text-secondary leading-relaxed mb-6 font-sans">
                 The Autopilot is currently promoting your launch on X and LinkedIn. 10 high-potential leads have been contacted.
               </p>
             </div>
-            <Link 
+            <Link
               to={`/studio/repeat?project=${currentProject.id}`}
-              className="text-[10px] font-mono uppercase tracking-widest text-[#555555] hover:text-white transition-colors flex items-center gap-2"
+              className="text-[10px] font-mono uppercase tracking-widest text-text-muted hover:text-text-primary transition-colors flex items-center gap-2"
             >
               Manage Automation <ChevronRight size={12} />
             </Link>
@@ -587,24 +587,24 @@ export default function Studio({ profile }: { profile: any }) {
             <h2 className="tech-label mb-6">Live Distribution Log</h2>
             <div className="space-y-4">
               {userEvents.length === 0 ? (
-                <div className="p-8 text-center bg-[#0A0A0A] border border-[#222222] border-dashed rounded-xl">
-                  <p className="text-[10px] font-mono text-[#555555] uppercase tracking-widest leading-relaxed">
+                <div className="p-8 text-center bg-surface border border-dashed border-border rounded-xl">
+                  <p className="text-[10px] font-mono text-text-muted uppercase tracking-widest leading-relaxed">
                     No recent telemetry detected. <br/> Start a process to initialize logging.
                   </p>
                 </div>
               ) : (
                 userEvents.map((log, i) => (
-                  <div key={log.id || i} className="p-4 bg-[#0A0A0A] border border-[#222222] rounded-xl flex justify-between items-center group">
+                  <div key={log.id || i} className="p-4 bg-surface border border-border rounded-xl flex justify-between items-center group">
                     <div className="flex items-center gap-4">
-                      <div className="w-8 h-8 bg-[#111111] border border-[#333333] rounded-lg flex items-center justify-center text-[10px] font-mono text-[#888888]">
+                      <div className="w-8 h-8 bg-bg border border-border rounded-lg flex items-center justify-center text-[10px] font-mono text-text-secondary">
                         {log.platform[0]}
                       </div>
                       <div>
-                        <p className="text-sm text-white font-sans line-clamp-2 max-w-md">{log.description}</p>
-                        <p className="text-[10px] font-mono text-[#555555] uppercase">{log.platform}</p>
+                        <p className="text-sm text-text-primary font-sans line-clamp-2 max-w-md">{log.description}</p>
+                        <p className="text-[10px] font-mono text-text-muted uppercase">{log.platform}</p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-[#555555]">{log.timestamp ? formatDate(log.timestamp) : 'Just now'}</span>
+                    <span className="text-[10px] font-mono text-text-muted">{log.timestamp ? formatDate(log.timestamp) : 'Just now'}</span>
                   </div>
                 ))
               )}
@@ -613,16 +613,16 @@ export default function Studio({ profile }: { profile: any }) {
 
           <section>
             <h2 className="tech-label mb-6">Plan Status</h2>
-            <div className={`tech-panel p-8 ${plan.id !== 'free' ? 'border-[#0074D9]/50 bg-[#001F3F]/20' : 'border-[#333333] border-dashed'}`}>
+            <div className={`tech-panel p-8 ${plan.id !== 'free' ? 'border-accent/50' : 'border-dashed'}`}>
               <div className="flex items-center gap-4 mb-6">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${plan.id !== 'free' ? 'bg-[#001F3F] text-[#0074D9] border-[#0074D9]/30' : 'bg-[#111111] text-[#888888] border-[#333333]'}`}>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${plan.id !== 'free' ? 'bg-accent-dark text-accent border-accent/30' : 'bg-surface text-text-secondary border-border'}`}>
                   {plan.id === 'pro' ? <Anchor size={24} /> : plan.id === 'founder' ? <Rocket size={24} /> : <ShieldCheck size={24} />}
                 </div>
                 <div>
-                  <h3 className="text-lg font-mono tracking-tighter uppercase text-white">
+                  <h3 className="text-lg font-mono tracking-tighter uppercase text-text-primary">
                     {plan.name} Plan Active
                   </h3>
-                  <p className="text-xs text-[#888888] font-sans">
+                  <p className="text-xs text-text-secondary font-sans">
                     {plan.id === 'free' ? `Generation limit: ${usage.generationsUsed}/${plan.generationLimit}` : 'Unlimited synthesis capacity and priority support active.'}
                   </p>
                 </div>
@@ -684,9 +684,9 @@ export default function Studio({ profile }: { profile: any }) {
               }}
               disabled={isLaunching}
               className={`flex items-center gap-2 px-8 py-4 rounded-lg font-mono uppercase text-[11px] font-bold tracking-widest transition-all ${
-                profile?.isPro 
-                  ? 'bg-[#0074D9] text-white hover:bg-[#0056b3]' 
-                  : 'bg-[#111111] border border-[#222222] text-[#555555] cursor-not-allowed'
+                profile?.isPro
+                  ? 'bg-accent text-white hover:opacity-90'
+                  : 'bg-surface border border-border text-text-muted cursor-not-allowed'
               }`}
             >
               {isLaunching ? (
@@ -753,38 +753,38 @@ export default function Studio({ profile }: { profile: any }) {
                 <Link 
                   key={lab.label}
                   to={`${lab.path}?project=${currentProject.id}`}
-                  className="tech-panel p-6 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all group"
+                  className="tech-panel p-6 hover:border-border-hover hover:bg-surface-hover transition-all group"
                 >
                   <div className="flex items-center gap-4 mb-4">
-                    <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center group-hover:border-[#333333] transition-colors">
-                      <lab.icon size={18} className="text-[#888888] group-hover:text-white transition-colors" />
+                    <div className="w-10 h-10 bg-bg border border-border rounded-lg flex items-center justify-center group-hover:border-border-hover transition-colors">
+                      <lab.icon size={18} className="text-text-secondary group-hover:text-text-primary transition-colors" />
                     </div>
-                    <h3 className="text-lg font-mono uppercase tracking-tighter text-white">{lab.label}</h3>
+                    <h3 className="text-lg font-mono uppercase tracking-tighter text-text-primary">{lab.label}</h3>
                   </div>
                   <p className="text-xs text-zinc-500">{lab.desc}</p>
                 </Link>
               ))}
             </section>
 
-            <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
+            <section className="bg-surface border border-border p-8 rounded-3xl">
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-100">Synthesis Gallery</h2>
-                <FileText size={16} className="text-zinc-500" />
+                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-primary">Synthesis Gallery</h2>
+                <FileText size={16} className="text-text-muted" />
               </div>
               <BuildList builds={builds} projectId={currentProject.id} onDelete={handleDeleteBuild} onEdit={startEditing} />
             </section>
 
-            <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
+            <section className="bg-surface border border-border p-8 rounded-3xl">
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-100">Distribution Strategy</h2>
-                <Megaphone size={16} className="text-zinc-500" />
+                <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-primary">Distribution Strategy</h2>
+                <Megaphone size={16} className="text-text-muted" />
               </div>
               <div className="space-y-6">
                 <div className="flex gap-6">
-                  <div className="w-1 h-auto bg-blue-600 rounded-full" />
+                  <div className="w-1 h-auto bg-accent rounded-full" />
                   <div>
-                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Multi-Channel Blast</h4>
-                    <p className="text-xs text-zinc-500 leading-relaxed">
+                    <h4 className="text-sm font-medium text-text-primary mb-1">Multi-Channel Blast</h4>
+                    <p className="text-xs text-text-secondary leading-relaxed">
                       Automatically announce your launch to X, LinkedIn, and Product Hunt. No manual copying required.
                     </p>
                   </div>
@@ -792,8 +792,8 @@ export default function Studio({ profile }: { profile: any }) {
                 <div className="flex gap-6">
                   <div className="w-1 h-auto bg-purple-600 rounded-full" />
                   <div>
-                    <h4 className="text-sm font-medium text-zinc-200 mb-1">Hunter Outreach</h4>
-                    <p className="text-xs text-zinc-500 leading-relaxed">
+                    <h4 className="text-sm font-medium text-text-primary mb-1">Hunter Outreach</h4>
+                    <p className="text-xs text-text-secondary leading-relaxed">
                       Directly message the top 10 leads identified in the Inference stage with personalized invites.
                     </p>
                   </div>
@@ -803,23 +803,23 @@ export default function Studio({ profile }: { profile: any }) {
           </div>
 
           <div className="space-y-8">
-            <section className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-3xl">
-              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6">Project Metadata</h2>
+            <section className="bg-surface border border-border p-8 rounded-3xl">
+              <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-6">Project Metadata</h2>
               <div className="space-y-4">
                 <div>
-                  <p className="text-[10px] font-mono uppercase text-zinc-600 mb-1">Created</p>
-                  <p className="text-sm text-zinc-300">{formatDate(currentProject.createdAt)}</p>
+                  <p className="text-[10px] font-mono uppercase text-text-muted mb-1">Created</p>
+                  <p className="text-sm text-text-primary">{formatDate(currentProject.createdAt)}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-mono uppercase text-zinc-600 mb-1">Owner</p>
-                  <p className="text-sm text-zinc-300">{auth.currentUser?.email}</p>
+                  <p className="text-[10px] font-mono uppercase text-text-muted mb-1">Owner</p>
+                  <p className="text-sm text-text-primary">{auth.currentUser?.email}</p>
                 </div>
-                <div className="pt-4 border-t border-zinc-800">
+                <div className="pt-4 border-t border-border">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-mono uppercase text-zinc-600">Build Status</span>
+                    <span className="text-[10px] font-mono uppercase text-text-muted">Build Status</span>
                     <span className="text-[10px] font-mono text-green-500 uppercase">Ready</span>
                   </div>
-                  <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
+                  <div className="w-full h-1 bg-border rounded-full overflow-hidden">
                     <div className="w-full h-full bg-green-500" />
                   </div>
                 </div>
@@ -913,9 +913,9 @@ export default function Studio({ profile }: { profile: any }) {
               {isUpgrading ? 'Synthesizing Session...' : 'Claim Founder Status ($70 Off)'}
             </button>
           )}
-          <button 
+          <button
             onClick={() => setShowNewProject(true)}
-            className="flex items-center gap-2 px-6 py-3 bg-zinc-100 text-zinc-950 rounded-lg font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all"
+            className="tech-button"
           >
             <Plus size={16} /> New Build
           </button>
@@ -927,11 +927,11 @@ export default function Studio({ profile }: { profile: any }) {
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="mb-8 p-8 bg-zinc-900/50 border border-zinc-800 rounded-[32px]"
+            className="mb-8 p-8 bg-surface border border-border rounded-[32px]"
           >
             <Zap size={48} className="text-yellow-400 mb-6 mx-auto" />
-            <h2 className="text-3xl font-mono uppercase tracking-tighter mb-4 text-zinc-100">Welcome to the Lab.</h2>
-            <p className="text-zinc-400 text-lg mb-8 leading-relaxed">
+            <h2 className="text-3xl font-mono uppercase tracking-tighter mb-4 text-text-primary">Welcome to the Lab.</h2>
+            <p className="text-text-secondary text-lg mb-8 leading-relaxed">
               Your workspace is clean and ready for takeoff. Don't worry about making it perfect—just make it work.
             </p>
             <div className="space-y-4">
@@ -952,62 +952,62 @@ export default function Studio({ profile }: { profile: any }) {
               { label: 'Think Tasks', value: '12', icon: Activity },
               { label: 'Studio Hours', value: '124h', icon: Clock },
             ].map((stat, i) => (
-              <div key={i} className="bg-zinc-900/50 border border-zinc-800 p-6 rounded-2xl">
-                <stat.icon className="text-zinc-500 mb-4" size={20} />
-                <p className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-1">{stat.label}</p>
-                <p className="text-3xl font-mono text-zinc-100">{stat.value}</p>
+              <div key={i} className="bg-surface border border-border p-6 rounded-2xl">
+                <stat.icon className="text-text-muted mb-4" size={20} />
+                <p className="text-xs font-mono uppercase tracking-widest text-text-muted mb-1">{stat.label}</p>
+                <p className="text-3xl font-mono text-text-primary">{stat.value}</p>
               </div>
             ))}
           </div>
 
           <section>
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-6 font-bold">The Build Gallery</h2>
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-6 font-bold">The Build Gallery</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {projects.map((project) => (
-                <div 
-                  key={project.id} 
-                  className="relative group flex flex-col h-full bg-[#0A0A0A] border border-[#1A1A1A] rounded-[24px] overflow-hidden hover:border-[#333] transition-all"
+                <div
+                  key={project.id}
+                  className="relative group flex flex-col h-full bg-surface border border-border rounded-[24px] overflow-hidden hover:border-border-hover transition-all"
                 >
                   {/* Build Preview Placeholder */}
-                  <div className="aspect-[16/10] bg-[#050505] relative overflow-hidden flex items-center justify-center group-hover:bg-[#080808] transition-colors border-b border-[#1A1A1A]">
-                    <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#333_1px,transparent_1px)] [background-size:20px_20px]" />
+                  <div className="aspect-[16/10] bg-bg relative overflow-hidden flex items-center justify-center group-hover:bg-surface-hover transition-colors border-b border-border">
+                    <div className="absolute inset-0 opacity-10 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:20px_20px]" />
                     {project.isLaunched ? (
-                      <Rocket size={40} className="text-[#0074D9] opacity-20 group-hover:scale-110 transition-transform duration-500" />
+                      <Rocket size={40} className="text-accent opacity-20 group-hover:scale-110 transition-transform duration-500" />
                     ) : (
-                      <Zap size={40} className="text-[#222] group-hover:text-[#333] transition-colors" />
+                      <Zap size={40} className="text-border group-hover:text-border-hover transition-colors" />
                     )}
                     <div className="absolute top-4 right-4 flex gap-2">
-                       {project.isLaunched && (
-                        <span className="px-2 py-0.5 bg-blue-900/30 text-blue-400 text-[8px] font-mono uppercase rounded border border-blue-500/20 backdrop-blur-md">Active</span>
+                      {project.isLaunched && (
+                        <span className="px-2 py-0.5 bg-accent/10 text-accent text-[8px] font-mono uppercase rounded border border-accent/20 backdrop-blur-md">Active</span>
                       )}
                     </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] to-transparent opacity-60" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-surface to-transparent opacity-60" />
                   </div>
 
                   <div className="p-6 flex flex-col flex-1">
                     <div className="flex justify-between items-start mb-4">
-                      <h3 className="text-lg font-mono uppercase tracking-tighter text-white truncate pr-4">{project.name}</h3>
+                      <h3 className="text-lg font-mono uppercase tracking-tighter text-text-primary truncate pr-4">{project.name}</h3>
                       <button
                         onClick={(e) => handleDeleteProject(e, project.id, project.name)}
-                        className="p-1 opacity-0 group-hover:opacity-100 text-[#333] hover:text-red-500 transition-all"
+                        className="p-1 opacity-0 group-hover:opacity-100 text-text-muted hover:text-red-500 transition-all"
                         title="Purge Build"
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
-                    
+
                     <div className="mb-6 space-y-2">
-                       <p className="text-[10px] text-[#555] font-mono uppercase tracking-widest flex items-center gap-2">
+                      <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest flex items-center gap-2">
                         <Clock size={10} /> {formatDate(project.updatedAt)}
                       </p>
-                      <p className="text-[10px] text-[#666] font-sans leading-relaxed line-clamp-2">
+                      <p className="text-[10px] text-text-secondary font-sans leading-relaxed line-clamp-2">
                         {project.isLaunched ? 'Production deployment live at edge. Growth tracking active.' : 'Awaiting synthesis. Workbench initialized and ready.'}
                       </p>
                     </div>
 
-                    <button 
+                    <button
                       onClick={() => setSearchParams({ project: project.id })}
-                      className="mt-auto w-full py-3 bg-[#111] border border-[#222] text-white text-[10px] font-mono uppercase tracking-widest rounded-xl hover:bg-white hover:text-black transition-all flex items-center justify-center gap-2 group/btn"
+                      className="mt-auto w-full py-3 bg-bg border border-border text-text-primary text-[10px] font-mono uppercase tracking-widest rounded-xl hover:bg-text-primary hover:text-bg transition-all flex items-center justify-center gap-2 group/btn"
                     >
                       Enter Workbench <ChevronRight size={12} className="group-hover/btn:translate-x-1 transition-transform" />
                     </button>
@@ -1021,32 +1021,32 @@ export default function Studio({ profile }: { profile: any }) {
 
       {showNewProject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-zinc-900 border border-zinc-800 p-8 rounded-3xl w-full max-w-md"
+            className="bg-surface border border-border p-8 rounded-3xl w-full max-w-md"
           >
-            <h2 className="text-xl font-mono uppercase mb-6">Initialize Build</h2>
+            <h2 className="text-xl font-mono uppercase mb-6 text-text-primary">Initialize Build</h2>
             <form onSubmit={handleCreateProject}>
-              <input 
+              <input
                 autoFocus
-                type="text" 
+                type="text"
                 placeholder="Build Name (e.g. Project Orchid)"
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-zinc-100 mb-6 focus:outline-none focus:border-zinc-600 transition-colors placeholder:text-zinc-700 font-mono uppercase text-xs tracking-widest"
+                className="tech-input mb-6 placeholder:text-text-muted"
               />
               <div className="flex gap-4">
-                <button 
+                <button
                   type="button"
                   onClick={() => setShowNewProject(false)}
-                  className="flex-1 py-3 border border-zinc-800 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-800 transition-colors"
+                  className="tech-button-secondary flex-1"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   type="submit"
-                  className="flex-1 py-3 bg-zinc-100 text-zinc-950 rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-zinc-300 transition-colors"
+                  className="tech-button flex-1"
                 >
                   Create
                 </button>
@@ -1058,24 +1058,24 @@ export default function Studio({ profile }: { profile: any }) {
 
       {editingBuild && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-[#0A0A0A] border border-[#222] p-8 rounded-3xl w-full max-w-lg shadow-[0_0_100px_rgba(255,255,255,0.05)]"
+            className="bg-surface border border-border p-8 rounded-3xl w-full max-w-lg shadow-xl"
           >
             <div className="flex justify-between items-center mb-8">
-              <h2 className="text-xl font-mono uppercase tracking-tighter text-white">Refine Build Identity</h2>
-              <button 
+              <h2 className="text-xl font-mono uppercase tracking-tighter text-text-primary">Refine Build Identity</h2>
+              <button
                 onClick={() => setEditingBuild(null)}
-                className="w-10 h-10 bg-[#111] border border-[#222] rounded-lg flex items-center justify-center hover:bg-[#1A1A1A] transition-colors"
+                className="w-10 h-10 bg-bg border border-border rounded-lg flex items-center justify-center hover:bg-surface-hover transition-colors"
               >
-                <X size={18} className="text-[#888]" />
+                <X size={18} className="text-text-secondary" />
               </button>
             </div>
 
             <form onSubmit={handleUpdateBuildMetadata} className="space-y-6">
               <div>
-                <label className="tech-label mb-2 block text-[#555]">Deployment Title</label>
+                <label className="tech-label mb-2 block">Deployment Title</label>
                 <input 
                   type="text" 
                   value={editTitle}
@@ -1098,17 +1098,17 @@ export default function Studio({ profile }: { profile: any }) {
               </div>
 
               <div className="flex gap-4 pt-4">
-                 <button 
+                <button
                   type="button"
                   onClick={() => setEditingBuild(null)}
-                  className="flex-1 py-4 border border-[#222] text-[#888] rounded-xl font-mono uppercase text-xs tracking-widest hover:bg-[#111] transition-all"
+                  className="tech-button-secondary flex-1 py-4"
                 >
                   Discard
                 </button>
-                <button 
+                <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1 py-4 bg-white text-black rounded-xl font-mono uppercase text-xs tracking-widest font-bold hover:bg-[#E0E0E0] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="tech-button flex-1 py-4 disabled:opacity-50"
                 >
                   {isSaving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
                   {isSaving ? 'Compiling Changes...' : 'Save Refinement'}

@@ -163,8 +163,8 @@
 
 /* Synthesis Engine Markdown Styling */
 .synthesis-output {
-  @apply font-sans text-zinc-300 p-8 md:p-12;
-  background-image: radial-gradient(circle at 2px 2px, rgba(255,255,255,0.03) 1px, transparent 0);
+  @apply font-sans text-text-secondary p-8 md:p-12;
+  background-image: radial-gradient(circle at 2px 2px, rgba(128,128,128,0.08) 1px, transparent 0);
   background-size: 24px 24px;
 }
 
@@ -209,7 +209,7 @@
   margin-bottom: 24px;
   line-height: 1.8;
   font-size: 1.05rem;
-  @apply text-zinc-400;
+  color: var(--text-secondary);
 }
 
 .synthesis-output ul, .synthesis-output ol {
@@ -219,7 +219,7 @@
 }
 
 .synthesis-output li {
-  @apply text-zinc-400;
+  color: var(--text-secondary);
 }
 
 .synthesis-output blockquote {
@@ -241,14 +241,15 @@
 }
 
 .synthesis-output td {
-  @apply border p-4 text-zinc-400;
+  @apply border p-4;
+  color: var(--text-secondary);
   border-color: color-mix(in srgb, var(--color-lab-blue), transparent 90%);
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: color-mix(in srgb, var(--bg), transparent 20%);
 }
 
 .synthesis-output code {
-  background: #001f3f; /* Dark Navy */
-  color: #FFDC00; /* Lab Warning Yellow */
+  background: color-mix(in srgb, var(--color-navy), transparent 30%);
+  color: #FFDC00;
   padding: 2px 8px;
   border-radius: 6px;
   font-family: var(--font-mono);
@@ -256,14 +257,18 @@
   border: 1px solid rgba(255, 220, 0, 0.2);
 }
 
+.dark .synthesis-output code {
+  background: #001f3f;
+}
+
 .synthesis-output pre {
-  background: #050505;
+  background: var(--surface);
   padding: 32px;
   border: 1px solid rgba(0, 116, 217, 0.3);
   overflow-x: auto;
   margin-bottom: 32px;
   border-radius: 16px;
-  box-shadow: 0 20px 40px -20px rgba(0, 116, 217, 0.3);
+  box-shadow: 0 20px 40px -20px rgba(0, 116, 217, 0.15);
   position: relative;
 }
 
@@ -296,7 +301,8 @@
 }
 
 .presentation-slide h1 {
-  @apply text-6xl mb-10 border-none text-white font-black tracking-tighter;
+  @apply text-6xl mb-10 border-none font-black tracking-tighter;
+  color: var(--text-primary);
   text-shadow: 0 0 30px rgba(0, 116, 217, 0.3);
 }
 
@@ -305,7 +311,8 @@
 }
 
 .presentation-slide p {
-  @apply text-2xl text-zinc-400 max-w-3xl mx-auto leading-relaxed;
+  @apply text-2xl max-w-3xl mx-auto leading-relaxed;
+  color: var(--text-secondary);
 }
 
 .presentation-slide ul, .presentation-slide ol {
@@ -313,7 +320,7 @@
 }
 
 .presentation-slide li {
-  @apply text-zinc-300;
+  color: var(--text-secondary);
 }
 
 .presentation-slide pre {
