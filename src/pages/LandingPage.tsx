@@ -368,16 +368,16 @@ export default function LandingPage() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-16 border border-dashed border-zinc-800 rounded-3xl mb-16">
-              <Layers className="mx-auto text-zinc-600 mb-4" size={32} />
-              <p className="text-zinc-600 font-light">No published builds found.</p>
+            <div className="text-center py-16 border border-dashed border-border rounded-3xl mb-16">
+              <Layers className="mx-auto text-text-muted mb-4" size={32} />
+              <p className="text-text-muted font-light">No published builds found.</p>
             </div>
           )}
 
           <div className="text-center mt-8 space-x-4">
             <Link 
               to="/gallery"
-              className="inline-flex items-center justify-center gap-2 text-sm font-mono uppercase tracking-widest text-zinc-500 hover:text-white transition-colors"
+              className="inline-flex items-center justify-center gap-2 text-sm font-mono uppercase tracking-widest text-text-muted hover:text-text-primary transition-colors"
             >
               View All Published Builds <ArrowRight size={16} />
             </Link>
@@ -470,7 +470,7 @@ export default function LandingPage() {
                   setActiveMagnet(null);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="text-zinc-500 font-mono uppercase text-[10px] tracking-widest hover:text-zinc-300 transition-colors"
+                className="text-text-muted font-mono uppercase text-[10px] tracking-widest hover:text-text-primary transition-colors"
               >
                 Maybe later
               </button>
@@ -480,7 +480,7 @@ export default function LandingPage() {
       )}
 
       {/* Features Grid */}
-      <section className="px-8 py-32 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-zinc-900 border-b border-zinc-800">
+      <section className="px-8 py-32 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-border border-b border-border">
         {[
           { title: 'Think', desc: 'AI-driven task management and document synthesis. Plan your next move with intelligence.', icon: Sparkles },
           { title: 'Build', desc: 'The Assembler. Turn raw, messy research into investor decks or landing pages.', icon: Layers },
@@ -489,36 +489,36 @@ export default function LandingPage() {
           { title: 'Design', desc: 'The Identity Lab. Architect your system primitives: from typography scales to reactive color theories.', icon: Brush },
           { title: 'Documentation', desc: 'Real-time collaborative documentation and planning.', icon: ArrowRight },
         ].map((f, i) => (
-          <div key={i} className="bg-black p-12 hover:bg-zinc-950 transition-colors group cursor-default">
-            <f.icon className="mb-8 opacity-40 group-hover:opacity-100 transition-opacity" size={32} />
-            <h3 className="text-2xl font-mono uppercase mb-4">{f.title}</h3>
-            <p className="text-zinc-500 font-light leading-relaxed">{f.desc}</p>
+          <div key={i} className="bg-bg p-12 hover:bg-surface-hover transition-colors group cursor-default">
+            <f.icon className="mb-8 text-text-muted opacity-40 group-hover:opacity-100 transition-opacity" size={32} />
+            <h3 className="text-2xl font-mono uppercase mb-4 text-text-primary">{f.title}</h3>
+            <p className="text-text-secondary font-light leading-relaxed">{f.desc}</p>
           </div>
         ))}
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="px-8 py-32 bg-black">
+      <section id="pricing" className="px-8 py-32 bg-bg">
         <div className="max-w-6xl mx-auto text-center">
-          <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-zinc-500 mb-4">The Lab Access</h2>
-          <h3 className="text-5xl font-mono uppercase tracking-tighter mb-16">Choose Your Velocity</h3>
-          
+          <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-4">The Lab Access</h2>
+          <h3 className="text-5xl font-mono uppercase tracking-tighter mb-16 text-text-primary">Choose Your Velocity</h3>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {/* Free Tier */}
-            <div className="bg-zinc-900/30 border border-zinc-800 p-8 md:p-10 rounded-[40px] text-left flex flex-col justify-between">
+            <div className="bg-surface border border-border p-8 md:p-10 rounded-[40px] text-left flex flex-col justify-between">
               <div>
-                <h4 className="text-lg font-mono uppercase mb-2">Free Tier</h4>
-                <p className="text-3xl font-mono mb-6">$0 <span className="text-sm text-zinc-600">/ forever</span></p>
-                <ul className="space-y-3 mb-8 text-xs text-zinc-400 font-light">
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> 1 Active Project</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> Basic Synthesis</li>
-                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-zinc-600" /> Manual Kinetics (Ship)</li>
-                  <li className="flex items-center gap-2 text-zinc-700 line-through"><ArrowRight size={10} /> Real-time Mission Control</li>
+                <h4 className="text-lg font-mono uppercase mb-2 text-text-primary">Free Tier</h4>
+                <p className="text-3xl font-mono mb-6 text-text-primary">$0 <span className="text-sm text-text-muted">/ forever</span></p>
+                <ul className="space-y-3 mb-8 text-xs text-text-secondary font-light">
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-text-muted" /> 1 Active Project</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-text-muted" /> Basic Synthesis</li>
+                  <li className="flex items-center gap-2"><ArrowRight size={10} className="text-text-muted" /> Manual Kinetics (Ship)</li>
+                  <li className="flex items-center gap-2 text-text-muted line-through"><ArrowRight size={10} /> Real-time Mission Control</li>
                 </ul>
               </div>
-              <button 
+              <button
                 onClick={handleGoogleLogin}
-                className="w-full py-3.5 border border-zinc-800 rounded-xl font-mono uppercase text-[10px] tracking-widest hover:bg-zinc-800 transition-colors"
+                className="tech-button-secondary w-full py-3.5"
               >
                 Get Started
               </button>
@@ -592,73 +592,72 @@ export default function LandingPage() {
           </div>
           
           {/* Trust Assets */}
-          <div className="mt-16 pt-16 border-t border-zinc-900 grid grid-cols-1 md:grid-cols-3 gap-12">
+          <div className="mt-16 pt-16 border-t border-border grid grid-cols-1 md:grid-cols-3 gap-12">
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
                 <Zap size={20} />
               </div>
-              <h5 className="text-[10px] font-mono uppercase tracking-widest">Instant Fulfillment</h5>
-              <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Synthesis begins immediately upon authentication.</p>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Instant Fulfillment</h5>
+              <p className="text-[9px] text-text-muted uppercase tracking-widest leading-relaxed">Synthesis begins immediately upon authentication.</p>
             </div>
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
                 <ShieldCheck size={20} />
               </div>
-              <h5 className="text-[10px] font-mono uppercase tracking-widest">Founder Guarantee</h5>
-              <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Not impressed? 100% refund within 7 days. No questions.</p>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Founder Guarantee</h5>
+              <p className="text-[9px] text-text-muted uppercase tracking-widest leading-relaxed">Not impressed? 100% refund within 7 days. No questions.</p>
             </div>
             <div className="flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full border border-zinc-900 flex items-center justify-center text-[#0074D9]">
+              <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center text-accent">
                 <Layers size={20} />
               </div>
-              <h5 className="text-[10px] font-mono uppercase tracking-widest">Clean Architecture</h5>
-              <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Your data is yours. Export full source code anytime.</p>
+              <h5 className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Clean Architecture</h5>
+              <p className="text-[9px] text-text-muted uppercase tracking-widest leading-relaxed">Your data is yours. Export full source code anytime.</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* Vision Section / About */}
-      <section id="vision" className="px-8 py-32 bg-zinc-950 border-t border-zinc-900">
+      <section id="vision" className="px-8 py-32 bg-surface border-t border-border">
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
-          <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-zinc-600 mb-8">From the Bridge</h2>
-          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#0074D9] mb-8 bg-zinc-900 shadow-[0_0_20px_rgba(0,116,217,0.3)]">
-            <img 
-              src="/headshot.jpg" 
-              alt="Cheryl Qian" 
+          <h2 className="text-xs font-mono uppercase tracking-[0.4em] text-text-muted mb-8">From the Bridge</h2>
+          <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-accent mb-8 bg-bg shadow-[0_0_20px_rgba(0,116,217,0.3)]">
+            <img
+              src="/headshot.jpg"
+              alt="Cheryl Qian"
               className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all"
               onError={(e) => {
-                // Fallback to original if file not found locally
                 e.currentTarget.src = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=800&h=800";
               }}
               referrerPolicy="no-referrer"
             />
           </div>
-          <h3 className="text-3xl font-mono uppercase tracking-tight mb-8">Building for the Builders</h3>
-          <p className="text-zinc-400 font-light leading-relaxed text-lg mb-12 italic">
+          <h3 className="text-3xl font-mono uppercase tracking-tight mb-8 text-text-primary">Building for the Builders</h3>
+          <p className="text-text-secondary font-light leading-relaxed text-lg mb-12 italic">
             "Software creation shouldn't be a privilege of the few or a friction-filled journey for the many. Yacht Labs exists to democratize 'dangerous' developer capability—shortening the loop from intent to existence until there's no friction left between having an idea and having a product."
           </p>
           <div className="flex flex-col items-center">
-            <span className="font-mono text-xs uppercase tracking-widest text-white">Cheryl Qian</span>
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#0074D9] mt-1">Founder & CEO</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-text-primary">Cheryl Qian</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-accent mt-1">Founder & CEO</span>
           </div>
         </div>
       </section>
 
       {/* Blog Section */}
-      <section className="px-8 py-32 bg-[#050505] border-t border-zinc-900">
+      <section className="px-8 py-32 bg-bg border-t border-border">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
-            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-[#0074D9] mb-4">Insights for Builders</h2>
-            <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter text-white mb-4">
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-accent mb-4">Insights for Builders</h2>
+            <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter text-text-primary mb-4">
               Tactical breakdowns on building,<br className="hidden md:block" /> shipping, and scaling products fast.
             </h3>
           </div>
 
           {/* Featured Post */}
           <div className="mb-8">
-            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-zinc-900/30 border border-zinc-800 rounded-[32px] overflow-hidden hover:border-[#0074D9]/50 transition-all">
-              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/80 z-10" />
+            <Link to="/blog/build-saas-in-2-hours" className="group block relative bg-surface border border-border rounded-[32px] overflow-hidden hover:border-accent/50 transition-all">
+              <div className="absolute inset-0 bg-gradient-to-b from-transparent to-bg/80 z-10" />
               <img 
                 src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1200&h=600" 
                 alt="Code on a screen" 
@@ -667,18 +666,18 @@ export default function LandingPage() {
               />
               <div className="absolute bottom-0 left-0 right-0 p-8 md:p-12 z-20">
                 <div className="flex items-center gap-4 mb-4">
-                  <span className="px-3 py-1 bg-[#0074D9]/20 text-[#0074D9] border border-[#0074D9]/30 rounded-full text-[10px] font-mono uppercase tracking-widest">
+                  <span className="px-3 py-1 bg-accent/20 text-accent border border-accent/30 rounded-full text-[10px] font-mono uppercase tracking-widest">
                     Build in Public
                   </span>
-                  <span className="text-xs font-mono text-zinc-400">4 min read</span>
+                  <span className="text-xs font-mono text-text-secondary">4 min read</span>
                 </div>
-                <h4 className="text-3xl md:text-4xl font-mono uppercase tracking-tight text-white mb-4 group-hover:text-[#0074D9] transition-colors">
+                <h4 className="text-3xl md:text-4xl font-mono uppercase tracking-tight text-text-primary mb-4 group-hover:text-accent transition-colors">
                   How I Built a SaaS in 2 Hours Using Yacht Labs
                 </h4>
-                <p className="text-zinc-400 font-light max-w-2xl mb-6 text-lg">
+                <p className="text-text-secondary font-light max-w-2xl mb-6 text-lg">
                   Most people spend weeks planning a product. I built one in 2 hours. Here's exactly how it worked.
                 </p>
-                <div className="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-widest text-white group-hover:text-[#0074D9] transition-colors">
+                <div className="inline-flex items-center gap-2 text-sm font-mono uppercase tracking-widest text-text-primary group-hover:text-accent transition-colors">
                   Read Case Study <ArrowRight size={16} />
                 </div>
               </div>
@@ -688,90 +687,90 @@ export default function LandingPage() {
           {/* Blog Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
             {/* Post 2 */}
-            <Link to="/blog/idea-to-product-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/idea-to-product-fast" className="group bg-surface border border-border rounded-3xl overflow-hidden hover:border-border-hover transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
-                <img 
-                  src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=800&h=400" 
-                  alt="Analytics dashboard" 
+                <div className="absolute inset-0 bg-bg/20 group-hover:bg-transparent transition-colors z-10" />
+                <img
+                  src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=800&h=400"
+                  alt="Analytics dashboard"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
                 />
               </div>
               <div className="p-8 flex-1 flex flex-col">
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="px-2 py-1 bg-zinc-800 text-zinc-300 rounded text-[10px] font-mono uppercase tracking-widest">
+                  <span className="px-2 py-1 bg-surface-hover text-text-secondary border border-border rounded text-[10px] font-mono uppercase tracking-widest">
                     Growth
                   </span>
-                  <span className="text-[10px] font-mono text-zinc-500">3 min read</span>
+                  <span className="text-[10px] font-mono text-text-muted">3 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-mono uppercase tracking-tight text-text-primary mb-3 group-hover:text-accent transition-colors">
                   From Idea to Live Product in One Afternoon
                 </h4>
-                <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
+                <p className="text-text-secondary font-light text-sm mb-6 flex-1">
                   Most ideas never become products. Not because they're bad. Because they never get built. Here's a different approach.
                 </p>
-                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors mt-auto">
+                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-text-secondary group-hover:text-text-primary transition-colors mt-auto">
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
             </Link>
 
             {/* Post 3 */}
-            <Link to="/blog/validate-startup-fast" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/validate-startup-fast" className="group bg-surface border border-border rounded-3xl overflow-hidden hover:border-border-hover transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
-                <img 
-                  src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800&h=400" 
-                  alt="Data visualization" 
+                <div className="absolute inset-0 bg-bg/20 group-hover:bg-transparent transition-colors z-10" />
+                <img
+                  src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800&h=400"
+                  alt="Data visualization"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
                 />
               </div>
               <div className="p-8 flex-1 flex flex-col">
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="px-2 py-1 bg-zinc-800 text-zinc-300 rounded text-[10px] font-mono uppercase tracking-widest">
+                  <span className="px-2 py-1 bg-surface-hover text-text-secondary border border-border rounded text-[10px] font-mono uppercase tracking-widest">
                     Playbook
                   </span>
-                  <span className="text-[10px] font-mono text-zinc-500">5 min read</span>
+                  <span className="text-[10px] font-mono text-text-muted">5 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-mono uppercase tracking-tight text-text-primary mb-3 group-hover:text-accent transition-colors">
                   The Fastest Way to Validate a Startup in 2026
                 </h4>
-                <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
+                <p className="text-text-secondary font-light text-sm mb-6 flex-1">
                   Validation doesn't come from thinking. It comes from exposure. Here is the fastest way to get there.
                 </p>
-                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors mt-auto">
+                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-text-secondary group-hover:text-text-primary transition-colors mt-auto">
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
             </Link>
 
             {/* Post 4 */}
-            <Link to="/blog/why-builders-never-ship" className="group bg-zinc-900/30 border border-zinc-800 rounded-3xl overflow-hidden hover:border-zinc-600 hover:shadow-[0_0_30px_rgba(255,255,255,0.02)] transition-all flex flex-col">
+            <Link to="/blog/why-builders-never-ship" className="group bg-surface border border-border rounded-3xl overflow-hidden hover:border-border-hover transition-all flex flex-col">
               <div className="h-48 overflow-hidden relative">
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10" />
-                <img 
-                  src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=800&h=400" 
-                  alt="Laptop on desk" 
+                <div className="absolute inset-0 bg-bg/20 group-hover:bg-transparent transition-colors z-10" />
+                <img
+                  src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=800&h=400"
+                  alt="Laptop on desk"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
                 />
               </div>
               <div className="p-8 flex-1 flex flex-col">
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="px-2 py-1 bg-zinc-800 text-zinc-300 rounded text-[10px] font-mono uppercase tracking-widest">
+                  <span className="px-2 py-1 bg-surface-hover text-text-secondary border border-border rounded text-[10px] font-mono uppercase tracking-widest">
                     Contrarian
                   </span>
-                  <span className="text-[10px] font-mono text-zinc-500">3 min read</span>
+                  <span className="text-[10px] font-mono text-text-muted">3 min read</span>
                 </div>
-                <h4 className="text-xl font-mono uppercase tracking-tight text-white mb-3 group-hover:text-zinc-300 transition-colors">
+                <h4 className="text-xl font-mono uppercase tracking-tight text-text-primary mb-3 group-hover:text-accent transition-colors">
                   Why Most Builders Never Ship (And How to Fix It)
                 </h4>
-                <p className="text-zinc-500 font-light text-sm mb-6 flex-1">
+                <p className="text-text-secondary font-light text-sm mb-6 flex-1">
                   Stop learning design. Start shipping products. The real reason you haven't shipped anything is your speed.
                 </p>
-                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors mt-auto">
+                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-text-secondary group-hover:text-text-primary transition-colors mt-auto">
                   Read More <ArrowRight size={14} />
                 </div>
               </div>
