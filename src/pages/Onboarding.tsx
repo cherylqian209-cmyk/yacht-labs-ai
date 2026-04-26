@@ -1,11 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Rocket, TrendingUp, Compass, ArrowRight } from 'lucide-react';
+import { Rocket, TrendingUp, Compass, ArrowRight, Loader2 } from 'lucide-react';
 import { db, auth, doc, setDoc, serverTimestamp } from '../firebase';
+import { toast } from 'sonner';
 
 export default function Onboarding() {
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSelectIntent = async (intent: string) => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || isSaving) return;
+    
+    setIsSaving(true);
     try {
       await setDoc(doc(db, 'users', auth.currentUser.uid), {
         intent,
@@ -17,8 +22,15 @@ export default function Onboarding() {
         updatedAt: serverTimestamp(),
         createdAt: serverTimestamp()
       }, { merge: true });
-    } catch (error) {
+      toast.success('Your workspace is ready.');
+    } catch (error: any) {
       console.error('Failed to update intent:', error);
+      if (error?.code === 'resource-exhausted') {
+        toast.error('Laboratory quota exceeded. Please try again tomorrow or upgrade your plan.');
+      } else {
+        toast.error('Failed to initialize workspace. Please try again.');
+      }
+      setIsSaving(false);
     }
   };
 
@@ -78,10 +90,28 @@ export default function Onboarding() {
                 <h3 className="text-xl font-medium text-zinc-100 mb-1">{option.title}</h3>
                 <p className="text-zinc-500 text-sm">{option.desc}</p>
               </div>
-              <ArrowRight size={24} className="text-zinc-700 group-hover:text-zinc-100 transition-colors" />
+              {isSaving ? (
+                <Loader2 size={24} className="text-blue-500 animate-spin" />
+              ) : (
+                <ArrowRight size={24} className="text-zinc-700 group-hover:text-zinc-100 transition-colors" />
+              )}
             </motion.button>
           ))}
         </div>
+
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1 }}
+          className="mt-8 text-center"
+        >
+          <button 
+            onClick={() => window.location.href = '/studio/settings'}
+            className="text-zinc-600 hover:text-zinc-400 text-xs font-mono uppercase tracking-widest transition-colors"
+          >
+            Troubleshoot: Access Master Settings
+          </button>
+        </motion.div>
       </div>
     </div>
   );

@@ -244,8 +244,16 @@ export default function App() {
         setLoading(false);
       }, (error: any) => {
         console.error("Profile sync failed:", error);
-        if (error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded')) {
+        const isQuota = error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded');
+        if (isQuota) {
           setIsQuotaExceeded(true);
+          // Fallback profile to prevent being stuck on onboarding
+          setProfile({ 
+            onboarded: true, 
+            plan: 'free', 
+            generationsUsed: 0, 
+            isQuotaMode: true 
+          });
         }
         setLoading(false);
       });

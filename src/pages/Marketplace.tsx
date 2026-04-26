@@ -608,17 +608,16 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
                     {item.files?.['index.html'] ? (
                         <iframe 
                             srcDoc={item.files['index.html']}
-                            className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] opacity-40 group-hover:opacity-100 transition-opacity"
-                            tabIndex={0}
+                            className="absolute top-0 left-0 w-[400%] h-[400%] origin-top-left scale-[0.25] pointer-events-none opacity-40 group-hover:opacity-100 transition-opacity"
+                            tabIndex={-1}
                             title={item.title}
-                            sandbox="allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-same-origin"
                         />
                     ) : (
                         <div className="absolute inset-0 flex items-center justify-center opacity-20">
                             <Icon size={48} className={item.color} />
                         </div>
                     )}
-                    <div className="absolute inset-0 z-10 pointer-events-none" />
+                    <div className="absolute inset-0 z-10" />
                   </div>
 
                   <div className="p-6 flex-1">

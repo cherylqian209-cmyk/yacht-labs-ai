@@ -9,10 +9,12 @@ import {
   AlertCircle,
   Bell,
   Zap,
-  Shield
+  Shield,
+  Activity,
+  ExternalLink
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { auth, db, doc, updateDoc, serverTimestamp, addDoc, collection, deleteDoc } from '../firebase';
+import { auth, db, doc, updateDoc, serverTimestamp, addDoc, collection, deleteDoc, query, where, limit, getDocs } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { trackUserAction } from '../lib/events';
@@ -45,6 +47,53 @@ export default function Settings({ profile }: { profile: any }) {
   const handleCancelSubscription = async () => {
     // We now prefer the Stripe Portal
     handleManageBilling();
+  };
+
+  const [isClearingTele, setIsClearingTele] = useState(false);
+
+  const clearTelemetry = async () => {
+    if (!auth.currentUser) return;
+    setIsClearingTele(true);
+    const toastId = toast.loading("Clearing telemetry logs...");
+    try {
+      // Note: In production firestore, you can't delete a whole collection from client-side efficiently
+      // We'll delete the most recent ones or provide instructions for the console
+      const q = query(collection(db, 'acoustics_logs'), where('userId', '==', auth.currentUser.uid), limit(100));
+      const snapshot = await getDocs(q);
+      const batch = snapshot.docs.map(d => deleteDoc(d.ref));
+      await Promise.all(batch);
+      
+      toast.success("Recent telemetry cleared. Use the Firebase Console for a full purge.", { id: toastId });
+    } catch (error: any) {
+      toast.error("Failed to clear logs: " + error.message, { id: toastId });
+    } finally {
+      setIsClearingTele(false);
+    }
+  };
+
+  const purgeAllData = async () => {
+    if (!auth.currentUser) return;
+    setIsClearingTele(true);
+    const toastId = toast.loading("Purging all mission data...");
+    try {
+      // Clear mission chatter
+      const chatterQ = query(collection(db, 'mission_chatter'), limit(500));
+      const chatterSnap = await getDocs(chatterQ);
+      const chatterBatch = chatterSnap.docs.map(d => deleteDoc(d.ref));
+      
+      // Clear acoustics logs
+      const logsQ = query(collection(db, 'acoustics_logs'), limit(500));
+      const logsSnap = await getDocs(logsQ);
+      const logsBatch = logsSnap.docs.map(d => deleteDoc(d.ref));
+      
+      await Promise.all([...chatterBatch, ...logsBatch]);
+      
+      toast.success("Bulk purge complete (first 500 records). Repeat if necessary or use Console.", { id: toastId });
+    } catch (error: any) {
+      toast.error("Purge failed: " + error.message, { id: toastId });
+    } finally {
+      setIsClearingTele(false);
+    }
   };
 
   const handleDeleteAccount = async () => {
@@ -122,6 +171,18 @@ export default function Settings({ profile }: { profile: any }) {
       <main className="flex-1 overflow-auto bg-bg">
         <div className="max-w-3xl mx-auto p-12 py-16">
           <header className="mb-12">
+            {profile?.isQuotaMode && (
+              <div className="mb-8 p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex gap-4">
+                <AlertCircle className="text-red-500 shrink-0" size={20} />
+                <div className="space-y-1">
+                  <p className="text-xs font-mono uppercase font-bold text-red-500">Laboratory Quota Exhausted</p>
+                  <p className="text-[11px] text-red-100/70 font-sans leading-relaxed">
+                    The underlying Firestore database has reached its daily limit. You are currently in maintenance mode. 
+                    Use the <b>Purge</b> tools under <b>Shield & Privacy</b> to reduce your footprint if needed, or wait until midnight UTC for reset.
+                  </p>
+                </div>
+              </div>
+            )}
             <h1 className="text-2xl font-sans font-medium text-text-primary mb-2">
               {activeSegment === 'profile' && 'Account Identity'}
               {activeSegment === 'billing' && 'Capital & Distribution'}
@@ -242,9 +303,49 @@ export default function Settings({ profile }: { profile: any }) {
             {activeSegment === 'security' && (
               <div className="space-y-6">
                 <div className="bg-surface border border-border rounded-2xl p-8">
-                  <h3 className="text-sm font-sans font-medium text-text-primary mb-6">Security Configuration</h3>
+                  <h3 className="text-sm font-sans font-medium text-text-primary mb-6">Laboratory Maintenance</h3>
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between p-4 bg-bg border border-border rounded-xl">
+                    <div className="p-4 bg-bg border border-border rounded-xl">
+                      <div className="flex items-center justify-between mb-4">
+                         <div className="flex items-center gap-4">
+                          <Activity size={20} className="text-text-muted" />
+                          <div>
+                            <p className="text-xs font-sans font-medium text-text-primary">ECHO Telemetry Purge</p>
+                            <p className="text-[10px] text-text-muted font-sans">Clear interaction logs to reduce Firestore footprint.</p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={clearTelemetry}
+                            disabled={isClearingTele}
+                            className="px-4 py-2 bg-surface border border-border text-[10px] font-mono uppercase text-text-muted hover:text-red-500 hover:border-red-500/30 transition-all rounded-lg"
+                          >
+                            {isClearingTele ? '...' : 'Clear Recent'}
+                          </button>
+                          <button 
+                            onClick={purgeAllData}
+                            disabled={isClearingTele}
+                            className="px-4 py-2 bg-red-500/10 border border-red-500/20 text-[10px] font-mono uppercase text-red-500 hover:bg-red-500 hover:text-white transition-all rounded-lg"
+                          >
+                            {isClearingTele ? '...' : 'Bulk Purge'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="pt-4 border-t border-border/50">
+                        <p className="text-[9px] font-mono text-text-muted uppercase mb-2">Master Database Operations</p>
+                        <a 
+                          href="https://console.firebase.google.com/project/gen-lang-client-0420641394/firestore/databases/ai-studio-c7880c17-d4cd-49ec-af62-65c820645dfa/data" 
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center justify-between p-3 bg-bg border border-border rounded-lg group hover:border-accent/40 transition-all"
+                        >
+                          <span className="text-[10px] text-text-secondary">Open Firebase Console</span>
+                          <ExternalLink size={12} className="text-text-muted group-hover:text-accent" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 bg-bg border border-border rounded-xl opacity-50">
                       <div className="flex items-center gap-4">
                         <ShieldAlert size={20} className="text-text-muted" />
                         <div>

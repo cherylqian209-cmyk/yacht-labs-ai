@@ -83,7 +83,8 @@ export default function PublicView() {
     const q = query(
       collection(db, 'mission_chatter'),
       where('deploymentId', '==', id),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(50)
     );
     const unsub = onSnapshot(q, (snap) => {
       setComments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -174,17 +175,17 @@ export default function PublicView() {
       const target = e.target as HTMLElement;
       
       // Basic filtering to avoid spam
-      if (type === 'mousemove') return;
+      const ignoredEvents = ['mousemove', 'mouseenter', 'mouseleave', 'mouseover', 'mouseout', 'wheel', 'scroll'];
+      if (ignoredEvents.includes(type)) return;
 
-      // Map event types to user-friendly names if needed
+      // Track significant events only
       let eventName = type;
       if (type === 'click') eventName = 'tap_click';
       if (type === 'dblclick') eventName = 'double_tap';
-      if (type === 'mouseenter') eventName = 'hover';
-      if (type === 'wheel' || type === 'scroll') eventName = 'scroll';
-      if (type === 'touchstart' || type === 'touchmove' || type === 'touchend') {
+      if (type === 'touchstart' || type === 'touchend') {
         eventName = 'touch_interaction';
       }
+      if (type === 'change' || type === 'submit') eventName = 'input_captured';
 
       trackEcho(eventName, {
         tagName: target.tagName,

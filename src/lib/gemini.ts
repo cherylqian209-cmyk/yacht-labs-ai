@@ -127,7 +127,7 @@ export const chatWithGemini = async (
 
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.1-flash",
       contents,
       config: {
         systemInstruction: systemInstruction || `You are the Yacht Labs Assistant. Provide clear, accurate, and concise information. If the user asks for a project build, refer them to the Synthesis Engine.`,
@@ -227,7 +227,7 @@ export const generateDesignPrompt = async (
 
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.1-flash",
       contents: [{ parts }],
     config: {
         systemInstruction: `SYSTEM: You are the Yacht Labs Synthesis Engine, a senior design engineer and project architect. Your goal is to produce a ROBUST, HIGH-END Project Architecture using the latest modern design standards.
@@ -321,7 +321,7 @@ export const validateSynthesis = async (originalGoal: string, generatedBuild: st
   
   const response = await Promise.race([
     callGeminiWithRetry(() => ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.1-flash",
       contents: [{ 
         parts: [{ 
           text: `VALIDATION AUDIT: Evaluate the generated project build against the following Yacht Labs standards:
