@@ -119,17 +119,17 @@ export default function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="text-5xl md:text-7xl font-mono leading-[1.1] tracking-tighter uppercase mb-6"
+            className="text-5xl md:text-8xl font-mono leading-[0.95] tracking-tighter uppercase mb-8"
           >
             Stop Reading. <br />
-            <span className="text-accent underline decoration-accent/30 underline-offset-8">Start shipping.</span>
+            <span className="text-accent underline decoration-accent/20 underline-offset-[12px] decoration-1">Start shipping.</span>
           </motion.h1>
 
           <motion.p 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2, duration: 0.6 }}
-            className="text-lg md:text-xl font-light text-text-secondary mb-12 font-mono tracking-tight max-w-2xl"
+            className="text-base md:text-lg font-light text-text-secondary mb-16 font-mono tracking-tight max-w-xl leading-relaxed"
           >
             The distance between a raw idea and a shippable product has never been shorter. Build local, ship global.
           </motion.p>
@@ -199,23 +199,26 @@ export default function Hero() {
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
               className="w-full max-w-5xl mt-8"
             >
-              <div className="bg-surface border border-border rounded-[32px] overflow-hidden shadow-2xl relative">
+              <div className="bg-bg border border-border rounded-[40px] overflow-hidden shadow-[0_32px_64px_-12px_rgba(0,0,0,0.5)] relative">
                 {/* Header / Tabs */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg/50 backdrop-blur-sm">
-                  <div className="flex items-center gap-6">
+                <div className="flex items-center justify-between px-8 py-5 border-b border-border bg-surface/50 backdrop-blur-md">
+                  <div className="flex items-center gap-10">
                     {PREVIEW_STEPS.map((step) => (
                       <div 
                         key={step.id}
-                        className={`flex items-center gap-2 transition-all duration-500 ${
-                          previewStage === step.id ? 'opacity-100 scale-105' : 'opacity-30'
+                        className={`flex items-center gap-3 transition-all duration-500 relative ${
+                          previewStage === step.id ? 'opacity-100' : 'opacity-20'
                         }`}
                       >
-                        <step.icon size={14} className={step.color} />
-                        <span className={`text-[10px] font-mono uppercase tracking-[0.2em] ${previewStage === step.id ? 'text-text-primary' : 'text-text-muted'}`}>
+                        <step.icon size={12} className={step.color} />
+                        <span className="text-[9px] font-mono uppercase tracking-[0.3em] font-bold text-text-primary">
                           {step.label}
                         </span>
                         {previewStage === step.id && (
-                          <motion.div layoutId="active-indicator" className="w-1 h-1 rounded-full bg-accent ml-1" />
+                          <motion.div 
+                            layoutId="active-indicator" 
+                            className="absolute -bottom-5 left-0 right-0 h-0.5 bg-accent" 
+                          />
                         )}
                       </div>
                     ))}
