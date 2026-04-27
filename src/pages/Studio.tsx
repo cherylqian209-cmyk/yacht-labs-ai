@@ -218,9 +218,6 @@ export default function Studio({ profile }: { profile: any }) {
         if (projectId) {
           const found = p.find(proj => proj.id === projectId);
           setCurrentProject(found || null);
-        } else if (sortedProjects.length > 0 && !projectId) {
-          // Auto-select most recent project if none selected
-          setSearchParams({ project: sortedProjects[0].id });
         } else {
           setCurrentProject(null);
         }

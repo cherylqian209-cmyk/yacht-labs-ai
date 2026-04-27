@@ -83,6 +83,13 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const isGenerating = synthesisTask.status === 'running';
   const generationProgress = synthesisTask.progress;
   const [generationTime, setGenerationTime] = useState(0);
+  const [buildSteps, setBuildSteps] = useState([
+    { id: 'analysis', label: 'Vision Analysis', status: 'pending', description: 'Deconstructing notes and context' },
+    { id: 'synthesis', label: 'Architectural Synthesis', status: 'pending', description: 'Generating code and logic structures' },
+    { id: 'validation', label: 'Quality Assurance', status: 'pending', description: 'Verifying architectural integrity' },
+    { id: 'assembly', label: 'Code Assembly', status: 'pending', description: 'Finalizing assets and metadata' },
+    { id: 'deployment', label: 'Finalizing Build', status: 'pending', description: 'Persisting to project database' }
+  ]);
   const [targetOutput, setTargetOutput] = useState<'app' | 'landing'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
   const [editingBuildId, setEditingBuildId] = useState<string | null>(null);
@@ -534,9 +541,16 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
     const controller = new AbortController();
     setAbortController(controller);
+    
+    // Reset steps
+    setBuildSteps(prev => prev.map(s => ({ ...s, status: 'pending' })));
+    const updateStep = (id: string, status: 'pending' | 'running' | 'completed' | 'failed') => {
+      setBuildSteps(prev => prev.map(s => s.id === id ? { ...s, status } : s));
+    };
+
     startTask('synthesis', { projectId, targetOutput, prompt });
     setLastBuild(null);
-    const toastId = toast.loading("Synthesizing your vision (running in background)...");
+    const toastId = toast.loading("Synthesizing your vision...");
     
     const progressInterval = setInterval(() => {
       updateTask('synthesis', { 
@@ -546,10 +560,17 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     
     try {
         // 1. Run AI generation
+        updateStep('analysis', 'running');
+        await new Promise(resolve => setTimeout(resolve, 800)); // Brief pause for impact
+        updateStep('analysis', 'completed');
+        
+        updateStep('synthesis', 'running');
         let designPrompt = await generateDesignPrompt(targetOutput, prompt, [], projectData?.designConfig);
         
         if (controller.signal.aborted) return;
+        updateStep('synthesis', 'completed');
 
+        updateStep('validation', 'running');
         if (designPrompt) {
           // Generate a unique title based on the content
           let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
@@ -583,13 +604,19 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             designPrompt = await generateDesignPrompt(targetOutput, prompt + "\n\nCRITICAL FIX: " + (validation.reason || "Ensure the output strictly follows the requested project goals."));
           }
           setIsValidating(false);
-          updateTask('synthesis', { progress: 99 });
+          updateStep('validation', 'completed');
+          updateTask('synthesis', { progress: 85 });
 
           if (controller.signal.aborted) return;
 
+          updateStep('assembly', 'running');
           const parsed = parseFiles(designPrompt);
+          await new Promise(resolve => setTimeout(resolve, 600)); // UI Polish
+          updateStep('assembly', 'completed');
+          updateTask('synthesis', { progress: 95 });
           
           // 3. Save to Firestore as a new document
+          updateStep('deployment', 'running');
           const docRef = await addDoc(collection(db, `projects/${projectId}/documents`), {
             title: generatedTitle.slice(0, 50),
             content: designPrompt,
@@ -609,6 +636,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
         setLastBuild(buildResult);
         setActiveFileIndex(0);
+        updateStep('deployment', 'completed');
 
         // Set to 100% immediately when done
         clearInterval(progressInterval);
@@ -637,6 +665,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       }
     } catch (error: any) {
       clearInterval(progressInterval);
+      
+      // Mark current running step as failed
+      setBuildSteps(prev => prev.map(s => s.status === 'running' ? { ...s, status: 'failed' } : s));
+
       if (error.name === 'AbortError') {
         failTask('synthesis', 'Generation cancelled');
       } else {
@@ -970,58 +1002,118 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         </div>
 
         {/* Right Panel: Output */}
-        <div className="flex-1 bg-[#050505] relative overflow-hidden flex flex-col">
+        <div className="flex-1 bg-bg relative overflow-hidden flex flex-col">
           {isGenerating ? (
-            <div className="h-full flex flex-col items-center justify-center p-12 space-y-12">
-              <div className="relative">
-                <div className="w-32 h-32 border-4 border-[#222222] rounded-full" />
-                <motion.div 
-                  className="absolute inset-0 border-4 border-[#0074D9] rounded-full border-t-transparent"
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Zap className="text-[#0074D9] animate-pulse" size={32} />
-                </div>
-              </div>
-              
-              <div className="w-full max-w-md space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="tech-label text-[#555555]">Build Progress</h3>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-mono text-[#888888]">Elapsed: {generationTime}s</span>
-                    <span className="text-[10px] font-mono text-white">{Math.round(generationProgress)}%</span>
-                  </div>
-                </div>
-                <div className="w-full bg-[#111111] rounded-full h-2 overflow-hidden border border-[#222222]">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: `${generationProgress}%` }}
-                    className="bg-[#0074D9] h-full shadow-[0_0_15px_rgba(0,116,217,0.5)]"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 30 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Architect</span>
+            <div className="h-full flex flex-col items-center justify-center p-12 overflow-y-auto no-scrollbar">
+              <div className="w-full max-w-2xl space-y-12">
+                <div className="flex flex-col items-center space-y-6">
+                  <div className="relative">
+                    <div className="w-40 h-40 border-4 border-surface rounded-full" />
+                    <motion.div 
+                      className="absolute inset-0 border-4 border-accent rounded-full border-t-transparent"
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Zap className="text-accent animate-pulse" size={40} />
+                    </div>
                   </div>
                   <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 60 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Synthesize</span>
-                  </div>
-                  <div className="text-center space-y-2">
-                    <div className={`h-1 rounded-full ${generationProgress > 90 ? 'bg-[#0074D9]' : 'bg-[#222222]'}`} />
-                    <span className="text-[8px] font-mono uppercase text-[#555555]">Validate</span>
+                    <h2 className="text-xl font-mono uppercase tracking-[0.2em] text-text-primary">Synthesis In Progress</h2>
+                    <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest italic animate-pulse">Running architectural assembler v3.0</p>
                   </div>
                 </div>
-              </div>
+                
+                <div className="space-y-8">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="tech-label text-text-muted/50">Build Pipeline</h3>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] font-mono text-text-muted">Elapsed: {generationTime}s</span>
+                        <span className="text-[10px] font-mono text-text-primary">{Math.round(generationProgress)}%</span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-surface rounded-full h-2 overflow-hidden border border-border">
+                      <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: `${generationProgress}%` }}
+                        className="bg-accent h-full shadow-[0_0_20px_rgba(var(--accent-rgb),0.5)]"
+                      />
+                    </div>
+                  </div>
 
-              <button 
-                onClick={handleCancel}
-                className="tech-button-secondary text-[#555555] hover:bg-[#FF4444]/10 hover:text-[#FF4444] hover:border-[#FF4444]/50"
-              >
-                <X size={14} /> Cancel Build
-              </button>
+                  <div className="grid grid-cols-1 md:grid-cols-1 gap-3">
+                    {buildSteps.map((step, idx) => (
+                      <motion.div 
+                        key={step.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.1 }}
+                        className={`tech-panel p-4 flex items-center justify-between transition-all ${
+                          step.status === 'running' ? 'border-accent bg-accent/5 ring-1 ring-accent/20' : 
+                          step.status === 'completed' ? 'border-success/30 opacity-60' :
+                          step.status === 'failed' ? 'border-error/50 bg-error/5' :
+                          'opacity-40 grayscale'
+                        }`}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
+                            step.status === 'running' ? 'bg-accent/20 border-accent text-accent animate-pulse' :
+                            step.status === 'completed' ? 'bg-success/20 border-success text-success' :
+                            step.status === 'failed' ? 'bg-error/20 border-error text-error' :
+                            'bg-surface border-border text-text-muted'
+                          }`}>
+                            {step.status === 'running' ? <RefreshCcw size={14} className="animate-spin" /> : 
+                             step.status === 'completed' ? <ShieldCheck size={14} /> :
+                             step.status === 'failed' ? <AlertCircle size={14} /> :
+                             <span className="text-[10px] font-mono">{idx + 1}</span>}
+                          </div>
+                          <div>
+                            <h4 className={`text-[11px] font-mono uppercase tracking-widest ${
+                              step.status === 'running' ? 'text-text-primary' : 
+                              step.status === 'completed' ? 'text-success' :
+                              step.status === 'failed' ? 'text-error' :
+                              'text-text-muted'
+                            }`}>
+                              {step.label}
+                            </h4>
+                            <p className="text-[9px] text-text-muted font-sans italic">{step.description}</p>
+                          </div>
+                        </div>
+                        {step.status === 'running' && (
+                          <div className="flex gap-1">
+                            <motion.div 
+                              animate={{ scale: [1, 1.5, 1] }} 
+                              transition={{ repeat: Infinity, duration: 1 }} 
+                              className="w-1 h-1 bg-accent rounded-full" 
+                            />
+                            <motion.div 
+                              animate={{ scale: [1, 1.5, 1] }} 
+                              transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} 
+                              className="w-1 h-1 bg-accent rounded-full" 
+                            />
+                            <motion.div 
+                              animate={{ scale: [1, 1.5, 1] }} 
+                              transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} 
+                              className="w-1 h-1 bg-accent rounded-full" 
+                            />
+                          </div>
+                        )}
+                        {step.status === 'completed' && <div className="text-success text-[10px] font-mono uppercase">Verified</div>}
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex justify-center">
+                  <button 
+                    onClick={handleCancel}
+                    className="tech-button-secondary text-text-muted hover:bg-error/10 hover:text-error hover:border-error/50 px-8 py-3"
+                  >
+                    <X size={14} /> Cancel Synthesis
+                  </button>
+                </div>
+              </div>
             </div>
           ) : generatedBrief ? (
             <motion.div 

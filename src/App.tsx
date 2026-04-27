@@ -386,56 +386,6 @@ function AppContent({ user, profile, pendingSurvey, setPendingSurvey }: any) {
     trackEvent('page_view', { path: location.pathname });
   }, [location.pathname]);
 
-  // Auto-select latest project and build when signed in
-  useEffect(() => {
-    if (!user || projectId || !profile?.onboarded || !location.pathname.startsWith('/studio')) return;
-
-    const autoSelect = async () => {
-      try {
-        // 1. Fetch latest project
-        const qProjects = query(
-          collection(db, 'projects'),
-          where('ownerId', '==', user.uid),
-          orderBy('updatedAt', 'desc'),
-          limit(1)
-        );
-        const projectsSnap = await getDocs(qProjects);
-        
-        if (!projectsSnap.empty) {
-          const latestProject = projectsSnap.docs[0];
-          const latestProjectId = latestProject.id;
-          
-          // Update URL params
-          setSearchParams({ project: latestProjectId });
-
-          // 2. Fetch latest build for this project to pre-populate workbench
-          const qBuilds = query(
-            collection(db, `projects/${latestProjectId}/documents`),
-            orderBy('createdAt', 'desc'),
-            limit(1)
-          );
-          const buildsSnap = await getDocs(qBuilds);
-          if (!buildsSnap.empty) {
-            const latestBuildDoc = buildsSnap.docs[0];
-            const buildData = latestBuildDoc.data();
-            const files = parseFiles(buildData.content);
-            
-            setLastBuild({
-              brief: buildData.content,
-              files: Object.entries(files).map(([name, content]: [string, any]) => ({ name, content })),
-              docId: latestBuildDoc.id,
-              title: buildData.title
-            });
-          }
-        }
-      } catch (err) {
-        console.error("Auto-select failed:", err);
-      }
-    };
-
-    autoSelect();
-  }, [user, projectId, profile?.onboarded, location.pathname]);
-
   return (
     <>
       <Toaster position="top-right" theme={theme} />
