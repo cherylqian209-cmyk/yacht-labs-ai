@@ -41,7 +41,7 @@ export default function Resources() {
             <motion.h1 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8 bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent italic"
+              className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8 bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent"
             >
               The Commons.
             </motion.h1>

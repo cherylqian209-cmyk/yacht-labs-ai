@@ -41,7 +41,7 @@ export default function UseCases() {
             <motion.h1 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8 italic"
+              className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8"
             >
               Built for <span className="text-accent underline decoration-accent/30 underline-offset-8">Speed.</span>
             </motion.h1>
@@ -80,7 +80,7 @@ export default function UseCases() {
              <div className="grid grid-cols-1 md:grid-cols-2 gap-24 items-center">
                 <div className="space-y-8">
                   <h2 className="text-[10px] font-mono uppercase tracking-[0.2em] text-accent font-bold">The Founder Flow</h2>
-                  <h3 className="text-4xl md:text-5xl font-sans font-medium tracking-tighter leading-tight italic">Ship your MVP before <br/> <span className="text-accent underline decoration-accent/30 underline-offset-8">self-doubt kicks in.</span></h3>
+                  <h3 className="text-4xl md:text-5xl font-sans font-medium tracking-tighter leading-tight">Ship your MVP before <br/> <span className="text-accent underline decoration-accent/30 underline-offset-8">self-doubt kicks in.</span></h3>
                   <p className="text-text-muted text-lg font-light leading-relaxed">
                     Yacht Labs removes the "technical wall." You focus on the problem and the customer, we handle the synthesis. No more waiting 3 months for a V1.
                   </p>

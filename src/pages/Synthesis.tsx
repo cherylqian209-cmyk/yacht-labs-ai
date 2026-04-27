@@ -707,7 +707,6 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
             </div>
             <div>
               <h1 className="text-sm font-mono uppercase tracking-widest text-text-primary">Build: The Assembler</h1>
-              <p className="text-[10px] text-text-secondary font-sans italic">Synthesize research into actionable design briefs.</p>
             </div>
           </div>
         </div>
@@ -823,7 +822,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                   </button>
                                 </div>
                                 {build.description && (
-                                  <p className="text-[9px] text-zinc-500 font-sans line-clamp-2 italic">{build.description}</p>
+                                  <p className="text-[9px] text-zinc-500 font-sans line-clamp-2">{build.description}</p>
                                 )}
                                 <div className="flex items-center gap-2 mt-2">
                                   {projectData?.activeBuildId === build.id ? (
@@ -1020,7 +1019,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
                   <div className="text-center space-y-2">
                     <h2 className="text-xl font-mono uppercase tracking-[0.2em] text-text-primary">Synthesis In Progress</h2>
-                    <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest italic animate-pulse">Running architectural assembler v3.0</p>
+                    <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest animate-pulse">Running architectural assembler v3.0</p>
                   </div>
                 </div>
                 
@@ -1077,7 +1076,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                             }`}>
                               {step.label}
                             </h4>
-                            <p className="text-[9px] text-text-muted font-sans italic">{step.description}</p>
+                            <p className="text-[9px] text-text-muted font-sans">{step.description}</p>
                           </div>
                         </div>
                         {step.status === 'running' && (

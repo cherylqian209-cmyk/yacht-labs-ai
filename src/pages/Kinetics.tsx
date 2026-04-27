@@ -945,7 +945,6 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
             </div>
             <div>
               <h1 className="tech-label text-white">Ship: Distribution Engine</h1>
-              <p className="text-[10px] text-[#888888] font-sans italic">Deploy technical builds and automate distribution.</p>
             </div>
           </div>
         </div>

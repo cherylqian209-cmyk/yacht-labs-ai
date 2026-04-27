@@ -24,7 +24,7 @@ export default function Product() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8 }}
             >
-              <h1 className="text-6xl md:text-8xl font-sans font-medium tracking-tighter leading-[0.9] mb-8 bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent italic">
+              <h1 className="text-6xl md:text-8xl font-sans font-medium tracking-tighter leading-[0.9] mb-8 bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent">
                 The Product <br/>
                 Synthesis Engine.
               </h1>
@@ -74,7 +74,7 @@ export default function Product() {
             <div className="flex flex-col md:flex-row items-center gap-24">
               <div className="flex-1 space-y-8">
                 <h2 className="text-[10px] font-mono uppercase tracking-[0.2em] text-accent font-bold">Think Stage</h2>
-                <h3 className="text-4xl md:text-5xl font-sans font-medium tracking-tighter leading-tight text-text-primary italic">From Raw Research to <span className="text-accent underline decoration-accent/30 underline-offset-8">Technical Briefs.</span></h3>
+                <h3 className="text-4xl md:text-5xl font-sans font-medium tracking-tighter leading-tight text-text-primary">From Raw Research to <span className="text-accent underline decoration-accent/30 underline-offset-8">Technical Briefs.</span></h3>
                 <p className="text-text-muted text-lg font-light leading-relaxed">
                   Paste your raw research, founder notes, or competitor teardowns. Our AI Accelerator synthesizes this into a high-fidelity design brief that defines your MVP's core logic.
                 </p>

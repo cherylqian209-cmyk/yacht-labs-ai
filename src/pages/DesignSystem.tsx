@@ -790,7 +790,6 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
           <div className="flex items-center gap-3">
              <div>
                <h1 className="text-sm font-mono uppercase tracking-widest text-white leading-none">Design Lab</h1>
-               <p className="text-[9px] font-mono text-zinc-600 uppercase tracking-widest mt-1">{project?.name || 'Loading Project...'}</p>
              </div>
           </div>
           <div className="h-6 w-px bg-zinc-900" />
@@ -909,7 +908,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
                           )}
                           {key === 'editorial' && (
                              <div className="text-center font-serif text-[#1A1A1A]">
-                               <p className="text-[8px] italic opacity-60">Vol. 1</p>
+                               <p className="text-[8px] opacity-60">Vol. 1</p>
                                <p className="text-xs uppercase tracking-widest font-bold">Aura</p>
                              </div>
                           )}

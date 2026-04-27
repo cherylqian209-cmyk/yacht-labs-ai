@@ -286,8 +286,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
               <Sparkles className="text-accent" size={18} />
             </div>
             <div>
-              <h1 className="text-sm font-sans font-medium text-text-primary leading-tight">Accelerator Lab</h1>
-              <p className="text-[10px] text-text-muted font-sans uppercase tracking-widest leading-tight">Strategic Planning & GTM Intelligence</p>
+              <h1 className="text-sm font-mono uppercase tracking-widest text-text-primary leading-tight">Accelerator Lab</h1>
             </div>
           </div>
         </div>

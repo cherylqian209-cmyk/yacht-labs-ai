@@ -23,7 +23,7 @@ export default function Solutions() {
               animate={{ opacity: 1, x: 0 }}
               className="max-w-3xl"
             >
-              <h1 className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8 leading-[0.9] bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent italic">
+              <h1 className="text-6xl md:text-8xl font-sans font-medium tracking-tighter mb-8 leading-[0.9] bg-gradient-to-b from-text-primary to-text-secondary bg-clip-text text-transparent">
                 Architectural <br/> Integrity.
               </h1>
               <p className="text-text-muted text-xl font-light leading-relaxed">
@@ -71,7 +71,7 @@ export default function Solutions() {
            <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-24">
               <div className="flex-1 space-y-8">
                  <h2 className="text-[10px] font-mono uppercase tracking-[0.2em] text-accent font-bold">The Stack</h2>
-                 <h3 className="text-4xl font-sans font-medium tracking-tighter text-text-primary italic">Modern Industry Standards. <span className="text-accent underline decoration-accent/30 underline-offset-8">No Magic.</span></h3>
+                 <h3 className="text-4xl font-sans font-medium tracking-tighter text-text-primary">Modern Industry Standards. <span className="text-accent underline decoration-accent/30 underline-offset-8">No Magic.</span></h3>
                  <p className="text-text-muted text-lg font-light leading-relaxed">
                    We build on the tools you already know and trust. Yacht synthesizes high-quality React code, Tailwind CSS utility classes, and Firebase backends.
                  </p>

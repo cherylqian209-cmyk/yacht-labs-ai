@@ -752,13 +752,12 @@ export default function Studio({ profile }: { profile: any }) {
                   to={`${lab.path}?project=${currentProject.id}`}
                   className="tech-panel p-6 hover:border-[#333333] hover:bg-[#0A0A0A] transition-all group"
                 >
-                  <div className="flex items-center gap-4 mb-4">
+                  <div className="flex items-center gap-4">
                     <div className="w-10 h-10 bg-[#111111] border border-[#222222] rounded-lg flex items-center justify-center group-hover:border-[#333333] transition-colors">
                       <lab.icon size={18} className="text-[#888888] group-hover:text-white transition-colors" />
                     </div>
                     <h3 className="text-lg font-mono uppercase tracking-tighter text-white">{lab.label}</h3>
                   </div>
-                  <p className="text-xs text-zinc-500">{lab.desc}</p>
                 </Link>
               ))}
             </section>

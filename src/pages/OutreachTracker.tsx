@@ -388,7 +388,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
           </Link>
           <div>
             <h1 className="tech-label text-white">Outreach Tracker</h1>
-            <p className="text-[10px] text-[#888888] font-sans italic">Managing {leads.length} leads across the global edge.</p>
+            <p className="text-[10px] text-[#888888] font-sans">Managing {leads.length} leads across the global edge.</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -597,7 +597,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                     <div className="p-8">
                       {selectedLead.personalizedMessage ? (
                         <div className="space-y-6">
-                          <div className="p-6 bg-[#050505] border border-[#222222] rounded italic text-[#888888] leading-relaxed">
+                          <div className="p-6 bg-[#050505] border border-[#222222] rounded text-[#888888] leading-relaxed">
                             "{selectedLead.personalizedMessage}"
                           </div>
                           <div className="flex justify-end gap-4">
@@ -678,7 +678,7 @@ export default function OutreachTracker({ profile }: { profile: any }) {
                       {selectedLead.context && (
                         <div className="pb-4 border-b border-[#222222]">
                           <p className="text-[10px] font-mono uppercase text-[#555555] mb-1">Context</p>
-                          <p className="text-sm text-[#888888] leading-relaxed italic">{selectedLead.context}</p>
+                          <p className="text-sm text-[#888888] leading-relaxed">{selectedLead.context}</p>
                         </div>
                       )}
                       <div>

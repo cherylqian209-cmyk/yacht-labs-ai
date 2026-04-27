@@ -401,7 +401,6 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
           <div className="flex items-center gap-3">
             <div>
               <h1 className="text-sm font-mono tracking-widest text-text-primary uppercase">editor</h1>
-              <p className="text-[9px] font-mono text-text-muted uppercase tracking-widest">Visual Logic Engine</p>
             </div>
           </div>
           <ThemeToggle />
@@ -427,7 +426,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
                         {msg.thoughts && msg.thoughts.length > 0 && (
                           <div className="ml-4 pl-4 border-l border-border space-y-1">
                             {msg.thoughts.map((t, ti) => (
-                              <p key={ti} className="text-[9px] font-mono text-text-muted uppercase tracking-tight italic opacity-60">
+                              <p key={ti} className="text-[9px] font-mono text-text-muted uppercase tracking-tight opacity-60">
                                 {t}
                               </p>
                             ))}
