@@ -378,7 +378,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto">
           <div className="mb-16">
             <h2 className="text-[10px] font-mono uppercase tracking-[0.3em] text-accent mb-4 font-bold">Free Samples</h2>
-            <h3 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-8">Synthesis Lead Magnets</h3>
+            <h3 className="text-4xl font-mono font-medium uppercase tracking-tighter text-text-primary">Synthesis Lead Magnets</h3>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -845,7 +845,7 @@ export default function LandingPage() {
           <div className="text-center bg-surface border border-border rounded-[32px] p-12 relative overflow-hidden shadow-2xl">
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(var(--accent-rgb),0.1),transparent_50%)]" />
             <div className="relative z-10">
-              <h4 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-6">Stop reading. <span className="text-accent underline decoration-accent/30 underline-offset-8">Start shipping.</span></h4>
+              <h4 className="text-3xl md:text-4xl font-mono font-medium uppercase tracking-tighter text-text-primary mb-6">Stop reading. <span className="text-accent underline decoration-accent/30 underline-offset-8">Start shipping.</span></h4>
               <Link 
                 to="/signup"
                 className="px-8 py-4 bg-accent text-bg rounded-xl font-mono uppercase text-sm tracking-widest font-bold hover:scale-[1.02] transition-all inline-flex items-center gap-2 shadow-lg shadow-accent/20"
