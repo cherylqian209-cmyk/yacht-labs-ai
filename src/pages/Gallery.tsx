@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { getDocsLimited } from '../lib/firestoreUtils';
 import { db } from '../firebase';
 import { ArrowLeft, ExternalLink, Code2, Sparkles, Layers } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -22,8 +23,8 @@ export default function Gallery() {
           orderBy('deployedAt', 'desc'),
           limit(50)
         );
-        const snapshot = await getDocs(q);
-        let deps: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const snapshot = await getDocsLimited(q);
+        let deps: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as any) }));
         
         if (deps.length === 0) {
           deps = [

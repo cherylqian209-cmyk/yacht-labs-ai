@@ -41,16 +41,15 @@ import {
   addDoc, 
   updateDoc, 
   doc, 
-  onSnapshot, 
   query, 
   where, 
   orderBy, 
   limit, 
   serverTimestamp,
-  getDoc,
   setDoc
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { getDocCached, getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
@@ -110,7 +109,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
       orderBy('createdAt', 'desc'),
       limit(10)
     );
-    return onSnapshot(q, (snapshot) => {
+    return onSnapshotTracked(q, (snapshot) => {
       const builds = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setProjectBuilds(builds);
     });
@@ -144,7 +143,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
       return;
     }
     const projectRef = doc(db, 'projects', projectId);
-    return onSnapshot(projectRef, 
+    return onSnapshotTracked(projectRef, 
       async (snapshot) => {
         if (snapshot.exists()) {
           const data = snapshot.data() as ProjectState;
@@ -156,7 +155,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
               initialCode = data.architectState.sourceCode;
             } else if (data.activeBuildId) {
                try {
-                 const docSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
+                 const docSnap = await getDocCached(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
                  if (docSnap.exists()) {
                    const buildData = docSnap.data() as any;
                    const files = parseFiles(buildData.content);

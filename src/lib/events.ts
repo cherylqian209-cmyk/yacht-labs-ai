@@ -1,4 +1,5 @@
-import { db, collection, addDoc, serverTimestamp, query, where, orderBy, onSnapshot, limit } from '../firebase';
+import { db, collection, addDoc, serverTimestamp, query, where, orderBy, limit } from '../firebase';
+import { onSnapshotTracked } from './firestoreUtils';
 
 export interface UserEvent {
   id?: string;
@@ -33,7 +34,7 @@ export const subscribeToUserEvents = (uid: string, callback: (events: UserEvent[
     limit(maxEvents)
   );
 
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshotTracked(q, (snapshot) => {
     const events = snapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()

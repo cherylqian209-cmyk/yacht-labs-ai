@@ -34,7 +34,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleGenAI } from "@google/genai";
 import { getGeminiKey, chatWithGemini } from '../lib/gemini';
 import { useSearchParams, Link } from 'react-router-dom';
-import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
+import { db, auth, collection, query, where, addDoc, serverTimestamp, doc, updateDoc, limit, orderBy, deleteDoc } from '../firebase';
+import { getDocCached, getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
 import { toast, Toaster } from 'sonner';
 import { trackEvent } from '../lib/analytics';
 import { useTasks } from '../contexts/TaskContext';
@@ -62,7 +63,7 @@ const GitHubIntegration = ({ projectId, profile, project }: { projectId: string,
       where('projectId', '==', projectId),
       limit(1)
     );
-    return onSnapshot(q, (snap) => {
+    return onSnapshotTracked(q, (snap) => {
       if (!snap.empty) {
         setConnection(snap.docs[0].data());
       } else {
@@ -746,7 +747,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
       limit(20) // Optimization: limit background reads
     );
 
-    const unsubscribe = onSnapshot(q, (snap) => {
+    const unsubscribe = onSnapshotTracked(q, (snap) => {
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setDeployments(docs);
       if (docs.length > 0 && !selectedDeployment) {
@@ -768,14 +769,14 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
       limit(1)
     );
     
-    const unsubscribe = onSnapshot(q, (snap) => {
+    const unsubscribe = onSnapshotTracked(q, (snap) => {
       if (!snap.empty) {
         setLaunchPackage(snap.docs[0].data());
       }
     });
 
     // Fetch project settings (webhook)
-    const unsubProject = onSnapshot(doc(db, 'projects', projectId), (snap) => {
+    const unsubProject = onSnapshotTracked(doc(db, 'projects', projectId), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
         setProject(data);

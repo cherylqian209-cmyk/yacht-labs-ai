@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
-import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy, limit } from '../firebase';
+import { db, auth, collection, query, where, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy, limit } from '../firebase';
+import { getDocsLimited, onSnapshotTracked, getDocCached } from '../lib/firestoreUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff, FileText, ShoppingBag, Edit3, X, Save } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -209,7 +210,7 @@ export default function Studio({ profile }: { profile: any }) {
       limit(50) // Optimization: limit background reads
     );
 
-    const unsubscribe = onSnapshot(q, 
+    const unsubscribe = onSnapshotTracked(q, 
       (snapshot) => {
         const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
         const sortedProjects = p; // Already sorted by query
@@ -249,8 +250,8 @@ export default function Studio({ profile }: { profile: any }) {
       limit(20) // Optimization: limit background reads
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const b = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const unsubscribe = onSnapshotTracked(q, (snapshot) => {
+      const b = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
       setBuilds(b);
     }, (error) => {
       console.error("Studio Builds Listener Error:", error);

@@ -8,7 +8,8 @@ import {
   Link,
   useSearchParams
 } from 'react-router-dom';
-import { auth, onAuthStateChanged, signOut, db, doc, onSnapshot, collection, query, where, getDocs, limit, orderBy } from './firebase';
+import { auth, onAuthStateChanged, signOut, db, doc, collection, query, where, limit, orderBy } from './firebase';
+import { getDocCached, getDocsLimited, onSnapshotTracked } from './lib/firestoreUtils';
 import { handleFirestoreError } from './lib/firebaseUtils';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -197,12 +198,12 @@ export default function App() {
           limit(10) // Optimization: don't fetch all, just a few candidates
         );
         
-        const querySnapshot = await getDocs(q);
+        const querySnapshot = await getDocsLimited(q);
         const now = new Date().getTime();
         const oneDayInMs = 24 * 60 * 60 * 1000;
 
         const overdueDeployment = querySnapshot.docs.find(doc => {
-          const data = doc.data();
+          const data = doc.data() as any;
           const deployedAt = data.deployedAt?.seconds * 1000;
           // Only show survey if it's been 24 hours since deployment
           return deployedAt && (now - deployedAt) > oneDayInMs;
@@ -212,7 +213,7 @@ export default function App() {
           console.log('[Survey] Found overdue deployment:', overdueDeployment.id);
           setPendingSurvey({
             id: overdueDeployment.id,
-            projectId: overdueDeployment.data().projectId
+            projectId: (overdueDeployment.data() as any).projectId
           });
         }
       } catch (error: any) {
@@ -229,7 +230,7 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const unsubscribeProfile = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      const unsubscribeProfile = onSnapshotTracked(doc(db, 'users', user.uid), (snap) => {
         if (snap.exists()) {
           const data = snap.data();
           setProfile({
@@ -261,7 +262,7 @@ export default function App() {
 
       // Track project count for pricing gating
       const qProjects = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
-      const unsubscribeProjects = onSnapshot(qProjects, (snap) => {
+      const unsubscribeProjects = onSnapshotTracked(qProjects, (snap) => {
         setProfile((prev: any) => ({
           ...prev,
           projectCount: snap.size

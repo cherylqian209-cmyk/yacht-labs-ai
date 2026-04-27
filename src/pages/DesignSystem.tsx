@@ -36,14 +36,13 @@ import {
   addDoc, 
   updateDoc, 
   doc, 
-  onSnapshot, 
   query, 
   orderBy, 
   limit, 
-  serverTimestamp,
-  getDoc
+  serverTimestamp
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { getDocCached, getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
 import { toast } from 'sonner';
 import { trackUserAction } from '../lib/events';
 import { handleFirestoreError } from '../lib/firebaseUtils';
@@ -465,7 +464,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
       orderBy('createdAt', 'desc'),
       limit(10)
     );
-    return onSnapshot(q, (snapshot) => {
+    return onSnapshotTracked(q, (snapshot) => {
       const builds = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setProjectBuilds(builds);
     });
@@ -595,7 +594,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
       return;
     }
 
-    const unsubscribe = onSnapshot(doc(db, 'projects', projectId), async (snapshot) => {
+    const unsubscribe = onSnapshotTracked(doc(db, 'projects', projectId), async (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
         setProject({ id: snapshot.id, ...data });
@@ -639,7 +638,7 @@ export default function DesignSystem({ profile, lastBuild, setLastBuild }: { pro
           if (data.architectState?.sourceCode) {
             code = data.architectState.sourceCode;
           } else if (data.activeBuildId) {
-            const buildSnap = await getDoc(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
+            const buildSnap = await getDocCached(doc(db, `projects/${projectId}/documents`, data.activeBuildId));
             if (buildSnap.exists()) {
               code = (buildSnap.data() as any).content;
             }

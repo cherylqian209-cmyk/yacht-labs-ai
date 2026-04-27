@@ -3,7 +3,8 @@ import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2, Github, Loader2 } from 'lucide-react';
 import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
-import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc, limit } from '../firebase';
+import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, orderBy, deleteDoc, where, writeBatch, updateDoc, limit } from '../firebase';
+import { getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
@@ -132,7 +133,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       setTargetOutput('landing'); // Default to landing when coming from Accelerator
     }
 
-    const unsubscribe = onSnapshot(doc(db, 'projects', projectId), (doc) => {
+    const unsubscribe = onSnapshotTracked(doc(db, 'projects', projectId), (doc) => {
       if (doc.exists()) {
         setProjectData({ id: doc.id, ...doc.data() });
       }
@@ -143,7 +144,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       where('projectId', '==', projectId),
       limit(1)
     );
-    const unsubGithub = onSnapshot(qGithub, (snap) => {
+    const unsubGithub = onSnapshotTracked(qGithub, (snap) => {
       if (!snap.empty) {
         setGithubConnection(snap.docs[0].data());
       } else {
@@ -208,7 +209,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       orderBy('createdAt', 'desc'),
       limit(20) // Optimization: don't listen to everything, just recent history
     );
-    const unsubscribe = onSnapshot(q, (snap) => {
+    const unsubscribe = onSnapshotTracked(q, (snap) => {
       const builds = snap.docs.map(d => ({ id: d.id, ...d.data() as any }));
       setPreviousBuilds(builds);
       setBuildCount(builds.length);
@@ -871,7 +872,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                                   collection(db, 'deployments'),
                                   where('documentId', '==', build.id)
                                 );
-                                const deploymentsSnap = await getDocs(deploymentsQuery);
+                                const deploymentsSnap = await getDocsLimited(deploymentsQuery);
                                 const batch = writeBatch(db);
                                 deploymentsSnap.docs.forEach(d => batch.delete(d.ref));
                                 await batch.commit();

@@ -14,7 +14,8 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { auth, db, doc, updateDoc, serverTimestamp, addDoc, collection, deleteDoc, query, where, limit, getDocs } from '../firebase';
+import { auth, db, doc, updateDoc, serverTimestamp, addDoc, collection, deleteDoc, query, where, limit } from '../firebase';
+import { getDocsLimited } from '../lib/firestoreUtils';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { trackUserAction } from '../lib/events';
@@ -59,7 +60,7 @@ export default function Settings({ profile }: { profile: any }) {
       // Note: In production firestore, you can't delete a whole collection from client-side efficiently
       // We'll delete the most recent ones or provide instructions for the console
       const q = query(collection(db, 'acoustics_logs'), where('userId', '==', auth.currentUser.uid), limit(100));
-      const snapshot = await getDocs(q);
+      const snapshot = await getDocsLimited(q);
       const batch = snapshot.docs.map(d => deleteDoc(d.ref));
       await Promise.all(batch);
       
@@ -78,12 +79,12 @@ export default function Settings({ profile }: { profile: any }) {
     try {
       // Clear mission chatter
       const chatterQ = query(collection(db, 'mission_chatter'), limit(500));
-      const chatterSnap = await getDocs(chatterQ);
+      const chatterSnap = await getDocsLimited(chatterQ);
       const chatterBatch = chatterSnap.docs.map(d => deleteDoc(d.ref));
       
       // Clear acoustics logs
       const logsQ = query(collection(db, 'acoustics_logs'), limit(500));
-      const logsSnap = await getDocs(logsQ);
+      const logsSnap = await getDocsLimited(logsQ);
       const logsBatch = logsSnap.docs.map(d => deleteDoc(d.ref));
       
       await Promise.all([...chatterBatch, ...logsBatch]);

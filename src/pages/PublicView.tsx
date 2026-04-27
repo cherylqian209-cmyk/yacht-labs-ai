@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { db, doc, getDoc, collection, query, where, orderBy, limit, getDocs, addDoc, serverTimestamp, onSnapshot, auth } from '../firebase';
+import { db, doc, collection, query, where, orderBy, limit, addDoc, serverTimestamp, auth } from '../firebase';
+import { getDocCached, getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -62,7 +63,7 @@ export default function PublicView() {
       orderBy('timestamp', 'desc'),
       limit(10)
     );
-    const unsub = onSnapshot(q, (snap) => {
+    const unsub = onSnapshotTracked(q, (snap) => {
       setAcousticsLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();
@@ -86,7 +87,7 @@ export default function PublicView() {
       orderBy('createdAt', 'desc'),
       limit(50)
     );
-    const unsub = onSnapshot(q, (snap) => {
+    const unsub = onSnapshotTracked(q, (snap) => {
       setComments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();
@@ -297,7 +298,7 @@ export default function PublicView() {
       
       // 1. Try to fetch by ID directly (Document ID)
       let docRef = doc(db, 'deployments', fetchedId);
-      let docSnap = await getDoc(docRef);
+      let docSnap = await getDocCached(docRef);
       
       if (docSnap.exists()) {
         data = docSnap.data();
@@ -306,7 +307,7 @@ export default function PublicView() {
         if (fetchedId.includes('_build_')) {
           const baseId = fetchedId.split('_build_')[0];
           docRef = doc(db, 'deployments', baseId);
-          docSnap = await getDoc(docRef);
+          docSnap = await getDocCached(docRef);
           if (docSnap.exists()) {
             data = docSnap.data();
           }
@@ -322,7 +323,7 @@ export default function PublicView() {
           orderBy('deployedAt', 'desc'),
           limit(1)
         );
-        const querySnap = await getDocs(q);
+        const querySnap = await getDocsLimited(q);
         if (!querySnap.empty) {
           data = querySnap.docs[0].data();
         }

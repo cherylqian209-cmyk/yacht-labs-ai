@@ -25,7 +25,8 @@ import {
   Loader2 as LucideLoader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { db, auth, collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
+import { db, auth, collection, query, where, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
+import { onSnapshotTracked } from '../lib/firestoreUtils';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { GoogleGenAI } from "@google/genai";
@@ -146,7 +147,7 @@ export default function OutreachPanel({ profile, projectId }: { profile: any, pr
       where('projectId', '==', projectId)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshotTracked(q, (snapshot) => {
       const leadsData = snapshot.docs.map(doc => ({ 
         id: doc.id, 
         ...doc.data() 

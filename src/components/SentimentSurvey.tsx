@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Star, X, Loader2, CheckCircle2, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { db, collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, doc } from '../firebase';
+import { db, collection, addDoc, serverTimestamp, query, where, updateDoc, doc } from '../firebase';
 import { toast } from 'sonner';
 
 interface SentimentSurveyProps {

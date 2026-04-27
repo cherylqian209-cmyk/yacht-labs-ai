@@ -6,7 +6,8 @@ import {
   Cpu, LayoutTemplate, Rocket, ShieldCheck, ExternalLink
 } from 'lucide-react';
 import { db, auth } from '../firebase';
-import { collection, query, getDocs, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import { collection, query, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import { getDocsLimited } from '../lib/firestoreUtils';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { YachtLogo } from '../components/YachtLogo';
@@ -440,9 +441,9 @@ export default function Marketplace({ profile, setLastBuild }: { profile?: any, 
     const fetchItems = async () => {
       try {
         const q = query(collection(db, 'marketplace'), orderBy('createdAt', 'desc'));
-        const snapshot = await getDocs(q);
+        const snapshot = await getDocsLimited(q);
         if (!snapshot.empty) {
-          const fetchedItems = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          const fetchedItems = snapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as any) }));
           setItems(fetchedItems);
         }
       } catch (error) {

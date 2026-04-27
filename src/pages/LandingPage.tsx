@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
-import { collection, query, orderBy, limit, getDocs, where } from 'firebase/firestore';
+import { collection, query, orderBy, limit, where } from 'firebase/firestore';
+import { getDocsLimited } from '../lib/firestoreUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Github, Mail, Sparkles, Star, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck, ChevronDown, Rocket } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
@@ -58,8 +59,8 @@ export default function LandingPage() {
           orderBy('deployedAt', 'desc'),
           limit(6)
         );
-        const snapshot = await getDocs(q);
-        let deps: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const snapshot = await getDocsLimited(q);
+        let deps: any[] = snapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as any) }));
         
         // Fallback to featured deployments if none found in DB
         if (deps.length === 0) {
