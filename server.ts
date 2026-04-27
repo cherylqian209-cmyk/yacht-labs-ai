@@ -24,6 +24,7 @@ console.log(`[System] Initialized Firebase Admin for project: ${projectId}`);
 
 const firestoreDbId = firebaseConfig.firestoreDatabaseId || '(default)';
 const db = getFirestore(adminApp, firestoreDbId);
+db.settings({ ignoreUndefinedProperties: true });
 console.log(`[System] Using Firestore database: ${firestoreDbId}`);
 
 // Middleware to verify Firebase Auth Token
@@ -251,9 +252,19 @@ async function startServer() {
     const userId = req.user.uid;
     console.log(`[GitHub] Listing installations for user: ${userId}`);
     try {
+      // Basic check for DB connectivity
+      try {
+        await db.collection('projects').limit(1).get();
+      } catch (dbErr: any) {
+        console.error('[System] Firestore connectivity check failed:', dbErr.message);
+        if (dbErr.message.includes('PERMISSION_DENIED')) {
+          console.warn('[System] Permission Denied might indicate that the Service Account lacks access to the named database.');
+        }
+      }
+
       const snapshot = await db.collection('github_installations')
-        .where('isActive', '==', true)
         .where('userId', '==', userId)
+        .where('isActive', '==', true)
         .get();
       
       const installations = snapshot.docs.map(doc => ({
@@ -264,8 +275,18 @@ async function startServer() {
       console.log(`[GitHub] Found ${installations.length} active installations for user ${userId}`);
       res.json(installations);
     } catch (error: any) {
-      console.error('[GitHub] Error listing installations:', error);
-      res.status(500).json({ error: error.message });
+      const isQuota = error.message?.toLowerCase().includes('quota') || error.message?.toLowerCase().includes('resource_exhausted') || error.code === 8 || error.code === 11;
+      
+      console.error('[GitHub] Error listing installations:', {
+        message: error.message,
+        code: error.code,
+        isQuota
+      });
+
+      res.status(isQuota ? 429 : 500).json({ 
+        error: isQuota ? "Firestore Quota Exceeded. Daily limit reached." : "Failed to list installations.", 
+        details: error.message 
+      });
     }
   });
 

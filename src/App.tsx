@@ -244,7 +244,8 @@ export default function App() {
         setLoading(false);
       }, (error: any) => {
         console.error("Profile sync failed:", error);
-        const isQuota = error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded');
+        const msg = error?.message?.toLowerCase() || '';
+        const isQuota = msg.includes('resource-exhausted') || msg.includes('quota-exceeded') || msg.includes('quota limit exceeded');
         if (isQuota) {
           setIsQuotaExceeded(true);
           // Fallback profile to prevent being stuck on onboarding
@@ -265,6 +266,23 @@ export default function App() {
           ...prev,
           projectCount: snap.size
         }));
+      }, (error: any) => {
+        console.error("Project count listener failed:", error);
+        const msg = error?.message?.toLowerCase() || '';
+        const isQuota = msg.includes('resource-exhausted') || msg.includes('quota-exceeded') || msg.includes('quota limit exceeded');
+        if (isQuota) {
+          setIsQuotaExceeded(true);
+          // If we haven't set a profile yet (initial load failed), set a fallback
+          setProfile((prev: any) => {
+            if (prev) return prev;
+            return {
+              onboarded: true,
+              plan: 'free',
+              generationsUsed: 0,
+              isQuotaMode: true
+            };
+          });
+        }
       });
 
       return () => {

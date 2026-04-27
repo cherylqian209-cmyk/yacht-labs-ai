@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { db, doc, getDoc, collection, query, where, orderBy, limit, getDocs, addDoc, serverTimestamp, onSnapshot, auth } from '../firebase';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import Markdown from 'react-markdown';
@@ -289,59 +289,66 @@ export default function PublicView() {
   };
 
   useEffect(() => {
-    const fetchDeployment = async () => {
-      if (!id) return;
-      try {
-        let data: any = null;
-        let fetchedId = id;
-        
-        // 1. Try to fetch by ID directly (Document ID)
-        let docRef = doc(db, 'deployments', fetchedId);
-        let docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists()) {
-          data = docSnap.data();
-        } else {
-          // Try stripping the build suffix if present (e.g., ID_build_841324 -> ID)
-          if (fetchedId.includes('_build_')) {
-            const baseId = fetchedId.split('_build_')[0];
-            docRef = doc(db, 'deployments', baseId);
-            docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-              data = docSnap.data();
-            }
+  const fetchDeployment = async () => {
+    if (!id) return;
+    try {
+      let data: any = null;
+      let fetchedId = id;
+      
+      // 1. Try to fetch by ID directly (Document ID)
+      let docRef = doc(db, 'deployments', fetchedId);
+      let docSnap = await getDoc(docRef);
+      
+      if (docSnap.exists()) {
+        data = docSnap.data();
+      } else {
+        // Try stripping the build suffix if present (e.g., ID_build_841324 -> ID)
+        if (fetchedId.includes('_build_')) {
+          const baseId = fetchedId.split('_build_')[0];
+          docRef = doc(db, 'deployments', baseId);
+          docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            data = docSnap.data();
           }
         }
-        
-        // 2. If still not found, try to fetch the latest deployment for this Project ID
-        if (!data) {
-          const baseProjectId = id.split('_build_')[0];
-          const q = query(
-            collection(db, 'deployments'),
-            where('projectId', '==', baseProjectId),
-            orderBy('deployedAt', 'desc'),
-            limit(1)
-          );
-          const querySnap = await getDocs(q);
-          if (!querySnap.empty) {
-            data = querySnap.docs[0].data();
-          }
-        }
-
-        if (data) {
-          setDeployment(data);
-          const parsed = parseFiles(data.content);
-          setFiles(parsed);
-          
-          // Track page load using the unified trackEcho helper
-          trackEcho('page_load', { url: window.location.href });
-        }
-      } catch (error) {
-        console.error('Error fetching deployment:', error);
-      } finally {
-        setLoading(false);
       }
-    };
+      
+      // 2. If still not found, try to fetch the latest deployment for this Project ID
+      if (!data) {
+        const baseProjectId = id.split('_build_')[0];
+        const q = query(
+          collection(db, 'deployments'),
+          where('projectId', '==', baseProjectId),
+          orderBy('deployedAt', 'desc'),
+          limit(1)
+        );
+        const querySnap = await getDocs(q);
+        if (!querySnap.empty) {
+          data = querySnap.docs[0].data();
+        }
+      }
+
+      if (data) {
+        setDeployment(data);
+        const parsed = parseFiles(data.content);
+        setFiles(parsed);
+        
+        // Track page load using the unified trackEcho helper
+        trackEcho('page_load', { url: window.location.href });
+      }
+    } catch (error: any) {
+      console.error('Error fetching deployment:', error);
+      if (error?.message?.includes('resource-exhausted') || error?.message?.includes('quota-exceeded')) {
+        setDeployment({ 
+          title: "System Capacity Reached", 
+          isQuotaError: true,
+          description: "This application's database quota has been exceeded for today. Please check back after midnight UTC."
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
     fetchDeployment();
   }, [id]);
 
@@ -381,31 +388,46 @@ export default function PublicView() {
 
     let assembed = mainFile.content;
 
+    // Remove existing meta tags that might conflict with our frame
+    assembed = assembed.replace(/<title>.*?<\/title>/gi, '');
+    
     // Inline CSS
     allFiles.forEach(file => {
-      if (file.name.endsWith('.css')) {
-        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+      if (file.name.toLowerCase().endsWith('.css')) {
+        // Handle variations: src="file.css", src="./file.css", src="/file.css"
+        const escapedName = file.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:\\./|/)?${escapedName}["'][^>]*>`, 'gi');
         if (linkTag.test(assembed)) {
-          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+          assembed = assembed.replace(linkTag, `<style data-filename="${file.name}">${file.content}</style>`);
+        } else if (assembed.includes('</head>')) {
+          assembed = assembed.replace('</head>', `<style data-filename="${file.name}">${file.content}</style></head>`);
         } else {
-          // Fallback: append if not explicitly linked but exists
-          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+          assembed = `<style data-filename="${file.name}">${file.content}</style>` + assembed;
         }
       }
     });
 
     // Inline JS
     allFiles.forEach(file => {
-      if (file.name.endsWith('.js')) {
-        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+      if (file.name.toLowerCase().endsWith('.js')) {
+        const escapedName = file.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // Match <script src="..."></script> or self-closing <script src="..." />
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:\\./|/)?${escapedName}["'][^>]*>\\s*</script>|<script[^>]*src=["'](?:\\./|/)?${escapedName}["'][^>]*/>`, 'gi');
+        
         if (scriptTag.test(assembed)) {
-          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+          assembed = assembed.replace(scriptTag, `<script data-filename="${file.name}">${file.content}</script>`);
+        } else if (assembed.includes('</body>')) {
+          assembed = assembed.replace('</body>', `<script data-filename="${file.name}">${file.content}</script></body>`);
         } else {
-          // Fallback: append to body if not explicitly scripted but exists
-          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+          assembed = assembed + `<script data-filename="${file.name}">${file.content}</script>`;
         }
       }
     });
+
+    // Add a base tag to handle any remaining relative assets if possible, though inlining is preferred
+    if (assembed.includes('<head>') && !assembed.includes('<base')) {
+      assembed = assembed.replace('<head>', '<head><base href="/">');
+    }
 
     return assembed;
   };
@@ -557,13 +579,25 @@ export default function PublicView() {
                 <span className="text-[10px] font-mono uppercase tracking-widest">Live on Global Edge</span>
               </div>
               <h1 className="text-2xl font-sans font-bold tracking-tight leading-tight">
-                {deployment.title}
+                {deployment.title || 'Untitled Architecture'}
               </h1>
               <div className="flex flex-col gap-2 pt-4 border-t border-zinc-900">
                 <div className="flex flex-col">
-                  <span className="text-[9px] font-mono uppercase text-zinc-500 tracking-widest">Deployed At</span>
-                  <span className="text-xs text-zinc-300">{new Date(deployment.deployedAt?.seconds * 1000).toLocaleString()}</span>
+                  <span className="text-[9px] font-mono uppercase text-zinc-500 tracking-widest">Status</span>
+                  <span className={`text-xs ${deployment.isQuotaError ? 'text-red-400' : 'text-zinc-300'}`}>
+                    {deployment.isQuotaError ? 'Quota Exhausted' : (deployment.status || 'Live')}
+                  </span>
                 </div>
+                {deployment.deployedAt && (
+                  <div className="flex flex-col">
+                    <span className="text-[9px] font-mono uppercase text-zinc-500 tracking-widest">Deployed At</span>
+                    <span className="text-xs text-zinc-300">
+                      {deployment.deployedAt?.seconds 
+                        ? new Date(deployment.deployedAt.seconds * 1000).toLocaleString() 
+                        : 'Recent'}
+                    </span>
+                  </div>
+                )}
               </div>
             </motion.div>
 
@@ -615,7 +649,24 @@ export default function PublicView() {
                     }}
                     className="bg-white shadow-2xl transition-all duration-300 overflow-hidden rounded-2xl shrink-0"
                   >
-                    {isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
+                    {deployment.isQuotaError ? (
+                      <div className="w-full h-full bg-zinc-950 flex flex-col items-center justify-center p-12 text-center space-y-4">
+                        <ShieldAlert size={48} className="text-red-900 mb-4" />
+                        <h2 className="text-xl font-mono uppercase tracking-widest text-zinc-100 italic">Quota Exhausted</h2>
+                        <p className="text-zinc-500 text-xs max-w-sm leading-relaxed">
+                          {deployment.description}
+                        </p>
+                        <div className="pt-8 flex flex-col gap-4 items-center">
+                          <p className="text-[10px] font-mono text-zinc-600 uppercase">Updates available at 00:00 UTC</p>
+                          <Link 
+                            to="/"
+                            className="px-6 py-2 bg-zinc-100 text-zinc-950 text-[10px] font-mono uppercase font-bold rounded-xl"
+                          >
+                            Return to Port
+                          </Link>
+                        </div>
+                      </div>
+                    ) : isHtml(files[activeFileIndex]?.name || '', files[activeFileIndex]?.content || '') ? (
                       <div className="relative w-full h-full">
                         <iframe
                           srcDoc={assembleHtml(files[activeFileIndex], files)}

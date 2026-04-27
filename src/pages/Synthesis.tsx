@@ -418,35 +418,49 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   };
 
   const assembleHtml = (mainFile: any, allFiles: any[]) => {
-    if (!mainFile?.name?.toLowerCase().endsWith('.html') && !mainFile?.content?.trim().toLowerCase().startsWith('<!doctype html>')) {
+    if (!mainFile?.name?.toLowerCase().endsWith('.html') && !mainFile?.content?.trim().toLowerCase().startsWith('<!doctype html>') && !mainFile?.content?.trim().toLowerCase().startsWith('<html')) {
       return mainFile?.content || '';
     }
 
     let assembed = mainFile?.content || '';
 
+    // Remove titles to avoid double title in some frames
+    assembed = assembed.replace(/<title>.*?<\/title>/gi, '');
+
     // Inline CSS
     allFiles.forEach(file => {
-      if (file.name.endsWith('.css')) {
-        const linkTag = new RegExp(`<link[^>]*href=["'](?:./)?${file.name}["'][^>]*>`, 'gi');
+      if (file.name.toLowerCase().endsWith('.css')) {
+        const escapedName = file.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const linkTag = new RegExp(`<link[^>]*href=["'](?:\\./|/)?${escapedName}["'][^>]*>`, 'gi');
         if (linkTag.test(assembed)) {
-          assembed = assembed.replace(linkTag, `<style>${file.content}</style>`);
+          assembed = assembed.replace(linkTag, `<style data-filename="${file.name}">${file.content}</style>`);
+        } else if (assembed.includes('</head>')) {
+          assembed = assembed.replace('</head>', `<style data-filename="${file.name}">${file.content}</style></head>`);
         } else {
-          assembed = assembed.replace('</head>', `<style>${file.content}</style></head>`);
+          assembed = `<style data-filename="${file.name}">${file.content}</style>` + assembed;
         }
       }
     });
 
     // Inline JS
     allFiles.forEach(file => {
-      if (file.name.endsWith('.js')) {
-        const scriptTag = new RegExp(`<script[^>]*src=["'](?:./)?${file.name}["'][^>]*>\\s*</script>`, 'gi');
+      if (file.name.toLowerCase().endsWith('.js')) {
+        const escapedName = file.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const scriptTag = new RegExp(`<script[^>]*src=["'](?:\\./|/)?${escapedName}["'][^>]*>\\s*</script>|<script[^>]*src=["'](?:\\./|/)?${escapedName}["'][^>]*/>`, 'gi');
+        
         if (scriptTag.test(assembed)) {
-          assembed = assembed.replace(scriptTag, `<script>${file.content}</script>`);
+          assembed = assembed.replace(scriptTag, `<script data-filename="${file.name}">${file.content}</script>`);
+        } else if (assembed.includes('</body>')) {
+          assembed = assembed.replace('</body>', `<script data-filename="${file.name}">${file.content}</script></body>`);
         } else {
-          assembed = assembed.replace('</body>', `<script>${file.content}</script></body>`);
+          assembed = assembed + `<script data-filename="${file.name}">${file.content}</script>`;
         }
       }
     });
+
+    if (assembed.includes('<head>') && !assembed.includes('<base')) {
+      assembed = assembed.replace('<head>', '<head><base href="/">');
+    }
 
     return assembed;
   };
