@@ -1,5 +1,5 @@
 const STRIPE_LINKS = {
-  pro: 'https://buy.stripe.com/00w4gAexu5cvcH48i28g000',
+  pro: 'https://buy.stripe.com/4gM9AUcpm8oHePc41M8g002',
   free: 'https://buy.stripe.com/7sYbJ260YbAT36u7dY8g001'
 };
 

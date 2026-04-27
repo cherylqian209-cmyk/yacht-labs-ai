@@ -525,8 +525,8 @@ export default function LandingPage() {
                   <h4 className="text-lg font-mono uppercase">Founder Batch 01</h4>
                   <span className="px-2 py-0.5 bg-white/20 rounded text-[8px] font-mono uppercase tracking-widest font-bold">42 Seats Left</span>
                 </div>
-                <p className="text-3xl font-mono mb-2">$29 <span className="text-sm opacity-60">/ first month</span></p>
-                <p className="text-[10px] font-mono uppercase tracking-widest text-white/60 mb-6">Claim your founders discount. $70 off your first month of Pro.</p>
+                <p className="text-3xl font-mono mb-2">$3 <span className="text-sm opacity-60">/ month</span></p>
+                <p className="text-[10px] font-mono uppercase tracking-widest text-white/60 mb-6">Join the inner circle. Elite primitives and architectural priority.</p>
                 <ul className="space-y-3 mb-8 text-xs font-medium">
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Unlimited MVP Synthesis</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} /> Early Access to Architecture Engine</li>
@@ -559,7 +559,7 @@ export default function LandingPage() {
                   <h4 className="text-lg font-mono uppercase">Pro Lab</h4>
                   <span className="bg-[#0074D9] text-white text-[8px] font-mono px-2 py-1 rounded">MOST POPULAR</span>
                 </div>
-                <p className="text-3xl font-mono mb-6">$99 <span className="text-sm opacity-50">/ month</span></p>
+                <p className="text-3xl font-mono mb-6">$9 <span className="text-sm opacity-50">/ month</span></p>
                 <ul className="space-y-3 mb-8 text-xs font-medium">
                   <li className="flex items-center gap-2 font-bold"><ArrowRight size={10} className="text-[#0074D9]" /> UNLIMITED Projects & Hosting</li>
                   <li className="flex items-center gap-2"><ArrowRight size={10} className="text-[#0074D9]" /> 1,000 AI Synthesis Builds /mo</li>
