@@ -3,7 +3,7 @@ import { useLocation, Link } from 'react-router-dom';
 import { auth, googleProvider, signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, db } from '../firebase';
 import { collection, query, orderBy, limit, getDocs, where } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Github, Mail, Sparkles, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck, ChevronDown } from 'lucide-react';
+import { ArrowRight, Github, Mail, Sparkles, Star, Layers, Zap, Palette, Brush, LogIn, UserPlus, Loader2, Anchor, Code2, ExternalLink, Store, ShieldCheck, ChevronDown } from 'lucide-react';
 import { createCheckoutSession } from '../lib/stripe';
 import { toast, Toaster } from 'sonner';
 import Hero from '../components/Hero';
@@ -596,6 +596,87 @@ export default function LandingPage() {
               <h5 className="text-[10px] font-mono uppercase tracking-widest">Clean Architecture</h5>
               <p className="text-[9px] text-zinc-500 uppercase tracking-widest leading-relaxed">Your data is yours. Export full source code anytime.</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials Section */}
+      <section className="px-8 py-32 bg-bg border-y border-border relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(var(--accent-rgb),0.05),transparent_50%)]" />
+        <div className="max-w-6xl mx-auto relative z-10">
+          <div className="text-center mb-24">
+            <h2 className="text-xs font-mono uppercase tracking-[0.3em] text-text-muted mb-4">Voices from the Edge</h2>
+            <h3 className="text-4xl md:text-5xl font-mono uppercase tracking-tighter text-text-primary">Validated by Builders</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[
+              {
+                quote: "I pasted my raw research notes into the Assembler and had a working React dashboard with Firebase logic by lunch. It's documented, typed, and actually clean. This is the first AI tool that thinks like an architect, not just a coder.",
+                author: "Marcus Chen",
+                role: "Founder, Vertex AI",
+                image: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200&h=200"
+              },
+              {
+                quote: "Most 'no-code' tools hit a wall at 80% completion. Yacht Labs starts at 100%. The synthesis engine understands product kinetics—it didn't just build me a UI; it scaffolded the entire state machine for my commerce engine.",
+                author: "Sarah Jenkins",
+                role: "Indie Hacker",
+                image: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=200&h=200"
+              },
+              {
+                quote: "The Identity Lab is a masterpiece. We moved our entire design system into Yacht primitives and now our engineering team ships features without ever asking for a Figma update. The distance from intent to code is now zero.",
+                author: "David Rossi",
+                role: "Lead Designer, Aura",
+                image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200&h=200"
+              },
+              {
+                quote: "Scaling our internal tools was a nightmare before Yacht. We can now synthesize custom CRM modules and inventory trackers in minutes. The built-in Firebase integration means our data is live and secure out of the box.",
+                author: "Elena Petrova",
+                role: "CTO, Bloom Logistics",
+                image: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=200&h=200"
+              },
+              {
+                quote: "The visual editor paired with the AI-driven code generation is the perfect balance. I can nudge the design while Yacht handles the heavy arithmetic of the layout. It's the first tool that respects my craft as much as my technical needs.",
+                author: "James Wilson",
+                role: "Front-end Architect",
+                image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200&h=200"
+              },
+              {
+                quote: "Yacht Labs changed how we approach MVPs. Instead of months of back-and-forth, we have a functional prototype in the customer's hands within 48 hours. The velocity we've achieved is simply unmatched in the industry.",
+                author: "Amina Al-Sayed",
+                role: "Product Lead, Nexus",
+                image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200"
+              }
+            ].map((t, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+                className="bg-surface/50 border border-border p-8 rounded-[32px] flex flex-col justify-between hover:border-accent/30 transition-all group"
+              >
+                <div className="mb-8">
+                  <div className="flex gap-1 mb-6">
+                    {[1, 2, 3, 4, 5].map(s => (
+                      <Star key={s} size={10} className="text-accent fill-accent/40" />
+                    ))}
+                  </div>
+                  <p className="text-text-primary text-lg font-light leading-relaxed">
+                    "{t.quote}"
+                  </p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full overflow-hidden border border-border grayscale group-hover:grayscale-0 transition-all">
+                    <img src={t.image} alt={t.author} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-mono uppercase tracking-tight text-text-primary">{t.author}</h4>
+                    <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted mt-0.5">{t.role}</p>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
