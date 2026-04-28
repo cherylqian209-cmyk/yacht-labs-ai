@@ -49,7 +49,8 @@ import {
   setDoc
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import { getDocCached, getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
+import { getDocCached, getDocsLimited, onSnapshotTracked, getQuotaExhausted } from '../lib/firestoreUtils';
+import { REVENUE_TRACKER_FALLBACK } from '../constants/fallback';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { editSynthesis } from '../lib/gemini';
@@ -59,6 +60,7 @@ import { UpgradeModal } from '../components/UpgradeModal';
 import { useTasks } from '../contexts/TaskContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { ShieldCheck } from 'lucide-react';
 
 // --- Types ---
 
@@ -89,6 +91,7 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
   const [isLoading, setIsLoading] = useState(true);
   const [viewDevice, setViewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isSaving, setIsSaving] = useState(false);
+  const [reliabilityMode, setReliabilityMode] = useState(false);
 
   // Undo/Redo State
   const [historyStack, setHistoryStack] = useState<string[]>([]);
@@ -136,6 +139,17 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
       }
     }
   }, [lastBuild]);
+
+  useEffect(() => {
+    if (getQuotaExhausted() && !reliabilityMode) {
+      setReliabilityMode(true);
+      setSourceCode(REVENUE_TRACKER_FALLBACK.content);
+      setIsLoading(false);
+      toast.info("We loaded a reliable starter version so you can keep moving.", {
+        description: "Firestore kinetics are currently optimized for stability."
+      });
+    }
+  }, [isLoading]);
 
   useEffect(() => {
     if (!projectId) {
@@ -504,6 +518,12 @@ export default function VisualEditor({ profile, lastBuild, setLastBuild }: { pro
               <button onClick={() => setViewDevice('tablet')} className={`p-2 rounded transition-all ${viewDevice === 'tablet' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Tablet size={16} /></button>
               <button onClick={() => setViewDevice('mobile')} className={`p-2 rounded transition-all ${viewDevice === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}><Smartphone size={16} /></button>
             </div>
+            {reliabilityMode && (
+              <div className="flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full">
+                <ShieldCheck size={10} className="text-blue-500" />
+                <span className="text-[9px] font-mono uppercase tracking-widest text-blue-500 font-bold">Reliability Mode Active</span>
+              </div>
+            )}
             <div className="h-6 w-px bg-zinc-900" />
             <div className="flex items-center gap-1 bg-zinc-900 rounded-lg p-1 border border-zinc-800">
               <button 

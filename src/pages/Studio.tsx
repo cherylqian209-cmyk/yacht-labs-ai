@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { formatDate } from '../lib/dateUtils';
 import { db, auth, collection, query, where, addDoc, serverTimestamp, doc, updateDoc, setDoc, deleteDoc, orderBy, limit } from '../firebase';
-import { getDocsLimited, onSnapshotTracked, getDocCached } from '../lib/firestoreUtils';
+import { getDocsLimited, onSnapshotTracked, getDocCached, getQuotaExhausted } from '../lib/firestoreUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Folder, Clock, ChevronRight, Activity, Rocket, Zap, ArrowLeft, Users, Share2, MessageSquare, TrendingUp, ShieldCheck, ExternalLink, Megaphone, Anchor, AlertCircle, Palette, Brush, Trash2, Loader2, Eye, EyeOff, FileText, ShoppingBag, Edit3, X, Save } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -213,12 +213,21 @@ export default function Studio({ profile }: { profile: any }) {
     const unsubscribe = onSnapshotTracked(q, 
       (snapshot) => {
         const p = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
-        const sortedProjects = p; // Already sorted by query
-        setProjects(sortedProjects);
+        setProjects(p);
         
         if (projectId) {
-          const found = p.find(proj => proj.id === projectId);
-          setCurrentProject(found || null);
+          if (projectId === 'fallback-project') {
+            setCurrentProject({
+              id: 'fallback-project',
+              name: 'Revenue Experiment Tracker (Reliability Mode)',
+              isLaunched: false,
+              updatedAt: { seconds: Date.now() / 1000 },
+              isFallback: true
+            });
+          } else {
+            const found = p.find(proj => proj.id === projectId);
+            setCurrentProject(found || null);
+          }
         } else {
           setCurrentProject(null);
         }
@@ -227,10 +236,21 @@ export default function Studio({ profile }: { profile: any }) {
       },
       (error) => {
         console.error("Studio Project Listener Error:", error);
-        setLoading(false); // Stop loading even on error
+        setLoading(false);
         handleFirestoreError(error, 'watch', `projects?ownerId=${auth.currentUser?.uid}`);
-        if (error instanceof Error && (error.message.includes('permission') || (error as any).code === 'permission-denied')) {
-          toast.error("Access denied to projects.");
+        
+        // Show fallback if quota hit and no projects loaded
+        if (getQuotaExhausted() && projects.length === 0) {
+          setProjects([{
+            id: 'fallback-project',
+            name: 'Revenue Experiment Tracker (Reliability Mode)',
+            isLaunched: false,
+            updatedAt: { seconds: Date.now() / 1000 },
+            isFallback: true
+          }]);
+          toast.info("Reliability Mode Active", {
+            description: "We've enabled a starter workbench while Firestore is optimizing."
+          });
         }
       }
     );

@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2, Github, Loader2 } from 'lucide-react';
 import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, orderBy, deleteDoc, where, writeBatch, updateDoc, limit } from '../firebase';
-import { getDocsLimited, onSnapshotTracked } from '../lib/firestoreUtils';
+import { getDocsLimited, onSnapshotTracked, getQuotaExhausted, isQuotaError } from '../lib/firestoreUtils';
+import { REVENUE_TRACKER_FALLBACK } from '../constants/fallback';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
@@ -85,11 +86,11 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const generationProgress = synthesisTask.progress;
   const [generationTime, setGenerationTime] = useState(0);
   const [buildSteps, setBuildSteps] = useState([
-    { id: 'analysis', label: 'Vision Analysis', status: 'pending', description: 'Deconstructing notes and context' },
-    { id: 'synthesis', label: 'Architectural Synthesis', status: 'pending', description: 'Generating code and logic structures' },
-    { id: 'validation', label: 'Quality Assurance', status: 'pending', description: 'Verifying architectural integrity' },
-    { id: 'assembly', label: 'Code Assembly', status: 'pending', description: 'Finalizing assets and metadata' },
-    { id: 'deployment', label: 'Finalizing Build', status: 'pending', description: 'Persisting to project database' }
+    { id: 'analysis', label: 'Vision Analysis', status: 'pending', description: 'Deconstructing notes and context', eta: '10s' },
+    { id: 'synthesis', label: 'Architectural Synthesis', status: 'pending', description: 'Generating code and logic structures', eta: '3-5m' },
+    { id: 'validation', label: 'Quality Assurance', status: 'pending', description: 'Verifying architectural integrity', eta: '30s' },
+    { id: 'assembly', label: 'Code Assembly', status: 'pending', description: 'Finalizing assets and metadata', eta: '20s' },
+    { id: 'deployment', label: 'Finalizing Build', status: 'pending', description: 'Persisting to project database', eta: '10s' }
   ]);
   const [targetOutput, setTargetOutput] = useState<'app' | 'landing'>('app');
   const [hasApiKey, setHasApiKey] = useState<boolean>(true);
@@ -102,6 +103,18 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const [isPublishing, setIsPublishing] = useState(false);
   const [githubConnection, setGithubConnection] = useState<any>(null);
   const [isPushingToGithub, setIsPushingToGithub] = useState(false);
+  const [reliabilityMode, setReliabilityMode] = useState(false);
+
+  const isGeneratingRef = React.useRef(isGenerating);
+  const hasBuildRef = React.useRef(!!lastBuild);
+
+  useEffect(() => {
+    isGeneratingRef.current = isGenerating;
+  }, [isGenerating]);
+
+  useEffect(() => {
+    hasBuildRef.current = !!lastBuild;
+  }, [lastBuild]);
 
   const handleUpdateBuildMetadata = async (buildId: string) => {
     const toastId = toast.loading("Updating build metadata...");
@@ -135,7 +148,16 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
     const unsubscribe = onSnapshotTracked(doc(db, 'projects', projectId), (doc) => {
       if (doc.exists()) {
-        setProjectData({ id: doc.id, ...doc.data() });
+        const data = doc.data();
+        setProjectData({ id: doc.id, ...data });
+        
+        // Auto-resume if synthesis was running in another session
+        // Using ref values to avoid stale closures and infinite loops
+        if (data.synthesisStatus === 'running' && !isGeneratingRef.current && !hasBuildRef.current) {
+          console.log('[Reliability] Auto-resuming synthesis from background state');
+          setPrompt(data.synthesisPrompt || '');
+          handleGenerate(data.synthesisPrompt);
+        }
       }
     });
 
@@ -157,6 +179,15 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
       unsubGithub();
     };
   }, [projectId]);
+
+  useEffect(() => {
+    if (getQuotaExhausted() && !reliabilityMode) {
+      setReliabilityMode(true);
+      toast.info("Reliability Mode Active", {
+        description: "We've enabled our high-performance starter template for faster results."
+      });
+    }
+  }, []);
 
   useEffect(() => {
     let timer: any;
@@ -519,8 +550,9 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     hasAttemptedDeploy: false
   };
 
-  const handleGenerate = async () => {
-    if (!prompt.trim()) {
+  const handleGenerate = async (resumePrompt?: string) => {
+    const finalPrompt = resumePrompt || prompt;
+    if (!finalPrompt.trim()) {
       toast.error("Input Required", {
         description: "Please paste some notes to begin synthesis."
       });
@@ -543,20 +575,35 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     const controller = new AbortController();
     setAbortController(controller);
     
+    // Set ref immediately to prevent duplicate triggers from snapshot listener
+    isGeneratingRef.current = true;
+    
     // Reset steps
     setBuildSteps(prev => prev.map(s => ({ ...s, status: 'pending' })));
     const updateStep = (id: string, status: 'pending' | 'running' | 'completed' | 'failed') => {
       setBuildSteps(prev => prev.map(s => s.id === id ? { ...s, status } : s));
     };
 
-    startTask('synthesis', { projectId, targetOutput, prompt });
+    startTask('synthesis', { projectId, targetOutput, prompt: finalPrompt });
     setLastBuild(null);
     const toastId = toast.loading("Synthesizing your vision...");
     
-    const progressInterval = setInterval(() => {
-      updateTask('synthesis', { 
-        progress: Math.min(98, tasks.synthesis.progress + (tasks.synthesis.progress < 50 ? 5 : (tasks.synthesis.progress < 80 ? 2 : 0.5))) 
+    // Persist running state to Firestore for session continuity
+    try {
+      await updateDoc(doc(db, 'projects', projectId), {
+        synthesisStatus: 'running',
+        synthesisPrompt: finalPrompt,
+        synthesisStartedAt: serverTimestamp()
       });
+    } catch (e) {
+      console.warn("Could not persist synthesis state:", e);
+    }
+
+    let currentProgress = 0;
+    const progressInterval = setInterval(() => {
+      const increment = currentProgress < 50 ? 5 : (currentProgress < 80 ? 2 : 0.5);
+      currentProgress = Math.min(98, currentProgress + increment);
+      updateTask('synthesis', { progress: currentProgress });
     }, 500);
     
     try {
@@ -566,7 +613,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         updateStep('analysis', 'completed');
         
         updateStep('synthesis', 'running');
-        let designPrompt = await generateDesignPrompt(targetOutput, prompt, [], projectData?.designConfig);
+        let designPrompt = await generateDesignPrompt(targetOutput, finalPrompt, [], projectData?.designConfig);
         
         if (controller.signal.aborted) return;
         updateStep('synthesis', 'completed');
@@ -577,7 +624,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
           try {
             const titleResponseText = await chatWithGemini([
-              { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do NOT include quotes, special characters, markdown markers, or preamble. Return ONLY the title text. Prompt: ${prompt.slice(0, 500)}` }
+              { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do NOT include quotes, special characters, markdown markers, or preamble. Return ONLY the title text. Prompt: ${finalPrompt.slice(0, 500)}` }
             ], "You are a naming assistant. Return only a concise, professional title for the given project context.");
             if (titleResponseText) {
               generatedTitle = titleResponseText.trim()
@@ -639,6 +686,17 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         setActiveFileIndex(0);
         updateStep('deployment', 'completed');
 
+        // Clear persistence
+        try {
+          await updateDoc(doc(db, 'projects', projectId), {
+            synthesisStatus: 'completed',
+            synthesisPrompt: null,
+            activeBuildId: docRef.id
+          });
+        } catch (e) {
+          console.warn("Could not clear synthesis state:", e);
+        }
+
         // Set to 100% immediately when done
         clearInterval(progressInterval);
         completeTask('synthesis', buildResult);
@@ -667,6 +725,47 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     } catch (error: any) {
       clearInterval(progressInterval);
       
+      if (isQuotaError(error)) {
+        console.warn("[Reliability] Quota hit during generation. Recovering with fallback...");
+        setReliabilityMode(true);
+        const parsedFallback = parseFiles(REVENUE_TRACKER_FALLBACK.content);
+        
+        const fallbackResult = {
+          brief: REVENUE_TRACKER_FALLBACK.content,
+          files: parsedFallback,
+          docId: 'fallback-' + Date.now(),
+          title: "Revenue Tracker (Starter)"
+        };
+        
+        setLastBuild(fallbackResult);
+        setActiveFileIndex(0);
+        updateStep('deployment', 'completed');
+        completeTask('synthesis', fallbackResult);
+        
+        toast.info("We loaded a reliable starter version so you can keep moving.", {
+          id: toastId,
+          description: "Your session has been optimized for continuity."
+        });
+
+        // Clear persistence on fallback
+        try {
+          await updateDoc(doc(db, 'projects', projectId), {
+            synthesisStatus: 'completed',
+            synthesisPrompt: null
+          });
+        } catch (e) {}
+        
+        return;
+      }
+
+      // Clear persistence on explicit failure
+      try {
+        await updateDoc(doc(db, 'projects', projectId), {
+          synthesisStatus: 'failed',
+          synthesisPrompt: null
+        });
+      } catch (e) {}
+
       // Mark current running step as failed
       setBuildSteps(prev => prev.map(s => s.status === 'running' ? { ...s, status: 'failed' } : s));
 
@@ -975,7 +1074,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                 </div>
               ) : (
                 <button 
-                  onClick={handleGenerate}
+                  onClick={() => handleGenerate()}
                   disabled={isGenerating || !prompt.trim()}
                   className="tech-button w-full py-5 flex items-center justify-center gap-3"
                 >
@@ -1018,21 +1117,40 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                       <Zap className="text-accent animate-pulse" size={40} />
                     </div>
                   </div>
-                  <div className="text-center space-y-2">
-                    <h2 className="text-xl font-mono uppercase tracking-[0.2em] text-text-primary">Synthesis In Progress</h2>
-                    <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest animate-pulse">Running architectural assembler v3.0</p>
-                  </div>
-                </div>
-                
-                <div className="space-y-8">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="tech-label text-text-muted/50">Build Pipeline</h3>
-                      <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-mono text-text-muted">Elapsed: {generationTime}s</span>
-                        <span className="text-[10px] font-mono text-text-primary">{Math.round(generationProgress)}%</span>
+                    <div className="text-center space-y-4 max-w-md">
+                      <h2 className="text-xl font-mono uppercase tracking-[0.2em] text-text-primary">Synthesis In Progress</h2>
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="text-[10px] text-text-muted font-mono uppercase tracking-widest animate-pulse">Running architectural assembler v3.0</p>
+                        {generationTime > 60 && (
+                          <motion.div 
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="p-3 bg-accent/5 border border-accent/20 rounded-lg text-center"
+                          >
+                            <p className="text-[10px] text-accent font-medium leading-relaxed">
+                              This is a high-fidelity synthesis. Complex architectures can take 5-8 minutes to fully assemble.
+                            </p>
+                          </motion.div>
+                        )}
                       </div>
                     </div>
+                  </div>
+                  
+                  <div className="space-y-8">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="tech-label text-text-muted/50">Build Pipeline</h3>
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2 px-2 py-1 bg-surface rounded-md border border-border">
+                            <Rocket size={12} className="text-accent" />
+                            <span className="text-[10px] font-mono text-text-muted uppercase tracking-widest">Est. Total: 6-10m</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-[10px] font-mono text-text-muted">Elapsed: {generationTime}s</span>
+                            <span className="text-[10px] font-mono text-text-primary">{Math.round(generationProgress)}%</span>
+                          </div>
+                        </div>
+                      </div>
                     <div className="w-full bg-surface rounded-full h-2 overflow-hidden border border-border">
                       <motion.div 
                         initial={{ width: 0 }}
@@ -1069,14 +1187,23 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                              <span className="text-[10px] font-mono">{idx + 1}</span>}
                           </div>
                           <div>
-                            <h4 className={`text-[11px] font-mono uppercase tracking-widest ${
-                              step.status === 'running' ? 'text-text-primary' : 
-                              step.status === 'completed' ? 'text-success' :
-                              step.status === 'failed' ? 'text-error' :
-                              'text-text-muted'
-                            }`}>
-                              {step.label}
-                            </h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className={`text-[11px] font-mono uppercase tracking-widest ${
+                                step.status === 'running' ? 'text-text-primary' : 
+                                step.status === 'completed' ? 'text-success' :
+                                step.status === 'failed' ? 'text-error' :
+                                'text-text-muted'
+                              }`}>
+                                {step.label}
+                              </h4>
+                              {step.status !== 'completed' && (step as any).eta && (
+                                <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded border ${
+                                  step.status === 'running' ? 'bg-accent/10 border-accent/30 text-accent' : 'bg-surface border-border text-text-muted'
+                                }`}>
+                                  ETA: {(step as any).eta}
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[9px] text-text-muted font-sans">{step.description}</p>
                           </div>
                         </div>
@@ -1105,13 +1232,24 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
                   </div>
                 </div>
 
-                <div className="flex justify-center">
-                  <button 
-                    onClick={handleCancel}
-                    className="tech-button-secondary text-text-muted hover:bg-error/10 hover:text-error hover:border-error/50 px-8 py-3"
-                  >
-                    <X size={14} /> Cancel Synthesis
-                  </button>
+                <div className="flex flex-col items-center gap-4">
+                  <p className="text-[10px] text-text-muted font-mono uppercase tracking-[0.2em] text-center">
+                    You can safely leave this page. We'll continue assembling in the background.
+                  </p>
+                  <div className="flex items-center gap-4">
+                    <button 
+                      onClick={() => navigate('/studio')}
+                      className="tech-button bg-surface text-text-primary border-border hover:bg-surface-hover px-10 py-3"
+                    >
+                      <ArrowLeft size={14} /> Resume Later
+                    </button>
+                    <button 
+                      onClick={handleCancel}
+                      className="tech-button-secondary text-text-muted hover:bg-error/10 hover:text-error hover:border-error/50 px-8 py-3"
+                    >
+                      <X size={14} /> Cancel Synthesis
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

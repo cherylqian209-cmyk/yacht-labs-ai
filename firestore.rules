@@ -21,8 +21,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && 
-             (request.auth.token.email == "cheryl.q731@gmail.com" && request.auth.token.email_verified == true);
+      return isSignedIn() && (
+        (request.auth.token.email == "cheryl.q731@gmail.com" && request.auth.token.email_verified == true)
+      );
     }
 
     function isValidId(id) {
@@ -37,15 +38,25 @@ service cloud.firestore {
       return resource.data;
     }
 
+    // Relational check for project ownership across subcollections
     function isProjectOwner(projectId) {
-      return isSignedIn() && 
-             exists(/databases/$(database)/documents/projects/$(projectId)) &&
-             get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid
+      );
     }
 
     // ===============================================================
-    // Validation Blueprints
+    // Validation Blueprints (Anti-Update-Gap)
     // ===============================================================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             data.email is string &&
+             (!('onboarded' in data) || data.onboarded is bool) &&
+             (!('intent' in data) || (data.intent is string && data.intent.size() <= 50));
+    }
 
     function isValidProject(data) {
       return data.keys().hasAll(['name', 'ownerId']) &&
@@ -53,30 +64,38 @@ service cloud.firestore {
              data.ownerId == request.auth.uid;
     }
 
-    function isValidTask(data) {
-      return data.keys().hasAll(['title', 'projectId', 'ownerId', 'status']) &&
-             data.title is string && data.title.size() <= 500 &&
-             data.projectId is string &&
-             data.ownerId == request.auth.uid;
+    function isValidUserEvent(data) {
+      return data.keys().hasAll(['uid', 'type', 'platform', 'timestamp']) &&
+             data.uid == request.auth.uid &&
+             data.type is string &&
+             data.platform is string;
     }
 
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
+    // User Profiles
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid);
-      allow update: if isOwner(uid) && (incoming().role == existing().role || isAdmin());
+      allow create: if isOwner(uid) && isValidUserProfile(incoming());
+      allow update: if isOwner(uid) && (
+        // Action: Update Profile Settings (Intent, Onboarding)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['intent', 'onboarded', 'displayName', 'photoURL', 'updatedAt', 'generationsUsed', 'lastGenerationAt'])) ||
+        isAdmin()
+      );
     }
 
+    // Projects (Master Source of Truth)
     match /projects/{projectId} {
       allow get: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      // Query Enforcer: Forces client to filter by ownerId
       allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidProject(incoming());
-      allow update: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
-      allow delete: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow update: if (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin();
+      allow delete: if (isSignedIn() && existing().ownerId == request.auth.uid) || isAdmin();
 
+      // Nested Subcollections (Inherited Project Access)
       match /tasks/{taskId} {
         allow read, write: if isProjectOwner(projectId) || isAdmin();
       }
@@ -91,13 +110,59 @@ service cloud.firestore {
       }
     }
 
+    // Deployments (Public View, Public List for Gallery)
     match /deployments/{depId} {
-      allow read: if true;
+      allow get: if true; // Public preview
+      allow list: if true; // Allow discovery in Gallery/Landing Page
       allow create: if isSignedIn() && isProjectOwner(incoming().projectId);
       allow update: if isSignedIn() && (isProjectOwner(existing().projectId) || isAdmin());
       allow delete: if isAdmin();
     }
 
+    // Telemetry & Events
+    match /events/{eventId} {
+      allow create: if true; // Allow anonymous/unauth telemetry to begin
+      allow read: if isAdmin();
+    }
+
+    match /user_events/{eventId} {
+      allow create: if isSignedIn() && isValidUserEvent(incoming());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isOwner(resource.data.uid) || isAdmin();
+    }
+
+    match /acoustics_logs/{logId} {
+      allow create: if true; 
+      allow read: if isAdmin();
+    }
+
+    // Marketplace & Ownership
+    match /marketplace/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid}/ownership/{ownershipId} {
+      allow read, write: if isOwner(uid) || isAdmin();
+    }
+
+    // User Interactions & Support
+    match /feedback/{feedbackId} {
+      allow create: if true;
+      allow read: if isAdmin();
+    }
+
+    match /surveys/{surveyId} {
+      allow create: if true;
+      allow read: if isAdmin();
+    }
+
+    match /support_tickets/{ticketId} {
+      allow create: if true;
+      allow read: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+    }
+
+    // Infrastructure & Integrations
     match /github_installations/{id} {
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && incoming().userId == request.auth.uid;
@@ -110,50 +175,6 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /events/{eventId} {
-      allow create: if true; // Allow anonymous and auth analytics
-      allow read: if isAdmin();
-    }
-
-    match /user_events/{eventId} {
-      allow create: if isSignedIn() && incoming().uid == request.auth.uid;
-      allow read: if isOwner(resource.data.uid) || isAdmin();
-    }
-
-    match /support_tickets/{ticketId} {
-      allow create: if true;
-      allow read: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
-    }
-
-    match /feedback/{feedbackId} {
-      allow create: if true;
-      allow read: if isAdmin();
-    }
-
-    match /surveys/{surveyId} {
-      allow create: if true;
-      allow read: if isAdmin();
-    }
-
-    match /marketplace/{itemId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /users/{uid}/ownership/{ownershipId} {
-      allow read, write: if isOwner(uid) || isAdmin();
-    }
-
-    match /mission_chatter/{chatterId} {
-      allow read: if true;
-      allow create: if true;
-    }
-
-    match /acoustics_logs/{logId} {
-      allow create: if true;
-      allow read: if isAdmin();
-    }
-
     match /blueprints/{blueprintId} {
       allow read: if resource.data.isPublic == true || (isSignedIn() && existing().ownerId == request.auth.uid);
       allow create: if isSignedIn() && incoming().ownerId == request.auth.uid;
@@ -164,8 +185,10 @@ service cloud.firestore {
       allow read, write: if isProjectOwner(resource.data.projectId) || isAdmin();
     }
 
+    // Health Checks
     match /test/connection {
       allow read: if true;
     }
   }
 }
+

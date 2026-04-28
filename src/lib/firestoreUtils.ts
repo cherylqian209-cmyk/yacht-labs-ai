@@ -19,6 +19,31 @@ const CACHE_TTL = 30000; // 30 seconds cache for one-time reads
 let readCountMinute = 0;
 let lastResetTime = Date.now();
 const activeListeners = new Map<string, { unsubscribe: () => void, count: number }>();
+let quotaExhausted = false;
+
+export function isQuotaError(error: any): boolean {
+  if (!error) return false;
+  const message = (error.message || JSON.stringify(error) || String(error)).toLowerCase();
+  const status = (error.status || '').toLowerCase();
+  
+  return (
+    message.includes('quota exceeded') || 
+    message.includes('resource-exhausted') || 
+    message.includes('resource_exhausted') ||
+    message.includes('429') ||
+    error.code === 'resource-exhausted' ||
+    status === 'resource_exhausted' ||
+    status === 'resource-exhausted'
+  );
+}
+
+export function setQuotaExhausted(status: boolean) {
+  quotaExhausted = status;
+}
+
+export function getQuotaExhausted() {
+  return quotaExhausted;
+}
 
 function trackRead(type: string, path: string) {
   const now = Date.now();
@@ -60,15 +85,31 @@ export async function getDocCached<T = DocumentData>(docRef: DocumentReference<T
   }
   
   trackRead('getDoc', path);
-  const snapshot = await firestoreGetDoc(docRef);
-  readCache.set(path, { data: snapshot, timestamp: now });
-  return snapshot;
+  try {
+    const snapshot = await firestoreGetDoc(docRef);
+    readCache.set(path, { data: snapshot, timestamp: now });
+    return snapshot;
+  } catch (error) {
+    if (isQuotaError(error)) {
+      console.error('[Reliability] Firestore quota hit on getDoc');
+      setQuotaExhausted(true);
+    }
+    throw error;
+  }
 }
 
 export async function getDocsLimited<T = DocumentData>(q: Query<T>): Promise<QuerySnapshot<T>> {
   const path = getQueryKey(q);
   trackRead('getDocs', path);
-  return await firestoreGetDocs(q);
+  try {
+    return await firestoreGetDocs(q);
+  } catch (error) {
+    if (isQuotaError(error)) {
+      console.error('[Reliability] Firestore quota hit on getDocs');
+      setQuotaExhausted(true);
+    }
+    throw error;
+  }
 }
 
 export function onSnapshotTracked<T = DocumentData>(
@@ -84,7 +125,13 @@ export function onSnapshotTracked<T = DocumentData>(
   
   const unsubscribe = firestoreOnSnapshot(ref as any, (snapshot: any) => {
     onNext(snapshot);
-  }, onError);
+  }, (error) => {
+    if (isQuotaError(error)) {
+      console.error('[Reliability] Firestore quota hit on snapshot');
+      setQuotaExhausted(true);
+    }
+    if (onError) onError(error);
+  });
 
   return () => {
     unsubscribe();

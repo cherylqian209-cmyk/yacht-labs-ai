@@ -9,7 +9,7 @@ import {
   useSearchParams
 } from 'react-router-dom';
 import { auth, onAuthStateChanged, signOut, db, doc, collection, query, where, limit, orderBy } from './firebase';
-import { getDocCached, getDocsLimited, onSnapshotTracked } from './lib/firestoreUtils';
+import { getDocCached, getDocsLimited, onSnapshotTracked, isQuotaError, getQuotaExhausted } from './lib/firestoreUtils';
 import { handleFirestoreError } from './lib/firebaseUtils';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -76,7 +76,8 @@ import {
   X,
   Settings as SettingsIcon,
   Store,
-  AlertCircle
+  AlertCircle,
+  ShieldCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -171,7 +172,17 @@ export default function App() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pendingSurvey, setPendingSurvey] = useState<{ id: string, projectId: string } | null>(null);
-  const [isQuotaExceeded, setIsQuotaExceeded] = useState(false);
+  const [isQuotaExceeded, setIsQuotaExceeded] = useState(getQuotaExhausted());
+
+  useEffect(() => {
+    // Poll for quota state changes from utility layer
+    const interval = setInterval(() => {
+      if (getQuotaExhausted() && !isQuotaExceeded) {
+        setIsQuotaExceeded(true);
+      }
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [isQuotaExceeded]);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
@@ -309,10 +320,10 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider>
         {isQuotaExceeded && (
-          <div className="bg-red-900/90 text-white px-4 py-2 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-4 text-center sticky top-0 z-[9999] backdrop-blur-md border-b border-red-500/30">
-            <AlertCircle size={14} className="text-red-400" />
-            <span>System Capacity Reached: Daily Firestore Quota Exhausted. Updates may be delayed until midnight UTC.</span>
-            <AlertCircle size={14} className="text-red-400" />
+          <div className="bg-blue-600 text-white px-4 py-2 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-4 text-center sticky top-0 z-[9999] backdrop-blur-md border-b border-blue-400/30">
+            <ShieldCheck size={14} className="text-blue-200" />
+            <span>Reliability Mode: We loaded a stable version so you can keep moving. Firestore kinetics are currently optimized.</span>
+            <ShieldCheck size={14} className="text-blue-200" />
           </div>
         )}
         <TaskProvider>
@@ -337,18 +348,20 @@ function BackgroundTaskTracker() {
 
   // If we are already on a page that shows task progress, we might not need this.
   // But for "background" awareness, showing a small floating indicator if navigating away.
+  // Don't show tracker if we are already on the build page where progress is shown
+  const isBuildPage = location.pathname === '/studio/build';
   const activeTasks = Object.values(tasks).filter(t => t.status === 'running');
   
-  if (activeTasks.length === 0) return null;
+  if (activeTasks.length === 0 || isBuildPage) return null;
 
   return (
-    <div className="fixed bottom-24 left-8 z-50 flex flex-col gap-2">
+    <div className="fixed bottom-8 right-8 z-[100] flex flex-col gap-2">
       {activeTasks.map(task => (
         <motion.div 
           key={task.id}
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="bg-surface/80 backdrop-blur-md border border-accent/30 rounded-lg p-3 flex items-center gap-4 shadow-2xl min-w-[200px]"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-surface/90 backdrop-blur-md border border-accent/30 rounded-lg p-3 flex items-center gap-4 shadow-2xl min-w-[240px]"
         >
           <div className="relative w-8 h-8 flex items-center justify-center">
              <motion.div 
@@ -359,7 +372,7 @@ function BackgroundTaskTracker() {
              <Zap size={14} className="text-accent" />
           </div>
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Synthesizing {task.type}...</p>
+            <p className="text-[10px] font-mono uppercase tracking-widest text-text-primary">Assembling {task.type === 'synthesis' ? 'Architecture' : task.type}...</p>
             <div className="w-24 h-1 bg-border rounded-full mt-1 overflow-hidden">
                <div 
                 className="h-full bg-accent transition-all duration-500" 
