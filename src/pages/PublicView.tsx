@@ -329,6 +329,233 @@ export default function PublicView() {
         }
       }
 
+      // 3. Static Demo Fallbacks for Gallery items
+      if (!data) {
+        const demoDeployments: Record<string, any> = {
+          'saas-starter': {
+            title: 'SaaS Alpha Engine',
+            description: 'A complete multi-tenant SaaS architecture synthesized in 14 minutes.',
+            status: 'Production',
+            projectId: 'demo-saas',
+            deployedAt: { seconds: Date.now() / 1000 - 86400 },
+            content: `[FILE: Architecture]
+# SaaS Alpha Engine Architecture
+
+Built for high-velocity multi-tenant scaling.
+
+## Technology Stack
+- **Frontend**: React 18, Tailwind CSS, Framer Motion
+- **Backend**: Firebase Auth, Firestore, Cloud Functions
+- **Deployment**: Yacht Ship Engine (Global Edge)
+
+## Key Primitives
+- [X] Multi-tenancy Isolation
+- [X] Subscription Kinetics
+- [X] Real-time Collaborative Session Management
+
+[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS Alpha Engine Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-blue-600 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-blue-500/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zap"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">SaaS Alpha Engine</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">This is a high-fidelity architectural synthesis of a multi-tenant SaaS platform. The core state machine and relational schemas have been synthesized successfully.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-blue-600 text-white rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Interactive Demo Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+          },
+          'ecomm-stack': {
+            title: 'headless_commerce',
+            description: 'Next-gen commerce synthesis with automated inventory kinetics.',
+            status: 'Live',
+            projectId: 'demo-ecomm',
+            deployedAt: { seconds: Date.now() / 1000 - 172800 },
+            content: `[FILE: Architecture]
+# headless_commerce Architecture
+
+Automated inventory kinetics and high-conversion synthesis.
+
+## Core Features
+1. Dynamic Catalog Synthesis
+2. Kinetic Stock Management
+3. Secure Payment Orchestration
+
+[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Headless Commerce Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-emerald-600 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-emerald-500/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shopping-cart"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">headless_commerce</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">Next-generation commerce synthesis. Optimized for performance and intent resonance.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-emerald-600 text-white rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Catalog Exploration Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+          },
+          'ai-dashboard': {
+            title: 'Neural Monitor V2',
+            description: 'Real-time inference tracking with acoustics-ready visualizers.',
+            status: 'Online',
+            projectId: 'demo-ai',
+            deployedAt: { seconds: Date.now() / 1000 - 259200 },
+            content: `[FILE: Architecture]
+# Neural Monitor V2
+
+Real-time telemetry for distributed inference engines.
+
+## Visualization Layers
+- Pulse Density Mapping
+- Acoustic Resonance Monitoring
+- Throughput Kinetics
+
+[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Monitor Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-purple-600 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-purple-500/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">Neural Monitor V2</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">High-fidelity telemetry for AI systems. Designed for minimal latency and maximum resonance.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-purple-600 text-white rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Live Stream Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+          }
+        };
+
+        if (demoDeployments[fetchedId]) {
+          data = demoDeployments[fetchedId];
+        } else {
+          // Additional fallbacks for other gallery items
+          const extraDemos: Record<string, any> = {
+            'social-graph': {
+              title: 'Nexus Protocol',
+              description: 'Autonomous social graph with identity synthesis layers.',
+              status: 'Active',
+              projectId: 'demo-social',
+              deployedAt: { seconds: Date.now() / 1000 - 345600 },
+              content: `[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Protocol Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-blue-400 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-blue-400/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">Nexus Protocol</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">Identity synthesis and social graph kinetics. This build optimizes for relational integrity and low-latency state synchronization.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-blue-400 text-zinc-950 rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Protocol Access Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+            },
+            'fin-bridge': {
+              title: 'Liquid Ledger',
+              description: 'High-frequency transaction synthesis and audit logic.',
+              status: 'Live',
+              projectId: 'demo-fin',
+              deployedAt: { seconds: Date.now() / 1000 - 432000 },
+              content: `[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Ledger Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-amber-500 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-amber-500/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">Liquid Ledger</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">High-frequency financial synthesis. Real-time audit trails and transaction kinetics built on immutable Yacht primitives.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-amber-500 text-zinc-950 rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Ledger Sync Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+            },
+            'asset-forge': {
+              title: 'Genesis Builder',
+              description: 'The foundation for multi-modal asset synthesis and deployment.',
+              status: 'Ready',
+              projectId: 'demo-assets',
+              deployedAt: { seconds: Date.now() / 1000 - 518400 },
+              content: `[FILE: index.html]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genesis Builder Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 flex items-center justify-center min-h-screen">
+    <div class="text-center space-y-6 max-w-md p-12 border border-zinc-800 rounded-[48px] bg-zinc-900/50 backdrop-blur-xl">
+        <div class="w-16 h-16 bg-rose-600 rounded-3xl mx-auto flex items-center justify-center shadow-2xl shadow-rose-500/20">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-1.9"/><path d="m3.1 7.1 1.9 1.9"/><path d="m15 21 1.9-1.9"/><path d="M21 3.1l-1.9 1.9"/><path d="M5 19h14V5H5v14Z"/><path d="M5 11h14"/><path d="M11 5v14"/></svg>
+        </div>
+        <h1 class="text-3xl font-mono uppercase tracking-tighter">Genesis Builder</h1>
+        <p class="text-zinc-500 text-sm font-light leading-relaxed">Multi-modal asset synthesis engine. Generate and deploy core primitives with automated architectural mapping.</p>
+        <div class="pt-6">
+            <button class="px-8 py-3 bg-rose-600 text-white rounded-2xl text-[10px] font-mono uppercase tracking-widest font-bold">Forge Access Restricted</button>
+        </div>
+    </div>
+</body>
+</html>`
+            }
+          };
+          
+          if (extraDemos[fetchedId]) {
+            data = extraDemos[fetchedId];
+          }
+        }
+      }
+
       if (data) {
         setDeployment(data);
         const parsed = parseFiles(data.content);

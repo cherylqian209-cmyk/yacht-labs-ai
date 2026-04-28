@@ -65,12 +65,54 @@ export default function LandingPage() {
         // Fallback to featured deployments if none found in DB
         if (deps.length === 0) {
           deps = [
-            { id: 'saas-starter', title: 'SaaS Alpha Engine', description: 'A complete multi-tenant SaaS architecture synthesized in 14 minutes.', status: 'Production', deployedAt: { seconds: Date.now() / 1000 - 86400 } },
-            { id: 'ecomm-stack', title: 'headless_commerce', description: 'Next-gen commerce synthesis with automated inventory kinetics.', status: 'Live', deployedAt: { seconds: Date.now() / 1000 - 172800 } },
-            { id: 'ai-dashboard', title: 'Neural Monitor V2', description: 'Real-time inference tracking with acoustics-ready visualizers.', status: 'Online', deployedAt: { seconds: Date.now() / 1000 - 259200 } },
-            { id: 'social-graph', title: 'Nexus Protocol', description: 'Autonomous social graph with identity synthesis layers.', status: 'Active', deployedAt: { seconds: Date.now() / 1000 - 345600 } },
-            { id: 'fin-bridge', title: 'Liquid Ledger', description: 'High-frequency transaction synthesis and audit logic.', status: 'Live', deployedAt: { seconds: Date.now() / 1000 - 432000 } },
-            { id: 'asset-forge', title: 'Genesis Builder', description: 'The foundation for multi-modal asset synthesis and deployment.', status: 'Ready', deployedAt: { seconds: Date.now() / 1000 - 518400 } },
+            { 
+              id: 'saas-starter', 
+              title: 'SaaS Alpha Engine', 
+              description: 'A complete multi-tenant SaaS architecture synthesized in 14 minutes.', 
+              status: 'Production', 
+              deployedAt: { seconds: Date.now() / 1000 - 86400 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=800&h=500'
+            },
+            { 
+              id: 'ecomm-stack', 
+              title: 'headless_commerce', 
+              description: 'Next-gen commerce synthesis with automated inventory kinetics.', 
+              status: 'Live', 
+              deployedAt: { seconds: Date.now() / 1000 - 172800 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1557821552-17105176677c?auto=format&fit=crop&q=80&w=800&h=500'
+            },
+            { 
+              id: 'ai-dashboard', 
+              title: 'Neural Monitor V2', 
+              description: 'Real-time inference tracking with acoustics-ready visualizers.', 
+              status: 'Online', 
+              deployedAt: { seconds: Date.now() / 1000 - 259200 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800&h=500'
+            },
+            { 
+              id: 'social-graph', 
+              title: 'Nexus Protocol', 
+              description: 'Autonomous social graph with identity synthesis layers.', 
+              status: 'Active', 
+              deployedAt: { seconds: Date.now() / 1000 - 345600 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1558486012-817176f84c6d?auto=format&fit=crop&q=80&w=800&h=500'
+            },
+            { 
+              id: 'fin-bridge', 
+              title: 'Liquid Ledger', 
+              description: 'High-frequency transaction synthesis and audit logic.', 
+              status: 'Live', 
+              deployedAt: { seconds: Date.now() / 1000 - 432000 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=800&h=500'
+            },
+            { 
+              id: 'asset-forge', 
+              title: 'Genesis Builder', 
+              description: 'The foundation for multi-modal asset synthesis and deployment.', 
+              status: 'Ready', 
+              deployedAt: { seconds: Date.now() / 1000 - 518400 },
+              coverImageUrl: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=800&h=500'
+            },
           ];
         }
         
