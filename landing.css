@@ -1,4 +1,4 @@
-/* Agentn — Landing page
+/* Yacht Labs — Landing page
    Reuses tokens from styles.css; adds marketing-only patterns.
    Linear-inspired: dense, sharp, calm. Emerald accent, signal-only.
 */
@@ -568,7 +568,7 @@ h2.lp-h2 {
   line-height: 1.6;
 }
 
-/* ───────── Problem grid (the gap Agentn fills) ───────── */
+/* ───────── Problem grid (the gap Yacht Labs fills) ───────── */
 .lp-problem {
   display: grid;
   grid-template-columns: 1fr 1fr;

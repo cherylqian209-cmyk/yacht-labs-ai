@@ -17,7 +17,7 @@ const Sidebar = ({ active, onNav }) => {
             <Icon name="logo" size={14} strokeWidth={2.2} />
           </div>
           <div className="workspace">
-            <b>Agentn</b>
+            <b>Yacht Labs</b>
             <span>Linear · Production</span>
           </div>
         </div>

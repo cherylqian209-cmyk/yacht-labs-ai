@@ -160,7 +160,7 @@ const TrialDetail = ({ account, open, onClose, onToast }) => {
                     ? 'Send personal rescue email from account owner'
                     : account.status === 'converted'
                     ? 'Schedule expansion check-in at day 30'
-                    : 'Hold — Agentn will continue to monitor'}
+                    : 'Hold — Yacht Labs will continue to monitor'}
                 </b>
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-subtle)', lineHeight: 1.55 }}>

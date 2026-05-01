@@ -118,7 +118,7 @@ const AtRisk = ({ accounts, onOpen }) => {
             <Icon name="check-circle" size={20} className="" />
             <div style={{ marginTop: 6 }}>No at-risk trials right now.</div>
             <div style={{ color: 'var(--text-faint)', fontSize: 11.5 }}>
-              Agentn will surface trials here as activation slips.
+              Yacht Labs will surface trials here as activation slips.
             </div>
           </div>
         ) : (
@@ -169,7 +169,7 @@ const ActivityFeed = ({ activity, onOpenAccount }) => (
     <div className="card-head">
       <h3 className="card-title">
         Activity
-        <span className="card-sub">today · what Agentn did</span>
+        <span className="card-sub">today · what Yacht Labs did</span>
       </h3>
       <div className="card-actions">
         <div className="segmented">
@@ -215,7 +215,7 @@ const RightRail = ({ alerts, digest, onAlertClick }) => (
       </div>
       <div className="digest">
         <div className="digest-head">
-          <b>What Agentn did today</b>
+          <b>What Yacht Labs did today</b>
           <span>9:00 AM</span>
         </div>
         <div className="digest-stats">

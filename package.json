@@ -1,0 +1,8 @@
+{
+  "name": "yacht-labs-ai",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "mkdir -p dist && cp -f Landing.html dist/index.html && cp -f Trial\\ Control\\ Room.html dist/trial-control-room.html && cp -f *.jsx *.css *.js dist/"
+  }
+}
