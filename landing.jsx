@@ -258,8 +258,8 @@ const Landing = () => {
             >
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
             </button>
-            <a className="btn" href="Trial Control Room.html">Sign in</a>
-            <a className="btn primary" href="Trial Control Room.html">Start free trial</a>
+            <a className="btn" href="trial-control-room.html">Sign in</a>
+            <a className="btn primary" href="trial-control-room.html">Start free trial</a>
           </div>
         </div>
       </nav>
@@ -279,7 +279,7 @@ const Landing = () => {
             Agentn watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
           </p>
           <div className="lp-cta-row">
-            <a className="btn primary lg" href="Trial Control Room.html">
+            <a className="btn primary lg" href="trial-control-room.html">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
@@ -552,7 +552,7 @@ const Landing = () => {
                 <li><Icon name="check" size={13} /><span>HubSpot, Stripe, events</span></li>
                 <li><Icon name="check" size={13} /><span>Unlimited seats</span></li>
               </ul>
-              <a className="btn" href="Trial Control Room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn" href="trial-control-room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan featured">
               <div className="lp-plan-name">Growth</div>
@@ -565,7 +565,7 @@ const Landing = () => {
                 <li><Icon name="check" size={13} /><span>Sales-assist routing rules</span></li>
                 <li><Icon name="check" size={13} /><span>Daily digest + revenue reports</span></li>
               </ul>
-              <a className="btn accent" href="Trial Control Room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn accent" href="trial-control-room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan">
               <div className="lp-plan-name">Scale</div>
@@ -610,7 +610,7 @@ const Landing = () => {
           <h2>Stop losing trials to inattention.</h2>
           <p>Watch the next 14 days of signups close themselves. 15-minute setup, no credit card.</p>
           <div className="lp-cta-row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary lg" href="Trial Control Room.html">
+            <a className="btn primary lg" href="trial-control-room.html">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
