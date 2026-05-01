@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import Icon from './icons';
+// Landing page — Agentn marketing site
+const { useState, useEffect } = React;
 
-const Logo: React.FC<{ size?: number }> = ({ size = 22 }) => (
+const Logo = ({ size = 22 }) => (
   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
     <div
       style={{
@@ -20,7 +20,7 @@ const Logo: React.FC<{ size?: number }> = ({ size = 22 }) => (
   </div>
 );
 
-const ProductPreview: React.FC = () => (
+const ProductPreview = () => (
   <div className="lp-preview">
     <div className="preview-bar">
       <div className="traffic"><span /><span /><span /></div>
@@ -69,21 +69,9 @@ const ProductPreview: React.FC = () => (
         </div>
         <div className="pf-list">
           <div className="pf-list-head"><Icon name="flame" size={12} /> Accounts close to conversion</div>
-          <div className="pf-list-row">
-            <span className="av">AC</span>
-            <span><b>Acme Robotics</b> · Day 9/14 · 6 seats</span>
-            <span className="pill high-intent"><span className="pill-dot" />High intent</span>
-          </div>
-          <div className="pf-list-row">
-            <span className="av b">OF</span>
-            <span><b>Orbit Financial</b> · Day 10/14 · pricing 6×</span>
-            <span className="pill sales-assist"><span className="pill-dot" />Sales assist</span>
-          </div>
-          <div className="pf-list-row">
-            <span className="av a">HE</span>
-            <span><b>Helio Energy</b> · Day 8/14 · exec engaged</span>
-            <span className="pill high-intent"><span className="pill-dot" />High intent</span>
-          </div>
+          <div className="pf-list-row"><span className="av">AC</span><span><b>Acme Robotics</b> · Day 9/14 · 6 seats</span><span className="pill high-intent"><span className="pill-dot" />High intent</span></div>
+          <div className="pf-list-row"><span className="av b">OF</span><span><b>Orbit Financial</b> · Day 10/14 · pricing 6×</span><span className="pill sales-assist"><span className="pill-dot" />Sales assist</span></div>
+          <div className="pf-list-row"><span className="av a">HE</span><span><b>Helio Energy</b> · Day 8/14 · exec engaged</span><span className="pill high-intent"><span className="pill-dot" />High intent</span></div>
         </div>
       </div>
       <div className="pf-rail">
@@ -110,7 +98,7 @@ const ProductPreview: React.FC = () => (
   </div>
 );
 
-const FeatureScore: React.FC = () => (
+const FeatureScore = () => (
   <div className="lp-feature-visual">
     <div className="vis-bar">
       <div className="traffic"><span /><span /><span /></div>
@@ -151,7 +139,7 @@ const FeatureScore: React.FC = () => (
   </div>
 );
 
-const FeatureAutomation: React.FC = () => (
+const FeatureAutomation = () => (
   <div className="lp-feature-visual">
     <div className="vis-bar">
       <div className="traffic"><span /><span /><span /></div>
@@ -177,7 +165,7 @@ const FeatureAutomation: React.FC = () => (
   </div>
 );
 
-const FeatureActivity: React.FC = () => (
+const FeatureActivity = () => (
   <div className="lp-feature-visual">
     <div className="vis-bar">
       <div className="traffic"><span /><span /><span /></div>
@@ -185,7 +173,7 @@ const FeatureActivity: React.FC = () => (
     </div>
     <div className="vis-activity">
       {[
-        { k: 'flag', t: '14m', text: <><b>Acme Robotics</b> flagged as high intent — 3 teammates joined, Salesforce connected.</> },
+        { k: 'flag', t: '14m', text: <>Flagged <b>Acme Robotics</b> as high intent — 3 teammates joined, Salesforce connected.</> },
         { k: 'assist', t: '38m', text: <>Sales assist recommended for <b>Orbit Financial</b> — activation 82, trial expires in 4 days.</> },
         { k: 'email', t: '52m', text: <>Sent activation guide to 2 newly invited teammates at <b>Kestrel Data</b>.</> },
         { k: 'convert', t: '1h', text: <>Trial converted: <b>FrameOps</b> upgraded to Pro Annual ($1,188 ARR).</> },
@@ -213,7 +201,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What does setup look like?',
-    a: "Connect HubSpot, Stripe, and your product event source. Define one activation milestone. Pick a starting playbook. You're live in under 15 minutes — no engineering required for the default setup, and Agentn ships with sensible defaults you can refine later.",
+    a: 'Connect HubSpot, Stripe, and your product event source. Define one activation milestone. Pick a starting playbook. You\'re live in under 15 minutes — no engineering required for the default setup, and Agentn ships with sensible defaults you can refine later.',
   },
   {
     q: 'Will Agentn email my trials without me approving?',
@@ -233,10 +221,10 @@ const FAQ_ITEMS = [
   },
 ];
 
-const Landing: React.FC = () => {
-  const [theme, setTheme] = useState<string>(() => document.documentElement.getAttribute('data-theme') || 'light');
+const Landing = () => {
+  const [theme, setTheme] = useState(() => document.documentElement.getAttribute('data-theme') || 'light');
   const [scrolled, setScrolled] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number>(0);
+  const [openFaq, setOpenFaq] = useState(0);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -255,12 +243,12 @@ const Landing: React.FC = () => {
         <div className="lp-container lp-nav-inner">
           <Logo />
           <div className="lp-nav-links">
-            <a href="#">Product</a>
-            <a href="#">Playbooks</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#">Customers</a>
-            <a href="#">Docs</a>
-            <a href="#">Changelog</a>
+            <a>Product</a>
+            <a>Playbooks</a>
+            <a>Pricing</a>
+            <a>Customers</a>
+            <a>Docs</a>
+            <a>Changelog</a>
           </div>
           <div className="lp-nav-cta">
             <button
@@ -270,8 +258,8 @@ const Landing: React.FC = () => {
             >
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
             </button>
-            <a className="btn" href="#">Sign in</a>
-            <a className="btn primary" href="#trial-control-room">Start free trial</a>
+            <a className="btn" href="Trial Control Room.html">Sign in</a>
+            <a className="btn primary" href="Trial Control Room.html">Start free trial</a>
           </div>
         </div>
       </nav>
@@ -291,7 +279,7 @@ const Landing: React.FC = () => {
             Agentn watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
           </p>
           <div className="lp-cta-row">
-            <a className="btn primary lg" href="#trial-control-room">
+            <a className="btn primary lg" href="Trial Control Room.html">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
@@ -384,7 +372,7 @@ const Landing: React.FC = () => {
             <div className="lp-feature">
               <div className="lp-feature-text">
                 <span className="feat-eyebrow">
-                  <Icon name="sparkle" size={12} /> Activation &amp; intent scoring
+                  <Icon name="sparkle" size={12} /> Activation & intent scoring
                 </span>
                 <h3>Three scores per account. Decisions, not dashboards.</h3>
                 <p>
@@ -564,7 +552,7 @@ const Landing: React.FC = () => {
                 <li><Icon name="check" size={13} /><span>HubSpot, Stripe, events</span></li>
                 <li><Icon name="check" size={13} /><span>Unlimited seats</span></li>
               </ul>
-              <a className="btn" href="#" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn" href="Trial Control Room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan featured">
               <div className="lp-plan-name">Growth</div>
@@ -577,7 +565,7 @@ const Landing: React.FC = () => {
                 <li><Icon name="check" size={13} /><span>Sales-assist routing rules</span></li>
                 <li><Icon name="check" size={13} /><span>Daily digest + revenue reports</span></li>
               </ul>
-              <a className="btn accent" href="#" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn accent" href="Trial Control Room.html" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan">
               <div className="lp-plan-name">Scale</div>
@@ -622,7 +610,7 @@ const Landing: React.FC = () => {
           <h2>Stop losing trials to inattention.</h2>
           <p>Watch the next 14 days of signups close themselves. 15-minute setup, no credit card.</p>
           <div className="lp-cta-row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary lg" href="#trial-control-room">
+            <a className="btn primary lg" href="Trial Control Room.html">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
@@ -641,35 +629,35 @@ const Landing: React.FC = () => {
             </div>
             <div className="lp-foot-col">
               <b>Product</b>
-              <a href="#trial-control-room">Trial control room</a>
-              <a href="#">Scoring</a>
-              <a href="#">Playbooks</a>
-              <a href="#">Automations</a>
-              <a href="#">Reports</a>
+              <a>Trial control room</a>
+              <a>Scoring</a>
+              <a>Playbooks</a>
+              <a>Automations</a>
+              <a>Reports</a>
             </div>
             <div className="lp-foot-col">
               <b>Company</b>
-              <a href="#">About</a>
-              <a href="#">Customers</a>
-              <a href="#">Careers</a>
-              <a href="#">Blog</a>
-              <a href="#">Contact</a>
+              <a>About</a>
+              <a>Customers</a>
+              <a>Careers</a>
+              <a>Blog</a>
+              <a>Contact</a>
             </div>
             <div className="lp-foot-col">
               <b>Resources</b>
-              <a href="#">Docs</a>
-              <a href="#">Changelog</a>
-              <a href="#">Trial activation playbook</a>
-              <a href="#">API reference</a>
-              <a href="#">Status</a>
+              <a>Docs</a>
+              <a>Changelog</a>
+              <a>Trial activation playbook</a>
+              <a>API reference</a>
+              <a>Status</a>
             </div>
             <div className="lp-foot-col">
               <b>Legal</b>
-              <a href="#">Privacy</a>
-              <a href="#">Terms</a>
-              <a href="#">DPA</a>
-              <a href="#">Security</a>
-              <a href="#">SOC 2 report</a>
+              <a>Privacy</a>
+              <a>Terms</a>
+              <a>DPA</a>
+              <a>Security</a>
+              <a>SOC 2 report</a>
             </div>
           </div>
           <div className="lp-foot-base">
@@ -685,4 +673,4 @@ const Landing: React.FC = () => {
   );
 };
 
-export default Landing;
+ReactDOM.createRoot(document.getElementById('root')).render(<Landing />);
