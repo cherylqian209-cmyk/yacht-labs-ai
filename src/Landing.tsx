@@ -564,7 +564,7 @@ const Landing: React.FC = () => {
                 <li><Icon name="check" size={13} /><span>HubSpot, Stripe, events</span></li>
                 <li><Icon name="check" size={13} /><span>Unlimited seats</span></li>
               </ul>
-              <a className="btn" href="#" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn" href="#trial-control-room" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan featured">
               <div className="lp-plan-name">Growth</div>
@@ -577,7 +577,7 @@ const Landing: React.FC = () => {
                 <li><Icon name="check" size={13} /><span>Sales-assist routing rules</span></li>
                 <li><Icon name="check" size={13} /><span>Daily digest + revenue reports</span></li>
               </ul>
-              <a className="btn accent" href="#" style={{ justifyContent: 'center' }}>Start free trial</a>
+              <a className="btn accent" href="#trial-control-room" style={{ justifyContent: 'center' }}>Start free trial</a>
             </div>
             <div className="lp-plan">
               <div className="lp-plan-name">Scale</div>

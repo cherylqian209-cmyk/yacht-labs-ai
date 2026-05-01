@@ -1,11 +1,19 @@
 import React from 'react';
 import Icon from './icons';
 
+const trialRows = [
+  { account: 'Acme Robotics', phase: 'Day 9/14', users: '6 seats', score: 92, action: 'High intent' },
+  { account: 'Orbit Financial', phase: 'Day 10/14', users: '9 seats', score: 88, action: 'Sales assist' },
+  { account: 'Helio Energy', phase: 'Day 8/14', users: '4 seats', score: 83, action: 'High intent' },
+  { account: 'Kestrel Data', phase: 'Day 6/14', users: '3 seats', score: 72, action: 'Monitor' },
+  { account: 'Modulo Inc', phase: 'Day 12/14', users: '2 seats', score: 61, action: 'Rescue' },
+];
+
 const TrialControlRoom: React.FC = () => {
   return (
     <main className="tcr">
       <header className="tcr-header">
-        <div className="tcr-brand"><Icon name="logo" size={16} strokeWidth={2.3} /> Agentn</div>
+        <div className="tcr-brand"><Icon name="logo" size={16} strokeWidth={2.3} /> Agentn · Trial Control Room</div>
         <div className="tcr-header-actions">
           <button className="btn">Export</button>
           <button className="btn primary">Start playbook</button>
@@ -29,19 +37,20 @@ const TrialControlRoom: React.FC = () => {
 
       <section className="tcr-grid">
         <article className="tcr-panel">
-          <h2>Trial control room</h2>
-          <p>Prioritized accounts ranked by ICP fit, activation, and buying intent.</p>
+          <div className="tcr-panel-head">
+            <h2>Prioritized accounts</h2>
+            <span className="pill high-intent"><span className="pill-dot" />Sorted by conversion score</span>
+          </div>
+          <p>Scores blend ICP fit, activation events, and intent signals in real-time.</p>
           <div className="tcr-table">
-            {[
-              ['Acme Robotics', 'Day 9/14', '92', 'High intent'],
-              ['Orbit Financial', 'Day 10/14', '88', 'Sales assist'],
-              ['Helio Energy', 'Day 8/14', '83', 'High intent'],
-              ['Kestrel Data', 'Day 6/14', '72', 'Monitor'],
-            ].map((row) => (
-              <div className="tcr-row" key={row[0]}>
-                <div><b>{row[0]}</b><span>{row[1]}</span></div>
-                <div className="score">{row[2]}</div>
-                <div className="tag">{row[3]}</div>
+            {trialRows.map((row) => (
+              <div className="tcr-row" key={row.account}>
+                <div>
+                  <b>{row.account}</b>
+                  <span>{row.phase} · {row.users}</span>
+                </div>
+                <div className="score">{row.score}</div>
+                <div className="tag">{row.action}</div>
               </div>
             ))}
           </div>
@@ -56,6 +65,34 @@ const TrialControlRoom: React.FC = () => {
           </ul>
           <a className="btn primary" href="#">Apply all safe automations</a>
         </aside>
+      </section>
+
+      <section className="tcr-lower-grid">
+        <article className="tcr-panel">
+          <h3>Conversion funnel · last 30 days</h3>
+          {[
+            ['Signups', 312, 100],
+            ['Qualified', 198, 63],
+            ['Activated', 122, 39],
+            ['High intent', 54, 17],
+            ['Converted', 35, 11],
+          ].map(([label, value, pct]) => (
+            <div className="tcr-funnel-row" key={String(label)}>
+              <span>{label}</span>
+              <div className="meter"><i style={{ width: `${pct}%` }} /></div>
+              <b>{String(value)}</b>
+            </div>
+          ))}
+        </article>
+
+        <article className="tcr-panel">
+          <h3>Live activity</h3>
+          <div className="tcr-activity">
+            <div><Icon name="flame" size={12} /> Acme Robotics flagged high intent after Salesforce connect.</div>
+            <div><Icon name="mail" size={12} /> Activation guide sent to Kestrel Data teammate #3.</div>
+            <div><Icon name="check-circle" size={12} /> FrameOps converted to Pro Annual ($1,188 ARR).</div>
+          </div>
+        </article>
       </section>
     </main>
   );
