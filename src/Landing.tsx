@@ -16,7 +16,7 @@ const Logo: React.FC<{ size?: number }> = ({ size = 22 }) => (
     >
       <Icon name="logo" size={size * 0.62} strokeWidth={2.4} />
     </div>
-    <span style={{ fontWeight: 600, fontSize: 15, letterSpacing: '-0.02em' }}>Agentn</span>
+    <span style={{ fontWeight: 600, fontSize: 15, letterSpacing: '-0.02em' }}>Yacht Labs</span>
   </div>
 );
 
@@ -24,7 +24,7 @@ const ProductPreview: React.FC = () => (
   <div className="lp-preview">
     <div className="preview-bar">
       <div className="traffic"><span /><span /><span /></div>
-      <div className="url">app.agentn.com / dashboard</div>
+      <div className="url">app.yacht-labs.com / dashboard</div>
       <span style={{ color: 'var(--accent-text)', fontFamily: 'var(--font-mono)' }}>● live</span>
     </div>
     <div className="preview-frame">
@@ -209,19 +209,19 @@ const FeatureActivity: React.FC = () => (
 const FAQ_ITEMS = [
   {
     q: 'How is this different from a marketing automation tool?',
-    a: 'Marketing automation runs broadcast sequences. Agentn watches one trial at a time — enriches the account, scores ICP / activation / intent, and decides what should happen next. It only sends, escalates, or stays quiet based on what each trial actually needs. Most teams keep their existing email tool and let Agentn drive the logic.',
+    a: 'Marketing automation runs broadcast sequences. Yacht Labs watches one trial at a time — enriches the account, scores ICP / activation / intent, and decides what should happen next. It only sends, escalates, or stays quiet based on what each trial actually needs. Most teams keep their existing email tool and let Yacht Labs drive the logic.',
   },
   {
     q: 'What does setup look like?',
-    a: "Connect HubSpot, Stripe, and your product event source. Define one activation milestone. Pick a starting playbook. You're live in under 15 minutes — no engineering required for the default setup, and Agentn ships with sensible defaults you can refine later.",
+    a: "Connect HubSpot, Stripe, and your product event source. Define one activation milestone. Pick a starting playbook. You're live in under 15 minutes — no engineering required for the default setup, and Yacht Labs ships with sensible defaults you can refine later.",
   },
   {
-    q: 'Will Agentn email my trials without me approving?',
+    q: 'Will Yacht Labs email my trials without me approving?',
     a: 'Only the workflows you approve. Every playbook is opinionated but reviewable: you see the recipe, the audience, the cadence, and recent firings before turning it on. Sensitive actions like sales escalation default to "draft for human review" until you trust the patterns.',
   },
   {
     q: 'Who owns the customer relationship?',
-    a: 'Your team does. Agentn handles the ambient work — enrichment, scoring, nudges, lifecycle sync — and only escalates when a human touch is justified. Sales sees a focused queue of accounts that actually warrant attention, not every signup.',
+    a: 'Your team does. Yacht Labs handles the ambient work — enrichment, scoring, nudges, lifecycle sync — and only escalates when a human touch is justified. Sales sees a focused queue of accounts that actually warrant attention, not every signup.',
   },
   {
     q: 'How does pricing work?',
@@ -281,14 +281,14 @@ const Landing: React.FC = () => {
         <div className="lp-container">
           <div className="eyebrow">
             <span className="eyebrow-tag">New</span>
-            Agentn 2.0 — autonomous trial activation, now in GA
+            Yacht Labs 2.0 — autonomous trial activation, now in GA
             <Icon name="chevron-right" size={11} />
           </div>
           <h1 className="lp-h1">
             Every signup deserves a real shot at <em>becoming a customer</em>.
           </h1>
           <p className="lp-lede">
-            Agentn watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
+            Yacht Labs watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
           </p>
           <div className="lp-cta-row">
             <a className="btn primary lg" href="#">
@@ -336,7 +336,7 @@ const Landing: React.FC = () => {
 
           <div className="lp-problem">
             <div className="lp-problem-col bad">
-              <h3>Without Agentn</h3>
+              <h3>Without Yacht Labs</h3>
               <ul className="lp-problem-list">
                 <li><Icon name="dot" size={14} className="check-mark" /> Every signup gets the same generic email drip.</li>
                 <li><Icon name="dot" size={14} className="check-mark" /> Sales chases noisy hand-raisers and misses high-intent quiet ones.</li>
@@ -346,7 +346,7 @@ const Landing: React.FC = () => {
               </ul>
             </div>
             <div className="lp-problem-col good">
-              <h3>With Agentn</h3>
+              <h3>With Yacht Labs</h3>
               <ul className="lp-problem-list">
                 <li><Icon name="check" size={14} className="check-mark" /> Each trial is enriched, scored, and nudged based on what it needs.</li>
                 <li><Icon name="check" size={14} className="check-mark" /> Sales gets a focused queue of accounts that actually warrant a human touch.</li>
@@ -424,7 +424,7 @@ const Landing: React.FC = () => {
                 </span>
                 <h3>Every action explained. No infrastructure noise.</h3>
                 <p>
-                  Agentn writes its activity feed the way your growth lead would describe it. You see what changed, why it changed, and what happened next — not job IDs and queue depths.
+                  Yacht Labs writes its activity feed the way your growth lead would describe it. You see what changed, why it changed, and what happened next — not job IDs and queue depths.
                 </p>
                 <ul>
                   <li><Icon name="check" size={13} /><span>Every escalation includes the <b>why</b> in one sentence.</span></li>
@@ -444,12 +444,12 @@ const Landing: React.FC = () => {
           <div className="lp-section-eyebrow">How it works</div>
           <h2 className="lp-h2">From signup to converted, owned end-to-end.</h2>
           <p className="lp-section-lede">
-            Agentn sits between your product and your CRM, watching every trial and quietly running the right follow-up.
+            Yacht Labs sits between your product and your CRM, watching every trial and quietly running the right follow-up.
           </p>
 
           <div className="lp-how">
             {[
-              { n: '01', h: 'Watch every signup', p: 'New trial hits your product. Agentn enriches the company, contact, and tech stack within seconds.' },
+              { n: '01', h: 'Watch every signup', p: 'New trial hits your product. Yacht Labs enriches the company, contact, and tech stack within seconds.' },
               { n: '02', h: 'Score ICP, activation, intent', p: 'Three live scores, updated on every meaningful event. No batch jobs, no overnight delays.' },
               { n: '03', h: 'Run the right playbook', p: 'The matching trial playbook executes — emails, CRM updates, internal notes, lifecycle syncs.' },
               { n: '04', h: 'Escalate when human helps', p: 'Sales is paged only when a touch is justified. Everyone else gets the right nudge automatically.' },
@@ -470,7 +470,7 @@ const Landing: React.FC = () => {
           <div className="lp-section-eyebrow">Integrations</div>
           <h2 className="lp-h2">Plugs into the stack you already run.</h2>
           <p className="lp-section-lede">
-            Agentn is opinionated about the trial loop, not your tooling. It works with the CRM, billing, and product event sources you have.
+            Yacht Labs is opinionated about the trial loop, not your tooling. It works with the CRM, billing, and product event sources you have.
           </p>
 
           <div className="lp-intg">
@@ -531,7 +531,7 @@ const Landing: React.FC = () => {
         <div className="lp-container">
           <div className="lp-quote-inner">
             <q>
-              We replaced three tools and a Notion doc with Agentn. Trial-to-paid jumped from 19% to 28% in the first quarter — and our AEs stopped chasing dead signups.
+              We replaced three tools and a Notion doc with Yacht Labs. Trial-to-paid jumped from 19% to 28% in the first quarter — and our AEs stopped chasing dead signups.
             </q>
             <div className="lp-quote-attr">
               <div className="av">JM</div>
@@ -673,7 +673,7 @@ const Landing: React.FC = () => {
             </div>
           </div>
           <div className="lp-foot-base">
-            <span>© 2026 Agentn, Inc. All rights reserved.</span>
+            <span>© 2026 Yacht Labs, Inc. All rights reserved.</span>
             <span className="status">
               <span className="dot" />
               All systems operational
