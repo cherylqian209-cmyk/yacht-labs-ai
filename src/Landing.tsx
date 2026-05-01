@@ -271,7 +271,7 @@ const Landing: React.FC = () => {
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
             </button>
             <a className="btn" href="#">Sign in</a>
-            <a className="btn primary" href="#">Start free trial</a>
+            <a className="btn primary" href="#trial-control-room">Start free trial</a>
           </div>
         </div>
       </nav>
@@ -291,7 +291,7 @@ const Landing: React.FC = () => {
             Agentn watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
           </p>
           <div className="lp-cta-row">
-            <a className="btn primary lg" href="#">
+            <a className="btn primary lg" href="#trial-control-room">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
@@ -622,7 +622,7 @@ const Landing: React.FC = () => {
           <h2>Stop losing trials to inattention.</h2>
           <p>Watch the next 14 days of signups close themselves. 15-minute setup, no credit card.</p>
           <div className="lp-cta-row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary lg" href="#">
+            <a className="btn primary lg" href="#trial-control-room">
               See live demo
               <Icon name="chevron-right" size={13} />
             </a>
@@ -641,7 +641,7 @@ const Landing: React.FC = () => {
             </div>
             <div className="lp-foot-col">
               <b>Product</b>
-              <a href="#">Trial control room</a>
+              <a href="#trial-control-room">Trial control room</a>
               <a href="#">Scoring</a>
               <a href="#">Playbooks</a>
               <a href="#">Automations</a>
