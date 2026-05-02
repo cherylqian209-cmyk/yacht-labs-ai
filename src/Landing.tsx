@@ -233,7 +233,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-const Landing: React.FC = () => {
+const Landing: React.FC<{ onEnter: () => void }> = ({ onEnter }) => {
   const [theme, setTheme] = useState<string>(() => document.documentElement.getAttribute('data-theme') || 'light');
   const [scrolled, setScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
@@ -270,8 +270,8 @@ const Landing: React.FC = () => {
             >
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
             </button>
-            <a className="btn" href="#">Sign in</a>
-            <a className="btn primary" href="#">Start free trial</a>
+            <button className="btn" onClick={onEnter}>Sign in</button>
+            <button className="btn primary" onClick={onEnter}>Start free trial</button>
           </div>
         </div>
       </nav>
@@ -291,10 +291,10 @@ const Landing: React.FC = () => {
             Yacht Labs watches every B2B SaaS free trial — enriches the account, scores activation and intent, and runs the right follow-up automatically. Sales is looped in only when a human touch is actually warranted.
           </p>
           <div className="lp-cta-row">
-            <a className="btn primary lg" href="#">
+            <button className="btn primary lg" onClick={onEnter}>
               See live demo
               <Icon name="chevron-right" size={13} />
-            </a>
+            </button>
             <a className="btn lg" href="#how">
               How it works
             </a>
@@ -622,10 +622,10 @@ const Landing: React.FC = () => {
           <h2>Stop losing trials to inattention.</h2>
           <p>Watch the next 14 days of signups close themselves. 15-minute setup, no credit card.</p>
           <div className="lp-cta-row" style={{ justifyContent: 'center' }}>
-            <a className="btn primary lg" href="#">
+            <button className="btn primary lg" onClick={onEnter}>
               See live demo
               <Icon name="chevron-right" size={13} />
-            </a>
+            </button>
             <a className="btn lg" href="#">Book a 20-min walkthrough</a>
           </div>
         </div>
