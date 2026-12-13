@@ -9,20 +9,24 @@
 //     system?: string,
 //     messages: { role: 'user' | 'assistant', content: string,
 //                 attachments?: { data: string, mimeType: string, name?: string }[] }[],
-//     tier?: 'fast' | 'pro',   // picks OPENAI_MODEL or OPENAI_MODEL_PRO
+//     tier?: 'fast' | 'pro',   // picks OPENAI_MODEL or OPENAI_MODEL_PRO (falls back to fast)
 //     json?: boolean,          // ask for a JSON object response
 //     maxTokens?: number
 //   }
 // Response: { text: string } or { error: string } with a non-2xx status.
 
-const DEFAULT_MODEL = 'gpt-5-mini';
-const DEFAULT_PRO_MODEL = 'gpt-5';
+// Defaults follow OpenAI's deprecation table (gpt-5-mini -> gpt-6.1-terra,
+// gpt-5 -> gpt-6.1-sol). Override with OPENAI_MODEL / OPENAI_MODEL_PRO.
+const DEFAULT_MODEL = 'gpt-6.1-terra';
+const DEFAULT_PRO_MODEL = 'gpt-6.1-sol';
 const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 
 type Attachment = { data: string; mimeType: string; name?: string };
 type InMessage = { role: string; content: string; attachments?: Attachment[] };
 
 const isReasoningModel = (model: string) => /^(gpt-5|o\d)/i.test(model);
+const isModelUnavailable = (status: number, message: string) =>
+  status === 404 || /deprecat|does not exist|model_not_found|not have access to model/i.test(message);
 
 function toContentParts(message: InMessage) {
   const attachments = (message.attachments || []).filter(
@@ -68,39 +72,54 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
-  const model = body.tier === 'pro'
-    ? (process.env.OPENAI_MODEL_PRO || DEFAULT_PRO_MODEL)
-    : (process.env.OPENAI_MODEL || DEFAULT_MODEL);
+  const fastModel = process.env.OPENAI_MODEL || DEFAULT_MODEL;
+  const proModel = process.env.OPENAI_MODEL_PRO || DEFAULT_PRO_MODEL;
+  const model = body.tier === 'pro' ? proModel : fastModel;
 
-  const payload: any = {
-    model,
-    messages: [
-      ...(body.system ? [{ role: 'system', content: String(body.system) }] : []),
-      ...messages.map((m) => {
-        const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';
-        // OpenAI only accepts images/files on user messages.
-        return { role, content: role === 'user' ? toContentParts(m) : String(m.content) };
-      }),
-    ],
-    max_completion_tokens: Math.min(Number(body.maxTokens) || 16000, 32000),
+  const buildPayload = (modelId: string) => {
+    const payload: any = {
+      model: modelId,
+      messages: [
+        ...(body.system ? [{ role: 'system', content: String(body.system) }] : []),
+        ...messages.map((m) => {
+          const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';
+          // OpenAI only accepts images/files on user messages.
+          return { role, content: role === 'user' ? toContentParts(m) : String(m.content) };
+        }),
+      ],
+      max_completion_tokens: Math.min(Number(body.maxTokens) || 16000, 32000),
+    };
+    if (body.json) payload.response_format = { type: 'json_object' };
+    // Keep reasoning models responsive.
+    if (isReasoningModel(modelId)) payload.reasoning_effort = 'low';
+    return payload;
   };
-  if (body.json) payload.response_format = { type: 'json_object' };
-  // Keep reasoning models responsive; the prompts already ask for step-by-step output where needed.
-  if (isReasoningModel(model)) payload.reasoning_effort = 'low';
 
-  try {
+  const callOpenAI = async (modelId: string) => {
     const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(buildPayload(modelId)),
     });
-
     const data: any = await upstream.json().catch(() => ({}));
+    return { upstream, data };
+  };
+
+  try {
+    let { upstream, data } = await callOpenAI(model);
+    // If the pro model is unavailable on this account, fall back to the fast model.
+    if (!upstream.ok && model !== fastModel && isModelUnavailable(upstream.status, data?.error?.message || '')) {
+      console.warn(`OpenAI model ${model} unavailable, falling back to ${fastModel}`);
+      ({ upstream, data } = await callOpenAI(fastModel));
+    }
     if (!upstream.ok) {
-      const message = data?.error?.message || `OpenAI request failed (${upstream.status})`;
+      let message = data?.error?.message || `OpenAI request failed (${upstream.status})`;
+      if (isModelUnavailable(upstream.status, message)) {
+        message += ' Set OPENAI_MODEL (and OPENAI_MODEL_PRO) in your environment variables to a current model ID and redeploy.';
+      }
       res.status(upstream.status).json({ error: message, status: upstream.status });
       return;
     }
