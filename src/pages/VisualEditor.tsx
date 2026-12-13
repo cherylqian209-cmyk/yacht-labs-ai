@@ -53,7 +53,7 @@ import {
 import { db, auth } from '../firebase';
 import { toast, Toaster } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { editSynthesis } from '../lib/gemini';
+import { editSynthesis } from '../lib/ai';
 import { parseFiles } from '../lib/parser';
 import { getPlanConfig, getUpgradeTrigger, UpgradeTriggerStore } from '../lib/pricing';
 import { UpgradeModal } from '../components/UpgradeModal';

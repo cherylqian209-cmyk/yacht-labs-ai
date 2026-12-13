@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2, Github, Loader2 } from 'lucide-react';
-import { generateDesignPrompt, validateSynthesis, chatWithGemini } from '../lib/gemini';
+import { generateDesignPrompt, validateSynthesis, chatWithAI, describeAIError, AIRequestError } from '../lib/ai';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc, limit } from '../firebase';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -77,6 +77,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   const synthesisTask = tasks.synthesis;
 
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const projectId = searchParams.get('project');
 
   const [prompt, setPrompt] = useState('');
@@ -119,7 +120,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
   useEffect(() => {
     if (!projectId) return;
-    const spec = searchParams.get('spec');
+    const spec = (location.state as any)?.spec || searchParams.get('spec');
     if (spec) {
       setPrompt(spec);
       setTargetOutput('landing'); // Default to landing when coming from Accelerator
@@ -162,7 +163,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
     return () => clearInterval(timer);
   }, [isGenerating]);
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: string = 'pro') => {
     if (!auth.currentUser) {
       toast.error("Authentication required", {
         description: "Please sign in to upgrade your plan."
@@ -172,7 +173,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
     const toastId = toast.loading("Preparing checkout...");
     try {
-      await createCheckoutSession(auth.currentUser.uid, 'pro');
+      await createCheckoutSession('', auth.currentUser.uid, plan);
     } catch (error: any) {
       console.error("Upgrade error:", error);
       toast.error("Checkout Error", {
@@ -490,7 +491,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
 
   const [upgradeTrigger, setUpgradeTrigger] = useState<UpgradeTriggerStore>(null);
 
-  const plan = getPlanConfig(profile?.plan);
+  const plan = getPlanConfig(profile?.plan || (profile?.isPro ? 'pro' : 'free'));
   const usage = {
     generationsUsed: profile?.generationsUsed || 0,
     activeProjects: profile?.projectCount || 1,
@@ -540,7 +541,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           // Generate a unique title based on the content
           let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
           try {
-            const titleResponseText = await chatWithGemini([
+            const titleResponseText = await chatWithAI([
               { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do NOT include quotes, special characters, markdown markers, or preamble. Return ONLY the title text. Prompt: ${prompt.slice(0, 500)}` }
             ], "You are a naming assistant. Return only a concise, professional title for the given project context.");
             if (titleResponseText) {
@@ -627,7 +628,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         failTask('synthesis', 'Generation cancelled');
       } else {
         console.error('Generation failed:', error);
-        const userFriendlyMsg = handleFirestoreError(error, 'write', `projects/${projectId}/documents`);
+        const isFirestoreError = !(error instanceof AIRequestError) && typeof error?.code === 'string';
+        const userFriendlyMsg = isFirestoreError
+          ? handleFirestoreError(error, 'write', `projects/${projectId}/documents`)
+          : describeAIError(error);
         failTask('synthesis', userFriendlyMsg);
         toast.error("Synthesis Failed", { description: userFriendlyMsg, id: toastId });
       }
@@ -647,6 +651,12 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
   return (
     <div className="h-screen flex flex-col bg-bg text-text-primary transition-colors duration-300">
       <Toaster position="top-right" theme={theme} />
+      <UpgradeModal
+        isOpen={!!upgradeTrigger}
+        onClose={() => setUpgradeTrigger(null)}
+        onUpgrade={handleUpgrade}
+        trigger={upgradeTrigger}
+      />
       <header className="p-6 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-6">
           <Link 

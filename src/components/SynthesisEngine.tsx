@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { GoogleGenAI } from "@google/genai";
-import { getGeminiKey, callGeminiWithRetry, chatWithGemini } from '../lib/gemini';
+import { chatWithAI, describeAIError } from '../lib/ai';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, Ship, RefreshCw, Terminal, Check, AlertCircle } from 'lucide-react';
@@ -66,7 +65,7 @@ export const SynthesisEngine: React.FC = () => {
     setLogIndex(0);
 
     try {
-      const response = await chatWithGemini([
+      const response = await chatWithAI([
         { role: 'user', content: input }
       ], SYSTEM_PROMPT);
 
@@ -78,25 +77,7 @@ export const SynthesisEngine: React.FC = () => {
       }
     } catch (err: any) {
       console.error("Synthesis failed:", err);
-      if (err.message?.includes('403') || err.message?.includes('PERMISSION_DENIED') || err.message?.includes('Forbidden')) {
-        setError("API Key Required: Your project requires a custom Gemini API key to proceed.");
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
-          action: {
-            label: "Select Key",
-            onClick: async () => {
-              if ((window as any).aistudio) {
-                await (window as any).aistudio.openSelectKey();
-              }
-            }
-          }
-        });
-        if ((window as any).aistudio) {
-          (window as any).aistudio.openSelectKey();
-        }
-      } else {
-        setError(err.message || "An unknown error occurred during synthesis.");
-      }
+      setError(describeAIError(err) || "An unknown error occurred during synthesis.");
     } finally {
       setIsSynthesizing(false);
     }

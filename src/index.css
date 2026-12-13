@@ -2,6 +2,10 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Drive `dark:` utilities from the app's theme class (set by ThemeContext),
+   not the OS color-scheme, so dark-mode styles apply whenever the app is dark. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -319,4 +323,34 @@
 .presentation-slide pre {
   @apply text-left max-w-4xl mx-auto w-full mt-10;
   box-shadow: 0 30px 60px -30px rgba(0, 116, 217, 0.5);
+}
+
+/* Markdown output that follows the app theme in both light and dark mode */
+.prose-theme {
+  --tw-prose-body: var(--text-primary);
+  --tw-prose-headings: var(--text-primary);
+  --tw-prose-lead: var(--text-primary);
+  --tw-prose-links: var(--color-accent);
+  --tw-prose-bold: var(--text-primary);
+  --tw-prose-counters: var(--text-secondary);
+  --tw-prose-bullets: var(--text-secondary);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--text-primary);
+  --tw-prose-quote-borders: var(--color-accent);
+  --tw-prose-captions: var(--text-secondary);
+  --tw-prose-code: var(--text-primary);
+  --tw-prose-pre-code: var(--text-primary);
+  --tw-prose-pre-bg: var(--surface);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+}
+.prose-theme blockquote {
+  font-style: normal;
+  background: var(--surface);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.75rem 1.25rem;
+}
+.prose-theme blockquote p:first-of-type::before,
+.prose-theme blockquote p:last-of-type::after {
+  content: none;
 }

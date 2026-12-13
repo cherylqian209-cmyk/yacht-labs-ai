@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch, limit } from '../firebase';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithAI, describeAIError } from '../lib/ai';
 import { motion } from 'framer-motion';
 import { 
   Send, 
@@ -136,7 +136,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
         projectId
       });
 
-      const response = await chatWithGemini([
+      const response = await chatWithAI([
         { role: 'user', content: prompt }
       ], "SYSTEM: You are the Yacht Labs App Template Engine. Output high-value, production-ready app specifications in Markdown.");
 
@@ -180,30 +180,17 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
       
       // Automatic navigation to Build with the generated spec
       setTimeout(() => {
-        navigate(`/studio/build?project=${projectId}&spec=${encodeURIComponent(cleanedResponse)}`);
+        navigate(`/studio/build?project=${projectId}`, { state: { spec: cleanedResponse } });
       }, 1500);
     } catch (error: any) {
       clearInterval(progressInterval);
       console.error('Acceleration failed:', error);
-      failTask('synthesis', error.message || 'Acceleration failed');
+      const friendlyMsg = describeAIError(error);
+      failTask('synthesis', friendlyMsg);
       
-      if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
-          action: {
-            label: "Select Key",
-            onClick: async () => {
-              if ((window as any).aistudio) {
-                await (window as any).aistudio.openSelectKey();
-              }
-            }
-          }
-        });
-      } else {
-        toast.error("Acceleration Failed", {
-          description: error.message || "An unexpected error occurred."
-        });
-      }
+      toast.error("Acceleration Failed", {
+        description: friendlyMsg
+      });
     } finally {
       setIsTyping(false);
     }
@@ -366,7 +353,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
                         <Copy size={14} />
                       </button>
                     )}
-                    <div className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-surface prose-pre:border prose-pre:border-border prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'dark:prose-invert prose-zinc prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight prose-headings:text-text-primary prose-a:text-accent' : 'text-text-primary'}`}>
+                    <div className={`prose prose-sm prose-theme max-w-none prose-p:leading-relaxed prose-li:leading-relaxed prose-pre:border prose-pre:border-border prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight' : ''}`}>
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
                   </div>
