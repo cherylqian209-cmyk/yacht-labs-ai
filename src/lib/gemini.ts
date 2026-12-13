@@ -4,7 +4,9 @@ const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY = 1000; // 1 second
 
 export const getGeminiKey = () => {
-  const key = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || process.env.GEMINI_API_KEY;
+  const raw = (window as any).process?.env?.GEMINI_API_KEY || (window as any).process?.env?.API_KEY || process.env.GEMINI_API_KEY;
+  // Strip whitespace and wrapping quotes that often sneak in when pasting into env settings.
+  const key = typeof raw === 'string' ? raw.trim().replace(/^["']|["']$/g, '').trim() : raw;
   if (!key) {
     console.warn("Gemini API key is missing from environment variables.");
   }
@@ -353,4 +355,19 @@ export const validateSynthesis = async (originalGoal: string, generatedBuild: st
     isValid: result.startsWith('YES'),
     reason: result.startsWith('NO') ? result.replace('NO', '').trim() : null
   };
+};
+
+/** Turns raw Gemini API errors (often a JSON blob) into a readable message. */
+export const describeGeminiError = (error: any): string => {
+  const msg: string = error?.message || String(error || '');
+  if (/API key not valid|API_KEY_INVALID|ACCESS_TOKEN_TYPE_UNSUPPORTED|UNAUTHENTICATED|"code":\s*401/i.test(msg)) {
+    return 'Gemini rejected the API key. Set GEMINI_API_KEY to a valid key from Google AI Studio (it starts with "AIza") and redeploy.';
+  }
+  if (/PERMISSION_DENIED|"code":\s*403|Forbidden/i.test(msg)) {
+    return 'Gemini denied access for this API key. Check that the Generative Language API is enabled for its project.';
+  }
+  if (/RESOURCE_EXHAUSTED|"code":\s*429/i.test(msg)) {
+    return 'Gemini rate limit or quota reached. Wait a moment and try again.';
+  }
+  return msg || 'An unexpected error occurred.';
 };

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch, limit } from '../firebase';
-import { chatWithGemini } from '../lib/gemini';
+import { chatWithGemini, describeGeminiError } from '../lib/gemini';
 import { motion } from 'framer-motion';
 import { 
   Send, 
@@ -185,7 +185,8 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
     } catch (error: any) {
       clearInterval(progressInterval);
       console.error('Acceleration failed:', error);
-      failTask('synthesis', error.message || 'Acceleration failed');
+      const friendlyMsg = describeGeminiError(error);
+      failTask('synthesis', friendlyMsg);
       
       if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
         toast.error("API Key Required", {
@@ -201,7 +202,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
         });
       } else {
         toast.error("Acceleration Failed", {
-          description: error.message || "An unexpected error occurred."
+          description: friendlyMsg
         });
       }
     } finally {
