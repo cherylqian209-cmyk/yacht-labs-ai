@@ -180,7 +180,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
       
       // Automatic navigation to Build with the generated spec
       setTimeout(() => {
-        navigate(`/studio/build?project=${projectId}&spec=${encodeURIComponent(cleanedResponse)}`);
+        navigate(`/studio/build?project=${projectId}`, { state: { spec: cleanedResponse } });
       }, 1500);
     } catch (error: any) {
       clearInterval(progressInterval);
@@ -366,7 +366,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
                         <Copy size={14} />
                       </button>
                     )}
-                    <div className={`prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:bg-surface prose-pre:border prose-pre:border-border prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'dark:prose-invert prose-zinc prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight prose-headings:text-text-primary prose-a:text-accent' : 'text-text-primary'}`}>
+                    <div className={`prose prose-sm prose-theme max-w-none prose-p:leading-relaxed prose-li:leading-relaxed prose-pre:border prose-pre:border-border prose-pre:p-4 prose-pre:rounded-lg overflow-x-auto ${msg.role === 'model' ? 'prose-headings:font-mono prose-headings:uppercase prose-headings:tracking-tight' : ''}`}>
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
                   </div>
