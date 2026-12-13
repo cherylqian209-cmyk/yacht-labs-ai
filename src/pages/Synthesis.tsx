@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatDate, formatDateTime } from '../lib/dateUtils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Palette, Layers, Box, Type, Image as ImageIcon, Sparkles, Copy, FileUp, Zap, FileText, Layout, X as CloseIcon, FileIcon, RefreshCcw, GitBranch, Terminal, ShieldCheck, AlertCircle, Ship, Rocket, Edit3, X, Play, Smartphone, Tablet, Monitor, ChevronDown, ArrowLeft, Settings2, Github, Loader2 } from 'lucide-react';
-import { generateDesignPrompt, validateSynthesis, chatWithGemini, describeGeminiError } from '../lib/gemini';
+import { generateDesignPrompt, validateSynthesis, chatWithAI, describeAIError, AIRequestError } from '../lib/ai';
 import { storage, ref, uploadBytes, getDownloadURL, db, auth, collection, addDoc, serverTimestamp, doc, setDoc, query, onSnapshot, orderBy, deleteDoc, where, getDocs, writeBatch, updateDoc, limit } from '../firebase';
 import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { toast, Toaster } from 'sonner';
@@ -541,7 +541,7 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
           // Generate a unique title based on the content
           let generatedTitle = `${targetOutput.toUpperCase()} Design Build - ${new Date().toLocaleDateString()}`;
           try {
-            const titleResponseText = await chatWithGemini([
+            const titleResponseText = await chatWithAI([
               { role: "user", content: `Based on this design prompt, generate a short, unique, and descriptive title (max 5 words). Do NOT include quotes, special characters, markdown markers, or preamble. Return ONLY the title text. Prompt: ${prompt.slice(0, 500)}` }
             ], "You are a naming assistant. Return only a concise, professional title for the given project context.");
             if (titleResponseText) {
@@ -628,10 +628,10 @@ export default function Synthesis({ profile, lastBuild, setLastBuild }: { profil
         failTask('synthesis', 'Generation cancelled');
       } else {
         console.error('Generation failed:', error);
-        const isFirestoreError = typeof error?.code === 'string' && !/generativelanguage|API key/i.test(error?.message || '');
+        const isFirestoreError = !(error instanceof AIRequestError) && typeof error?.code === 'string';
         const userFriendlyMsg = isFirestoreError
           ? handleFirestoreError(error, 'write', `projects/${projectId}/documents`)
-          : describeGeminiError(error);
+          : describeAIError(error);
         failTask('synthesis', userFriendlyMsg);
         toast.error("Synthesis Failed", { description: userFriendlyMsg, id: toastId });
       }

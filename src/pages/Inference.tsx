@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db, auth, collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, getDocs, deleteDoc, doc, writeBatch, limit } from '../firebase';
-import { chatWithGemini, describeGeminiError } from '../lib/gemini';
+import { chatWithAI, describeAIError } from '../lib/ai';
 import { motion } from 'framer-motion';
 import { 
   Send, 
@@ -136,7 +136,7 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
         projectId
       });
 
-      const response = await chatWithGemini([
+      const response = await chatWithAI([
         { role: 'user', content: prompt }
       ], "SYSTEM: You are the Yacht Labs App Template Engine. Output high-value, production-ready app specifications in Markdown.");
 
@@ -185,26 +185,12 @@ export default function Inference({ profile, lastBuild, setLastBuild }: { profil
     } catch (error: any) {
       clearInterval(progressInterval);
       console.error('Acceleration failed:', error);
-      const friendlyMsg = describeGeminiError(error);
+      const friendlyMsg = describeAIError(error);
       failTask('synthesis', friendlyMsg);
       
-      if (error.message?.includes('403') || error.message?.includes('PERMISSION_DENIED') || error.message?.includes('Forbidden')) {
-        toast.error("API Key Required", {
-          description: "Your project requires a custom Gemini API key to proceed. Please select one.",
-          action: {
-            label: "Select Key",
-            onClick: async () => {
-              if ((window as any).aistudio) {
-                await (window as any).aistudio.openSelectKey();
-              }
-            }
-          }
-        });
-      } else {
-        toast.error("Acceleration Failed", {
-          description: friendlyMsg
-        });
-      }
+      toast.error("Acceleration Failed", {
+        description: friendlyMsg
+      });
     } finally {
       setIsTyping(false);
     }

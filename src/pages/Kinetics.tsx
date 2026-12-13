@@ -31,8 +31,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleGenAI } from "@google/genai";
-import { getGeminiKey, chatWithGemini } from '../lib/gemini';
+import { chatWithAI } from '../lib/ai';
 import { useSearchParams, Link } from 'react-router-dom';
 import { db, auth, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, getDocs, limit, orderBy, deleteDoc } from '../firebase';
 import { toast, Toaster } from 'sonner';
@@ -811,7 +810,7 @@ export default function Kinetics({ profile, lastBuild, setLastBuild }: { profile
     }, 1000);
 
     try {
-      const response = await chatWithGemini([
+      const response = await chatWithAI([
         { role: 'user', content: prompt }
       ], "SYSTEM: Output ONLY valid JSON.");
       

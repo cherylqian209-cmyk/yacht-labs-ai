@@ -1,3 +1,6 @@
+import dotenv from "dotenv";
+// Load local env files for development (Vercel injects env vars itself).
+dotenv.config({ path: [".env.local", ".env"], quiet: true });
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -11,6 +14,7 @@ import crypto from 'crypto';
 import { Octokit } from '@octokit/rest';
 import { getInstallationAccessToken, createGithubAppJwt, listInstallationRepos, getRepoMetadata, createRepoFromInstallation, pushProjectFilesToRepo } from './src/lib/github-auth.ts';
 import { parseFiles } from './src/lib/parser.ts';
+import aiHandler from './api/ai.ts';
 
 // Initialize Firebase Admin with elevated privileges (bypasses security rules)
 const projectId = firebaseConfig.projectId || process.env.GOOGLE_CLOUD_PROJECT || process.env.PROJECT_ID;
@@ -130,6 +134,10 @@ async function startServer() {
 
     res.json({ received: true });
   });
+
+  // AI generation proxy (same handler Vercel serves from api/ai.ts).
+  // Keeps OPENAI_API_KEY on the server.
+  app.post("/api/ai", express.json({ limit: "12mb" }), (req, res) => aiHandler(req, res));
 
   app.use(express.json());
 
@@ -502,17 +510,6 @@ async function startServer() {
       console.error("Stripe Portal Error:", error);
       res.status(500).json({ error: error.message });
     }
-  });
-
-  // Serve runtime config for the frontend
-  app.get("/config.js", (req, res) => {
-    res.type("application/javascript");
-    res.send(`
-      window.process = window.process || {};
-      window.process.env = window.process.env || {};
-      window.process.env.GEMINI_API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || "")};
-      window.process.env.API_KEY = ${JSON.stringify(process.env.GEMINI_API_KEY || process.env.API_KEY || "")};
-    `);
   });
 
   app.post("/api/acoustics/echo", async (req, res) => {

@@ -28,8 +28,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, collection, query, where, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from '../firebase';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { GoogleGenAI } from "@google/genai";
-import { getGeminiKey, callGeminiWithRetry } from '../lib/gemini';
+import { generateText, callAIWithRetry } from '../lib/ai';
 import { createCheckoutSession } from '../lib/stripe';
 
 enum OperationType {
@@ -313,8 +312,6 @@ export default function OutreachTracker({ profile }: { profile: any }) {
     setIsGenerating(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: getGeminiKey() });
-      const model = "gemini-3-flash-preview";
       
       const prompt = `
         Generate a highly personalized outreach message for the following lead:
@@ -331,12 +328,11 @@ export default function OutreachTracker({ profile }: { profile: any }) {
         Return ONLY the message text.
       `;
 
-      const response = await callGeminiWithRetry(() => ai.models.generateContent({
-        model,
-        contents: [{ parts: [{ text: prompt }] }]
+      const responseText = await callAIWithRetry(() => generateText({
+        messages: [{ role: 'user', content: prompt }]
       }));
 
-      const message = response.text || "Failed to generate message.";
+      const message = responseText || "Failed to generate message.";
       await handleUpdateLead({ personalizedMessage: message });
       toast.success('Personalized message generated.');
     } catch (error) {
